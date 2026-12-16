@@ -18,6 +18,9 @@
 "! placeholders( ) lists what a template asks of its data: the names in its
 "! main document, headers, footers and notes, after the pieces of each are
 "! joined as zabaputil_cl_util_docx_tpl=>join( ) joins them.
+"!
+"! properties( ) reads the core properties of the package (ECMA-376 Part 2,
+"! 8.2): title, author, created and changed.
 CLASS zabaputil_cl_util_docx_reader DEFINITION
   PUBLIC
   FINAL
@@ -69,6 +72,30 @@ CLASS zabaputil_cl_util_docx_reader DEFINITION
         image     TYPE string VALUE `image`,
       END OF cs_placeholder.
 
+    TYPES:
+      "! The core properties of a document
+      BEGIN OF ty_s_properties,
+        "! dc:title
+        title   TYPE string,
+        "! dc:creator
+        author  TYPE string,
+        "! dcterms:created, UTC
+        created TYPE timestamp,
+        "! dcterms:modified, UTC
+        changed TYPE timestamp,
+      END OF ty_s_properties.
+
+    CONSTANTS:
+      "! The core properties (ECMA-376 Part 2, 8.2 and Annex E)
+      BEGIN OF cs_core,
+        relationship TYPE string VALUE `http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties`,
+        content_type TYPE string VALUE `application/vnd.openxmlformats-package.core-properties+xml`,
+        namespace    TYPE string VALUE `http://schemas.openxmlformats.org/package/2006/metadata/core-properties`,
+        dc           TYPE string VALUE `http://purl.org/dc/elements/1.1/`,
+        dcterms      TYPE string VALUE `http://purl.org/dc/terms/`,
+        xsi          TYPE string VALUE `http://www.w3.org/2001/XMLSchema-instance`,
+      END OF cs_core.
+
     "! The relationship type of the style definitions (ECMA-376 Part 4, 9.2.12)
     CONSTANTS rel_styles TYPE string VALUE `http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles`.
 
@@ -119,6 +146,24 @@ CLASS zabaputil_cl_util_docx_reader DEFINITION
         VALUE(result) TYPE ty_t_placeholder
       RAISING
         zabaputil_cx_util_docx_error.
+
+    "! The core properties: title, author, created and changed.
+    "! @parameter result | the properties; initial where the document has none or a date cannot be read
+    "! @raising zabaputil_cx_util_docx_error | the part of the core properties is no XML that can be read
+    METHODS properties
+      RETURNING
+        VALUE(result) TYPE ty_s_properties
+      RAISING
+        zabaputil_cx_util_docx_error.
+
+    "! The name of the part of the core properties of a package; empty when it has none.
+    "! @parameter pkg    | the package
+    "! @parameter result | the part: docProps/core.xml in what Word writes
+    CLASS-METHODS core_part
+      IMPORTING
+        !pkg          TYPE REF TO zabaputil_cl_util_docx_pkg
+      RETURNING
+        VALUE(result) TYPE string.
 
   PROTECTED SECTION.
 
@@ -439,6 +484,60 @@ CLASS zabaputil_cl_util_docx_reader IMPLEMENTATION.
           ENDIF.
         ENDLOOP.
       ENDLOOP.
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD core_part.
+
+    LOOP AT pkg->rels( ) INTO DATA(ls_rel) WHERE type = cs_core-relationship AND external = abap_false.
+      IF pkg->has( ls_rel-part ) = abap_true.
+        result = ls_rel-part.
+        RETURN.
+      ENDIF.
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD properties.
+
+    DATA lv_stamp TYPE timestampl.
+
+    DATA(lv_part) = core_part( mo_pkg ).
+    IF lv_part IS INITIAL.
+      RETURN.
+    ENDIF.
+    DATA(lv_xml) = mo_pkg->get_text( lv_part ).
+    DATA(lt_node) = zabaputil_cl_util_docx_pkg=>xml_nodes( lv_xml ).
+    LOOP AT lt_node INTO DATA(ls_node) WHERE kind = zabaputil_cl_util_docx_pkg=>cs_kind-open AND match > 0.
+      " the local name: the prefixes are those the part binds
+      DATA(lv_local) = ls_node-name.
+      IF lv_local CA `:`.
+        lv_local = substring_after( val = lv_local
+                                    sub = `:` ).
+      ENDIF.
+      DATA(lv_from) = ls_node-offset + ls_node-length.
+      DATA(lv_text) = zabaputil_cl_util_docx_context=>c_unescape_xml(
+                          substring( val = lv_xml
+                                     off = lv_from
+                                     len = lt_node[ ls_node-match ]-offset - lv_from ) ).
+      CASE lv_local.
+        WHEN `title`.
+          result-title = lv_text.
+        WHEN `creator`.
+          result-author = lv_text.
+        WHEN `created` OR `modified`.
+          TRY.
+              lv_stamp = zabaputil_cl_util_docx_context=>time_get_stampl_by_iso( condense( lv_text ) ).
+            CATCH cx_root.
+              CLEAR lv_stamp.
+          ENDTRY.
+          IF lv_local = `created`.
+            result-created = lv_stamp.
+          ELSE.
+            result-changed = lv_stamp.
+          ENDIF.
+      ENDCASE.
     ENDLOOP.
 
   ENDMETHOD.

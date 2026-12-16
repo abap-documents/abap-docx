@@ -120,8 +120,9 @@ writes) and Part 2 (packaging) - after the rules of Markup Compatibility (Part 3
 that must be unique in a document (drawings, bookmarks), and the paragraphs and tables of
 the body read back with python-docx and compared with `<name>.txt` or with the text of
 `<name>.in.docx`. Then LibreOffice converts every document to PDF headless; one it cannot
-convert fails. Every run also hands the checks five documents broken on purpose
-(`.github/scripts/docx-broken.py`: schema, text, ids, package, a ZIP cut off) and fails
+convert fails. Every run also hands the checks six documents broken on purpose
+(`.github/scripts/docx-broken.py`: schema, text, ids, package, properties, a ZIP cut
+off) and fails
 unless every one is rejected. Each tool is downloaded at a pinned version with its sha256:
 the zips of ECMA-376 Part 2 and Part 4 from ecma-international.org, `xml.xsd` from
 w3.org, LibreOffice 26.2.7.3 from the archive of The Document Foundation (unpacked, not
@@ -191,6 +192,17 @@ Choices TODO.md left open, and what was taken.
   own relationships part and every internal relationship of another part whose target
   resolves to it; an external relationship with the same text as target stays.
   `[Content_Types].xml` cannot be removed. `set_text( )` writes UTF-8.
+- **Properties (5.4)**: `properties( )` of the reader reads `dc:title`, `dc:creator`,
+  `dcterms:created` and `dcterms:modified` of the core properties part the package
+  relationship `core-properties` names (Part 2, 8.2), by their local names; the dates go
+  through `time_get_stampl_by_iso` into a `timestamp` (UTC) and stay initial when they
+  cannot be read. `zabaputil_cl_util_docx=>set_properties( docx properties )` writes the
+  fields that are not initial: an element there gets the new text, a missing one is put in
+  before the end of the root with its namespace declared on it (`xsi:type="dcterms:W3CDTF"`
+  for the dates, written by `time_get_iso_by_stamp`); a package without the part gets
+  `docProps/core.xml` with its content type and relationship. The type is
+  `zabaputil_cl_util_docx_reader=>ty_s_properties`. The workflow compares title and author
+  with python-docx where a test names them (`<name>.props`).
 - **Placeholders (5.3)**: `placeholders( )` reads the parts `fill( )` fills, each after
   `zabaputil_cl_util_docx_tpl=>join( )`, in the order of the parts and of their text. A
   placeholder is listed once per name, format, kind and table, with its name as written

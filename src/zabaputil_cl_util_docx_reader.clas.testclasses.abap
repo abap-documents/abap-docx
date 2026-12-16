@@ -481,3 +481,176 @@ CLASS ltcl_placeholders IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
+
+
+CLASS ltcl_properties DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PUBLIC SECTION.
+
+    "! The properties the tests set
+    CLASS-METHODS sample
+      RETURNING
+        VALUE(result) TYPE zabaputil_cl_util_docx_reader=>ty_s_properties.
+
+  PRIVATE SECTION.
+
+    METHODS read FOR TESTING.
+    METHODS none FOR TESTING.
+    METHODS set_new_part FOR TESTING.
+    METHODS set_replaces FOR TESTING.
+    METHODS set_keeps_others FOR TESTING.
+    METHODS set_escapes FOR TESTING.
+
+ENDCLASS.
+
+
+CLASS ltcl_properties IMPLEMENTATION.
+
+  METHOD sample.
+
+    result = VALUE #( title   = `Order confirmation`
+                      author  = `ACME GmbH`
+                      created = `20270104090000`
+                      changed = `20270105173015` ).
+
+  ENDMETHOD.
+
+  METHOD read.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_docx_reader=>ty_s_properties( title   = `Delivery note`
+                                                                    author  = `Example AG`
+                                                                    created = `20261102081500`
+                                                                    changed = `20261201163045` )
+        act = zabaputil_cl_util_docx_reader=>load( ltcl_files=>docx( `read` ) )->properties( ) ).
+
+  ENDMETHOD.
+
+  METHOD none.
+
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_docx_reader=>load( ltcl_files=>docx( `placeholder` ) )->properties( ) ).
+
+  ENDMETHOD.
+
+  METHOD set_new_part.
+
+    " a document without core properties: the part, its type and its relationship are made
+    DATA(lv_docx) = zabaputil_cl_util_docx=>set_properties( docx       = ltcl_files=>docx( `placeholder` )
+                                                            properties = sample( ) ).
+
+    cl_abap_unit_assert=>assert_equals( exp = sample( )
+                                        act = zabaputil_cl_util_docx=>read( lv_docx )->properties( ) ).
+    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( lv_docx ).
+    DATA(lt_part) = lo_pkg->parts( ).
+    cl_abap_unit_assert=>assert_equals( exp = zabaputil_cl_util_docx_reader=>cs_core-content_type
+                                        act = lt_part[ name = `docProps/core.xml` ]-content_type ).
+    cl_abap_unit_assert=>assert_equals( exp = `docProps/core.xml`
+                                        act = zabaputil_cl_util_docx_reader=>core_part( lo_pkg ) ).
+    cl_abap_unit_assert=>assert_char_cp(
+        act = lo_pkg->get_text( `docProps/core.xml` )
+        exp = `*<dc:title xmlns:dc="http://purl.org/dc/elements/1.1/">Order confirmation</dc:title>*`
+           && `<dcterms:created *xsi:type="dcterms:W3CDTF">2027-01-04T09:00:00Z</dcterms:created>*` ).
+
+  ENDMETHOD.
+
+  METHOD set_replaces.
+
+    DATA(lv_docx) = zabaputil_cl_util_docx=>set_properties( docx       = ltcl_files=>docx( `read` )
+                                                            properties = sample( ) ).
+
+    cl_abap_unit_assert=>assert_equals( exp = sample( )
+                                        act = zabaputil_cl_util_docx=>read( lv_docx )->properties( ) ).
+    " the elements of the part are changed in place
+    cl_abap_unit_assert=>assert_char_cp(
+        act = zabaputil_cl_util_docx_pkg=>load( lv_docx )->get_text( `docProps/core.xml` )
+        exp = `*<dc:title>Order confirmation</dc:title><dc:creator>ACME GmbH</dc:creator>`
+           && `<dcterms:created xsi:type="dcterms:W3CDTF">2027-01-04T09:00:00Z</dcterms:created>*` ).
+
+  ENDMETHOD.
+
+  METHOD set_keeps_others.
+
+    " only the title: the rest stays as it was
+    DATA(lv_docx) = zabaputil_cl_util_docx=>set_properties( docx       = ltcl_files=>docx( `read` )
+                                                            properties = VALUE #( title = `New title` ) ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_docx_reader=>ty_s_properties( title   = `New title`
+                                                                    author  = `Example AG`
+                                                                    created = `20261102081500`
+                                                                    changed = `20261201163045` )
+        act = zabaputil_cl_util_docx=>read( lv_docx )->properties( ) ).
+
+  ENDMETHOD.
+
+  METHOD set_escapes.
+
+    DATA(lv_docx) = zabaputil_cl_util_docx=>set_properties( docx       = ltcl_files=>docx( `read` )
+                                                            properties = VALUE #( author = `Smith & Sons <Ltd>` ) ).
+
+    cl_abap_unit_assert=>assert_equals( exp = `Smith & Sons <Ltd>`
+                                        act = zabaputil_cl_util_docx=>read( lv_docx )->properties( )-author ).
+
+  ENDMETHOD.
+
+ENDCLASS.
+
+
+"! The documents the tests of this class write, for the reference tools of
+"! the workflow docx_validate (.github/scripts/docx-validate.mjs)
+CLASS ltcl_output DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PUBLIC SECTION.
+
+    TYPES:
+      BEGIN OF ty_s_document,
+        name       TYPE string,
+        docx       TYPE xstring,
+        text       TYPE string_table,
+        original   TYPE xstring,
+        "! title and author the tools must read: title=..., author=...
+        properties TYPE string_table,
+      END OF ty_s_document,
+      ty_t_document TYPE STANDARD TABLE OF ty_s_document WITH EMPTY KEY.
+
+    CLASS-METHODS documents
+      RETURNING
+        VALUE(result) TYPE ty_t_document.
+
+  PRIVATE SECTION.
+
+    METHODS every_document_reads FOR TESTING.
+
+ENDCLASS.
+
+
+CLASS ltcl_output IMPLEMENTATION.
+
+  METHOD documents.
+
+    DATA(ls_sample) = ltcl_properties=>sample( ).
+    INSERT VALUE #( name       = `reader-properties-new`
+                    docx       = zabaputil_cl_util_docx=>set_properties( docx       = ltcl_files=>docx( `placeholder` )
+                                                                         properties = ls_sample )
+                    text       = VALUE #( ( `Dear {NAME},` ) ( `Thank you for your order.` ) )
+                    properties = VALUE #( ( |title={ ls_sample-title }| ) ( |author={ ls_sample-author }| ) ) ) INTO TABLE result.
+    INSERT VALUE #( name       = `reader-properties-set`
+                    docx       = zabaputil_cl_util_docx=>set_properties( docx       = ltcl_files=>docx( `read` )
+                                                                         properties = VALUE #( author = `Smith & Sons <Ltd>` ) )
+                    original   = ltcl_files=>docx( `read` )
+                    properties = VALUE #( ( `title=Delivery note` ) ( `author=Smith & Sons <Ltd>` ) ) ) INTO TABLE result.
+
+  ENDMETHOD.
+
+  METHOD every_document_reads.
+
+    LOOP AT documents( ) INTO DATA(ls_document).
+      cl_abap_unit_assert=>assert_not_initial( act = zabaputil_cl_util_docx=>read( ls_document-docx )->properties( )-title
+                                               msg = ls_document-name ).
+    ENDLOOP.
+
+  ENDMETHOD.
+
+ENDCLASS.
