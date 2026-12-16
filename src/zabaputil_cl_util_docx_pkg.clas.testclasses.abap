@@ -133,6 +133,96 @@ CLASS ltcl_files IMPLEMENTATION.
 ENDCLASS.
 
 
+"! The documents the tests of this class write, for the reference tools of
+"! the workflow docx_validate (.github/scripts/docx-validate.mjs)
+CLASS ltcl_output DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PUBLIC SECTION.
+
+    TYPES:
+      BEGIN OF ty_s_document,
+        "! the name of the file, without .docx
+        name     TYPE string,
+        "! the document
+        docx     TYPE xstring,
+        "! the text the tools must read: a line per paragraph of the body,
+        "! a table row as | cell | cell |
+        text     TYPE string_table,
+        "! the document it was made from without a change, when the tools
+        "! must read the same text in both
+        original TYPE xstring,
+      END OF ty_s_document,
+      ty_t_document TYPE STANDARD TABLE OF ty_s_document WITH EMPTY KEY.
+
+    CLASS-METHODS documents
+      RETURNING
+        VALUE(result) TYPE ty_t_document.
+
+  PRIVATE SECTION.
+
+    CONSTANTS c_custom_xml TYPE string VALUE `http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXml`.
+
+    METHODS every_document_loads FOR TESTING.
+
+ENDCLASS.
+
+
+CLASS ltcl_output IMPLEMENTATION.
+
+  METHOD documents.
+
+    " the documents written by hand, loaded and rendered without a change
+    DATA(lt_text) = VALUE string_table( ( `Dear {NAME},` ) ( `Thank you for your order.` ) ).
+    LOOP AT VALUE string_table( ( `placeholder` ) ( `split` ) ( `table-row` ) ) INTO DATA(lv_name).
+      DATA(lv_docx) = ltcl_files=>docx( lv_name ).
+      INSERT VALUE #( name     = |pkg-{ lv_name }|
+                      docx     = zabaputil_cl_util_docx_pkg=>load( lv_docx )->render( )
+                      original = lv_docx
+                      text     = COND #( WHEN lv_name = `table-row`
+                                         THEN VALUE #( ( `Delivery note {NUMBER}` )
+                                                       ( `| Item | Material | Quantity |` )
+                                                       ( `| {#T_ITEMS}{POSNR} | {MATNR} | {MENGE}{/T_ITEMS} |` )
+                                                       ( `ACME GmbH` ) )
+                                         ELSE lt_text ) ) INTO TABLE result.
+    ENDLOOP.
+
+    " a part and its relationship added: a custom XML part of the main document
+    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+    lo_pkg->add( name         = `customXml/item1.xml`
+                 content      = zabaputil_cl_util_docx_context=>conv_get_xstring_by_string(
+                                    `<order xmlns="urn:example:order"><customer>Example AG</customer></order>` )
+                 content_type = `application/xml` ).
+    lo_pkg->add_rel( part   = `word/document.xml`
+                     type   = c_custom_xml
+                     target = `../customXml/item1.xml` ).
+    INSERT VALUE #( name = `pkg-added-part`
+                    docx = lo_pkg->render( )
+                    text = lt_text ) INTO TABLE result.
+
+    " the documents saved by Word, loaded and rendered without a change
+    LOOP AT ltcl_files=>word_names( ) INTO lv_name.
+      lv_docx = ltcl_files=>word( lv_name ).
+      INSERT VALUE #( name     = |pkg-word-{ lv_name }|
+                      docx     = zabaputil_cl_util_docx_pkg=>load( lv_docx )->render( )
+                      original = lv_docx ) INTO TABLE result.
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD every_document_loads.
+
+    LOOP AT documents( ) INTO DATA(ls_document).
+      DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ls_document-docx ).
+      cl_abap_unit_assert=>assert_true( act = lo_pkg->has( `word/document.xml` )
+                                        msg = ls_document-name ).
+    ENDLOOP.
+
+  ENDMETHOD.
+
+ENDCLASS.
+
+
 CLASS ltcl_pkg DEFINITION FINAL
   FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
 

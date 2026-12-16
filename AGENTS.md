@@ -94,6 +94,15 @@ GENERATED takes those of `test/word/`). `npm test` fails when a `.docx` does not
 folder or a test class differs. Never change a `.docx` of `test/` or a generated block by
 hand.
 
+**The documents for the reference tools.** `node .github/scripts/docx-validate.mjs
+<folder>` (after `npm run auto_transpile`) writes the documents the unit tests make into
+the folder. They come from the local test classes named `ltcl_output`: every test include
+that has one gives its `documents( )` - a name, the document, the text the tools must read
+in it (a line per paragraph of the body, a table row as `| cell | cell |`) and, for a
+document only loaded and rendered, the document it was made from. The script writes
+`<name>.docx`, `<name>.txt` and `<name>.in.docx`. A new document for the tools is added to
+an `ltcl_output`, and nowhere else.
+
 `npm run downport` rewrites `src/` in place: run it on a copy, or restore `src/` with git
 afterwards.
 
@@ -167,6 +176,11 @@ Choices TODO.md left open, and what was taken.
   because the names are fixed and the package is the class every other one uses; it is
   not an XML parser - it does not check that the document is well-formed beyond tags
   that are not closed.
+- **The documents for the tools (2.1)**: one local test class `ltcl_output` per test
+  include that writes documents, so that each class keeps its own; the script takes every
+  one it finds. A document only loaded and rendered carries the document it came from,
+  and the tools compare the text of both; a document a test built carries its expected
+  text.
 - **Test files (0.6)**: each hand-written document is a folder of XML parts, so a change
   is a readable diff; the `.docx` beside it is committed too, so that a person can open
   it. The script zips with deflate and a fixed time stamp; `--check` compares the
