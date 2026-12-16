@@ -198,6 +198,19 @@ Choices TODO.md left open, and what was taken.
   because the names are fixed and the package is the class every other one uses; it is
   not an XML parser - it does not check that the document is well-formed beyond tags
   that are not closed.
+- **Joining the pieces (3.1)**: a run of text is a `w:r` that holds one `w:t` beside a
+  `w:rPr` and a `w:lastRenderedPageBreak` at most; a run with a tab, a break, a drawing or
+  a field breaks a chain, and so does any element between two runs but a proofing mark
+  (`w:proofErr`). Runs join only with siblings - not across a hyperlink or a bookmark.
+  Only the text of the placeholder moves into the run of its start: what stands behind
+  the placeholder in the last run stays there with its formatting. The text is moved as
+  it is written, its references not resolved - a placeholder holds no character that
+  needs one. A `w:t` that gets new text gets `xml:space="preserve"`. The prefix of
+  WordprocessingML is the one the root of the part binds to its namespace (`w:` in every
+  document Word writes); a fragment without the declaration is read with `w:`. A
+  placeholder is `{`, optionally one of `# ? ! /`, a name of letters, digits, `_` and
+  `-` that starts with a letter or `_`, optionally formats after colons (letters, digits,
+  `_ - . :`), and `}`.
 - **The reference tools (2.2)**: the validator is the set of XML schemas of ECMA-376
   itself, run by libxml2 through lxml, with the rules of Markup Compatibility applied in
   `docx-check.py` - the README asks for "validated against the schema of the format", and

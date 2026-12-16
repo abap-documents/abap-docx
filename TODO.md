@@ -107,7 +107,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
 
 ## 3 - Fill a template
 
-- [ ] **3.1 Join the pieces.** Within a paragraph, neighbouring runs are joined when a
+- [x] **3.1 Join the pieces.** Within a paragraph, neighbouring runs are joined when a
   placeholder starts in one and ends in another: the text moves into the first, which keeps its
   formatting; runs that become empty are removed. Runs that hold no part of a placeholder are
   not touched. Proofing marks between the pieces are dropped.
