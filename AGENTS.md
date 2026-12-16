@@ -208,6 +208,10 @@ Choices TODO.md left open, and what was taken.
   `descr` is emptied. An initial value removes the `w:drawing`, and its run when the run
   held nothing else. The image of the template and its relationship stay. VML pictures
   (`v:imagedata`) are not filled.
+- **Images in a repeat (4.2)**: no code of its own - the pictures of a block are filled
+  with the rest of a copy, with the row as the innermost data, so every row gets a part of
+  its own (also when two rows hold the same bytes); the drawing ids of the copies are made
+  unique by 3.8.
 - **Unique ids (3.8)**: after all parts are filled, the parts are read in order, and a
   drawing id (`wp:docPr/@id`, Part 1 20.4.2.5) or a bookmark id (`w:bookmarkStart/@w:id`,
   17.13.6.2) seen before gets the highest id in use plus one; the `w:bookmarkEnd` that

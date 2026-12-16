@@ -149,7 +149,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
   component `NAME` (an `xstring`): the bytes go in as a new part with its relationship, the
   size of the picture in the template is kept, the alternative text is emptied. PNG and JPEG;
   the type is read from the first bytes. An initial value removes the picture.
-- [ ] **4.2 In a repeat**: every row gets its own image.
+- [x] **4.2 In a repeat**: every row gets its own image.
 
 ## 5 - Read
 

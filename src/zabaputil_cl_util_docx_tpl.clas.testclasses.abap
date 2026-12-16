@@ -1266,6 +1266,7 @@ CLASS ltcl_images DEFINITION FINAL
     METHODS size_kept FOR TESTING.
     METHODS alternative_text_emptied FOR TESTING.
     METHODS initial_removes FOR TESTING.
+    METHODS every_row_its_own FOR TESTING.
     METHODS type_by_first_bytes FOR TESTING.
     METHODS no_image_stays FOR TESTING.
 
@@ -1332,6 +1333,23 @@ CLASS ltcl_images IMPLEMENTATION.
     " B-200 has no image: its paragraph has its text and no drawing
     cl_abap_unit_assert=>assert_char_cp( act = lv_xml
                                          exp = `*<w:t xml:space="preserve">B-200 </w:t></w:r></w:p>*` ).
+
+  ENDMETHOD.
+
+  METHOD every_row_its_own.
+
+    DATA(lo_pkg) = filled( ).
+
+    cl_abap_unit_assert=>assert_equals( exp = ltcl_data=>png( )
+                                        act = lo_pkg->get( `word/media/image_filled1.png` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = ltcl_data=>jpeg( )
+                                        act = lo_pkg->get( `word/media/image_filled2.jpeg` ) ).
+    " the image of the template stays, as its relationship does
+    cl_abap_unit_assert=>assert_true( lo_pkg->has( `word/media/image1.png` ) ).
+    " the drawings of the rows have ids of their own
+    DATA(lv_xml) = lo_pkg->get_text( `word/document.xml` ).
+    cl_abap_unit_assert=>assert_char_cp( act = lv_xml
+                                         exp = `*<wp:docPr id="1" *<wp:docPr id="2" *<wp:docPr id="3" *` ).
 
   ENDMETHOD.
 
