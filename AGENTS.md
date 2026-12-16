@@ -1,0 +1,316 @@
+# AGENTS.md
+
+Single source of truth for whoever changes this repository: Word documents (DOCX) in plain
+ABAP - templates with placeholders filled, documents created and read, without Office on a
+server, OLE or a cloud service. [README.md](README.md) says what the result is,
+[TODO.md](TODO.md) lists the tasks it is built by, in their order. Everything is in English:
+code, comments, commit messages, documentation.
+
+## The classes
+
+| Object | Name | Contents |
+| --- | --- | --- |
+| Facade | `zabaputil_cl_util_docx` | `fill( )`, `create( )`, `read( )` |
+| Package | `zabaputil_cl_util_docx_pkg` | The ZIP, parts, relationships, content types |
+| Template | `zabaputil_cl_util_docx_tpl` | Placeholders, repeating, conditions |
+| Document | `zabaputil_cl_util_docx_doc` | A new document |
+| Reader | `zabaputil_cl_util_docx_reader` | Text, tables, placeholders, properties |
+| Context | `zabaputil_cl_util_docx_context` | Copy of the context class of abap-util/technical-api |
+| Exception | `zabaputil_cx_util_docx_error` | Copy of the exception of abap-util/technical-api |
+
+The names are fixed by TODO.md; do not invent others. A class or interface name has at most
+30 characters, a table name at most 16. The prefix can be swapped as a whole
+(`npm run rename` checks that every class still lints after the swap
+`zabaputil_<type>_util_` -> `znamespace_<type>_`).
+
+## What it needs: the context class
+
+The classes reach the system only through a context class and raise one exception - both
+are technical-api's, and this repository carries copies:
+
+| Here | Master in technical-api |
+| --- | --- |
+| `zabaputil_cl_util_docx_context` - trimmed to what the classes here name | `zabaputil_cl_util_util_context` |
+| `zabaputil_cx_util_docx_error` | `zabaputil_cx_util_util_error` |
+
+- **The copies are never edited here.** A fix or a method the classes need is made in
+  technical-api (with its test there) and taken over with
+  `node .github/scripts/vendor-context.mjs <technical-api checkout>`: it keeps the members
+  the classes here and their tests name (`zabaputil_cl_util_docx_context=>name`), the
+  `class_constructor` and everything those name in turn, under the names of this
+  repository. Then move `commit` in `.github/abap-util.json` to the technical-api commit
+  they were taken from.
+- Before writing a system call, look it up in technical-api's `API.md` (ZIP, UTF-8, the
+  XML reader, RTTI, the user's formats are there). Run the script again whenever a class
+  here names a new member of the context class - the copy holds only what is named.
+- The workflow `sync` checks the copies against that commit with technical-api's
+  `sync-check` (a change made only here fails) and reports what its `main` has more.
+- Nothing else is a dependency: abapGit installs this repository alone.
+
+### Needed in technical-api
+
+What the classes here need and the context class lacks. Until it is added there (with its
+test) and taken over, it lives in ONE class of this repository, `zabaputil_cl_util_docx_sys`,
+one small method per missing call - no system call anywhere else. Each entry names the
+signature it should get in technical-api.
+
+- (none yet)
+
+## The work of others
+
+`LICENSES-THIRD-PARTY.txt` lists what of the work of others is **in** this repository, with
+its notice and its licence. **Whoever takes something over adds it there in the same
+change.** What the documents are only checked with in a workflow (the validator, the reading
+library, LibreOffice) is downloaded there at a pinned version with a checksum, is no part of
+the repository and is not listed.
+
+- **No font is shipped**, and no file that may not be passed on.
+- **Test files are made for this repository**: no document of a customer, no template of a
+  vendor. Made-up data only (`ACME GmbH`, `Example AG`).
+- The text of the specification (ECMA-376) is not copied into code or documentation; its
+  identifiers (namespaces, content types, relationship types) are facts and are used.
+
+## Build & Validation
+
+```bash
+npm ci
+npm run lint                  # Standard ABAP (v750)
+npm run lint:cloud            # ABAP Cloud
+npm run rename                # the prefix swap: zabaputil_<type>_util_ -> znamespace_<type>_, 0 issues
+npm run auto_transpile        # ABAP -> JS
+npm run unit                  # the unit tests in Node.js
+npm test                      # all of the above, and the test files in step
+npm run test-files            # test/files/*/ into test/*.docx and into the test classes
+npm run downport              # rewrites src/ to 7.02 syntax - never commit the result
+```
+
+**Test files.** The documents the unit tests read are under `test/` (see `test/README.md`):
+written by hand as XML parts in `test/files/<name>/` and zipped by `npm run test-files`
+(`.github/scripts/test-files.mjs`) into `test/<name>.docx`; the documents saved by Word go
+to `test/word/`. An ABAP unit test cannot read a file of the repository (abapGit installs
+`src/` only), so the script writes every document, base64 encoded, into each test class
+that holds the lines `" BEGIN GENERATED` and `" END GENERATED` (`files=word` behind BEGIN
+GENERATED takes those of `test/word/`). `npm test` fails when a `.docx` does not hold its
+folder or a test class differs. Never change a `.docx` of `test/` or a generated block by
+hand.
+
+**The documents for the reference tools.** `node .github/scripts/docx-validate.mjs
+<folder>` (after `npm run auto_transpile`) writes the documents the unit tests make into
+the folder. They come from the local test classes named `ltcl_output`: every test include
+that has one gives its `documents( )` - a name, the document, the text the tools must read
+in it (a line per paragraph of the body, a table row as `| cell | cell |`) and, for a
+document only loaded and rendered, the document it was made from. The script writes
+`<name>.docx`, `<name>.txt` and `<name>.in.docx`. A new document for the tools is added to
+an `ltcl_output`, and nowhere else.
+
+`npm run downport` rewrites `src/` in place: run it on a copy, or restore `src/` with git
+afterwards.
+
+CI on every pull request and push to `main`: the lints for Standard ABAP and ABAP Cloud
+(`ABAP_STANDARD`, `ABAP_CLOUD`), the rename check (`test_rename`), the transpiled unit tests
+twice (`test_unit`: as `main` ships and after the downport, linted at v702) and `sync`.
+`auto_downport` pushes the downport to the branch `702` on every push to `main`, `ABAP_702`
+lints it. Every action is pinned to a commit sha with the tag as a comment.
+
+`docx_validate` (pull request and push to `main`) writes the documents of
+`docx-validate.mjs` and checks each with `.github/scripts/docx-check.py`: the package
+(content types, relationships and their targets, a main document), every part of XML
+against the XML schemas of ECMA-376 5th edition - Part 4 (Transitional, the form Word
+writes) and Part 2 (packaging) - after the rules of Markup Compatibility (Part 3), the ids
+that must be unique in a document (drawings, bookmarks), and the paragraphs and tables of
+the body read back with python-docx and compared with `<name>.txt` or with the text of
+`<name>.in.docx`. Then LibreOffice converts every document to PDF headless; one it cannot
+convert fails. Every run also hands the checks five documents broken on purpose
+(`.github/scripts/docx-broken.py`: schema, text, ids, package, a ZIP cut off) and fails
+unless every one is rejected. Each tool is downloaded at a pinned version with its sha256:
+the zips of ECMA-376 Part 2 and Part 4 from ecma-international.org, `xml.xsd` from
+w3.org, LibreOffice 26.2.7.3 from the archive of The Document Foundation (unpacked, not
+installed), and python-docx 1.2.0 with lxml and typing-extensions from PyPI
+(`.github/scripts/docx-check.requirements.txt`, `--require-hashes`). To move a tool:
+change version, URL and sha256 together, and say so in the change. A green run proves
+that the file is valid and holds the text it should - not how it looks on a page.
+
+Locally: `python -I .github/scripts/docx-check.py --schemas <folder> <folder of documents>`
+with a folder holding `transitional/` and `opc/` (the schemas out of the two zips) and
+`xml.xsd`.
+
+What runs without an SAP system proves that the code parses, lints and runs under the
+transpiler - not that a system activates it. Say which checks ran.
+
+## Rules
+
+1. **Releases**: `main` is Standard ABAP from 7.50 on and ABAP Cloud; the branch `702` is
+   generated - never commit to it, never commit downported source to `main`. No statement
+   that only one of the two language versions knows.
+2. **Never `RETURNING` together with `EXPORTING` or `CHANGING`** in one method
+   (`mix_returning`): it does not compile before 7.40.
+3. **No SAP API in the classes** - everything system-specific goes through
+   `zabaputil_cl_util_docx_context` (`zip_pack`, `zip_unpack`, `zip_get`, the XML reader,
+   the conversions, the user's formats); a method it lacks goes to technical-api (see
+   "Needed in technical-api").
+4. **No dependency** - abapGit installs this repository alone. What is taken over from a
+   sibling is a renamed copy, with its notice in `LICENSES-THIRD-PARTY.txt` in the same
+   change.
+5. **What is not understood is kept.** A part, an element or an attribute of a template
+   that the classes do not know goes into the result byte for byte. Never rebuild a
+   document from what was parsed.
+6. **Test files are made for this repository** (see "The work of others").
+7. **Identifiers come from the specification** of the format (ECMA-376), not from memory:
+   namespaces, content types, relationship types. Each one is listed under "Where the
+   identifiers come from" with its source.
+8. String literals use backticks; `xsdbool( )`; `NEW #( )`.
+9. Every public method has ABAP Doc and a unit test.
+10. **One task, one change**, in the order of TODO.md, the task ticked in the same change.
+    Where a task leaves a choice open, take the simplest that meets its "Done when" and
+    write the decision under "Decisions".
+11. Do not widen the scope: what README lists under "Not in scope" stays out.
+12. No file, comment or commit names who wrote it or how; no personal names, e-mail
+    addresses or account names; sample data is made up.
+
+## Decisions
+
+Choices TODO.md left open, and what was taken.
+
+- **The package (1.1)**: a part is named as in the ZIP, without a leading slash
+  (`word/document.xml`); a leading slash is taken too, and names are compared without
+  regard to case (ECMA-376 Part 2 compares part names that way). The empty name stands
+  for the package: `rels( )` returns the relationships of `_rels/.rels`. A relationship
+  carries, beside id, type, target and `external`, the name of its target part resolved
+  against its source (`part`), so that a caller does not resolve `../` itself.
+  `parts( )` leaves out `[Content_Types].xml` (it is no part) and the folders of the ZIP;
+  a part without an Override and without a Default for its extension has an empty
+  content type. `has( )` and `get_text( )` (the part read as UTF-8) were added for the
+  callers. The ZIP is unpacked at once with `zip_unpack`.
+- **Changing the package (1.2)**: `add( )` writes an Override into
+  `[Content_Types].xml` only when the Default of the extension does not give the content
+  type already; `[Content_Types].xml` and a relationships part are changed by putting an
+  element in before the close tag of the root (or by opening an empty root), or by
+  cutting one out - the rest of their text stays as it was. `add_rel( )` creates the
+  relationships part of a source that has none and returns `rId` with one more than the
+  highest number of an id of that form. `remove( )` takes the Override of the part, its
+  own relationships part and every internal relationship of another part whose target
+  resolves to it; an external relationship with the same text as target stays.
+  `[Content_Types].xml` cannot be removed. `set_text( )` writes UTF-8.
+- **The XML scanner (1.1)**: the classes never rebuild a document from what was parsed
+  (rule 5), so they work on the text: `zabaputil_cl_util_docx_pkg=>xml_tags( )` returns
+  every tag with its offset, length, name and kind (open, close, empty, other), and
+  `xml_attr( )` the value of an attribute of one tag. It lives in the package class
+  because the names are fixed and the package is the class every other one uses; it is
+  not an XML parser - it does not check that the document is well-formed beyond tags
+  that are not closed.
+- **Unique ids (3.8)**: after all parts are filled, the parts are read in order, and a
+  drawing id (`wp:docPr/@id`, Part 1 20.4.2.5) or a bookmark id (`w:bookmarkStart/@w:id`,
+  17.13.6.2) seen before gets the highest id in use plus one; the `w:bookmarkEnd` that
+  follows with the old id gets the new one. A bookmark name used before (compared without
+  regard to case) gets `_2`, `_3` ... behind it, cut to the 40 characters Word takes. The
+  first one keeps its id and name, so a template that is not repeated stays as it is.
+  `w14:paraId` and the ids of VML shapes are not renumbered - the schemas and the checks
+  of 2.2 do not ask for it, and nothing showed that a reader does.
+- **Conditions (3.7)**: `{?NAME}` keeps its content when the value of `NAME` is not
+  initial, `{!NAME}` when it is - a table is initial without rows, an object reference
+  when it is not bound. The shapes, the end marker `{/NAME}`, nesting and what stays when
+  `NAME` is no component are those of the repeat; the content kept is filled with the same
+  data.
+- **Nested repeat (3.6)**: no code of its own - a block is expanded by filling its content
+  once per row with the row as the innermost data, and that filling finds the markers of
+  the inner table like any other. Every shape may hold every shape; the tests run two
+  levels (paragraphs in paragraphs, text in a repeated row, a block that holds a table
+  whose rows repeat).
+- **Repeat (3.5)**: the first start marker that has an end of its name, data and a shape
+  is expanded; markers of the same name nest. The shapes are tried in the order of the
+  TODO: both markers in one paragraph (each is first cut into a run of its own, with the
+  run properties of the run it stood in; the runs between them are repeated - they must be
+  siblings), both in one table row (even in two paragraphs of one cell: the row is
+  repeated, the text of the markers goes and their paragraphs stay - so a table of one
+  column repeats its row), both in two paragraphs of one parent (what stands between them
+  is repeated, the two paragraphs go). Inside, a name is looked up in the row first, then
+  in the data around it. A start marker without an end, without a table of its name, or
+  where no shape fits stays as it is and is listed by `missing( )` with its end. After
+  filling, a table that lost its last row goes, and a cell that does not end with a
+  paragraph - or a header, footer, note or text box without one - gets an empty
+  paragraph (`tidy`). The blocks of a part are expanded in place from the front; what a
+  block became is filled already and is left out when the values of the part are put in,
+  so a value is never read as a placeholder. A text that loses a marker in a row gets
+  `xml:space="preserve"`, so a blank beside the marker stays.
+- **Missing names (3.4)**: `fill_with_log( )` of the facade returns the object of
+  `zabaputil_cl_util_docx_tpl=>fill( )`: `document( )` is the filled document, `missing( )`
+  every placeholder that stays because the data has no value for it - no component, a
+  value that does not fit its format, a format the class does not know - once, as it is
+  written with its braces (`{UNKNOWN}`, `{TEXT:date}`), in the order of the parts and of
+  their text. `fill( )` returns `fill_with_log( )->document( )` and raises nothing for a
+  missing name.
+- **Formats (3.3)**: `date`, `time`, `number[:decimals]`, `amount:currency` and
+  `quantity:unit` - the formats the forms of abap-pdf know, with their rules, through
+  `conv_get_text_by_user` of the context class: a date in a text or number field is taken
+  when it is eight digits, a time when it is six; the currency or unit of the option is the
+  value of the component it names (innermost data first), else the option as written; an
+  amount or a quantity gets its code behind a blank. A value that is no date or time for
+  these formats, a `number` option that is no number of two digits at most, and a format
+  this class does not know leave the placeholder as it is. The tests compare with what
+  `conv_get_text_by_user` itself returns, so they hold for any user format.
+- **Values (3.2)**: `zabaputil_cl_util_docx_tpl=>fill( template data )` returns the
+  filled template as an object (`document( )` is the DOCX) - the object `fill_with_log( )`
+  of 3.4 returns; the facade's `fill( )` returns the DOCX. The parts filled: the main
+  document (the target of the relationship `officeDocument` of the package) and the
+  targets of its relationships `header`, `footer`, `footnotes` and `endnotes`; text boxes
+  are in these parts. A name is looked up as abap-pdf's forms look it up: upper case,
+  split at `-` into the components of components; an object gives its public instance
+  attributes, not its private ones and no constant. A structure, a table or a reference is
+  no value and leaves the placeholder. The value is `|{ value }|`, escaped with
+  `c_escape_xml`; a line break (`\n`, `\r\n` or `\r`) ends the `w:t`, a `w:br` follows and a
+  new `w:t` starts in the same run. A part in which nothing was put stays byte for byte.
+- **Joining the pieces (3.1)**: a run of text is a `w:r` that holds one `w:t` beside a
+  `w:rPr` and a `w:lastRenderedPageBreak` at most; a run with a tab, a break, a drawing or
+  a field breaks a chain, and so does any element between two runs but a proofing mark
+  (`w:proofErr`). Runs join only with siblings - not across a hyperlink or a bookmark.
+  Only the text of the placeholder moves into the run of its start: what stands behind
+  the placeholder in the last run stays there with its formatting. The text is moved as
+  it is written, its references not resolved - a placeholder holds no character that
+  needs one. A `w:t` that gets new text gets `xml:space="preserve"`. The prefix of
+  WordprocessingML is the one the root of the part binds to its namespace (`w:` in every
+  document Word writes); a fragment without the declaration is read with `w:`. A
+  placeholder is `{`, optionally one of `# ? ! /`, a name of letters, digits, `_` and
+  `-` that starts with a letter or `_`, optionally formats after colons (letters, digits,
+  `_ - . :`), and `}`.
+- **The reference tools (2.2)**: the validator is the set of XML schemas of ECMA-376
+  itself, run by libxml2 through lxml, with the rules of Markup Compatibility applied in
+  `docx-check.py` - the README asks for "validated against the schema of the format", and
+  the schemas run on any runner without an SDK. A part whose root has no schema here
+  (custom XML, the core properties, whose schema imports those of Dublin Core) is reported
+  as not validated, not as an error. The schemas do not say which ids must be unique, so
+  the script checks the ids of drawings (`wp:docPr`) and bookmarks itself - a document
+  with such an id twice is one Word reports as damaged. Reading back: python-docx;
+  converting: LibreOffice to PDF, judged by the PDF it writes (it ends with 0 when it
+  cannot load a file).
+- **The documents for the tools (2.1)**: one local test class `ltcl_output` per test
+  include that writes documents, so that each class keeps its own; the script takes every
+  one it finds. A document only loaded and rendered carries the document it came from,
+  and the tools compare the text of both; a document a test built carries its expected
+  text.
+- **Test files (0.6)**: each hand-written document is a folder of XML parts, so a change
+  is a readable diff; the `.docx` beside it is committed too, so that a person can open
+  it. The script zips with deflate and a fixed time stamp; `--check` compares the
+  inflated entries with the folder, not the bytes, so another zlib does not fail it. The
+  documents reach the tests base64 encoded (`conv_decode_x_base64` of the context class).
+- **Placeholder of task 0.1**: the facade itself, with a constant `product` (a constant
+  called `name` does not transpile - it clashes with the `name` of a JavaScript class).
+
+## Where the identifiers come from
+
+ECMA-376, 5th edition: Part 1 (2016), Part 2 (Open Packaging Conventions, 2021), Part 4
+(Transitional Migration Features, 2016), as published by Ecma International. Word writes
+the Transitional form; Part 1 names the Strict identifiers, Part 4 those of Transitional.
+
+- **Content types stream** namespace `http://schemas.openxmlformats.org/package/2006/content-types`:
+  Part 2, `opc-contentTypes.xsd`.
+- **Relationships** namespace `http://schemas.openxmlformats.org/package/2006/relationships`
+  and the content type `application/vnd.openxmlformats-package.relationships+xml`: Part 2,
+  6.5.2.1.
+- **Main document**: the content type
+  `application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml` - Part
+  1, 11.3.10; the namespace `http://schemas.openxmlformats.org/wordprocessingml/2006/main`
+  and the relationship type
+  `http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument` -
+  Part 4, 9.2.10 (Transitional).
+- **Page size A4** of the test files (`w:pgSz w:w="11906" w:h="16838"`): 210 x 297 mm in
+  twentieths of a point (Part 1, 17.6.13).

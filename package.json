@@ -1,0 +1,33 @@
+{
+  "name": "abap-docx",
+  "version": "1.0.0",
+  "description": "Word documents in plain ABAP: fill templates, create and read DOCX",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/abap-documents/abap-docx.git"
+  },
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/abap-documents/abap-docx/issues"
+  },
+  "homepage": "https://github.com/abap-documents/abap-docx",
+  "scripts": {
+    "cleanup": "rm -rf .github/abaplint/output",
+    "downport": "abaplint --fix .github/abaplint/abap_702.jsonc",
+    "auto_transpile": "rm -rf node/output node/downport && cp -r src node/downport && abap_transpile ./node/setup/abap_transpile.json",
+    "unit": "node node/output/index.mjs",
+    "rename": "abaplint .github/abaplint/rename.jsonc --rename",
+    "lint": "abaplint ./abaplint.jsonc",
+    "lint:cloud": "abaplint .github/abaplint/abap_cloud.jsonc",
+    "check": "npm run lint && npm run lint:cloud && npm run rename && node .github/scripts/test-files.mjs --check",
+    "test": "npm run check && npm run auto_transpile && npm run unit",
+    "test-files": "node .github/scripts/test-files.mjs"
+  },
+  "devDependencies": {
+    "@abaplint/cli": "^2.120.125",
+    "@abaplint/database-sqlite": "^2.14.12",
+    "@abaplint/runtime": "^2.14.15",
+    "@abaplint/transpiler-cli": "^2.14.15"
+  },
+  "private": true
+}
