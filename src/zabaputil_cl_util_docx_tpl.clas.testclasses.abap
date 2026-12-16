@@ -185,6 +185,19 @@ CLASS ltcl_data DEFINITION FINAL
         t_items TYPE ty_t_item,
         t_none  TYPE ty_t_item,
       END OF ty_s_order,
+      BEGIN OF ty_s_serial,
+        sernr TYPE string,
+      END OF ty_s_serial,
+      ty_t_serial TYPE STANDARD TABLE OF ty_s_serial WITH EMPTY KEY,
+      BEGIN OF ty_s_line,
+        matnr     TYPE string,
+        t_serials TYPE ty_t_serial,
+      END OF ty_s_line,
+      ty_t_line TYPE STANDARD TABLE OF ty_s_line WITH EMPTY KEY,
+      BEGIN OF ty_s_delivery,
+        name    TYPE string,
+        t_items TYPE ty_t_line,
+      END OF ty_s_delivery,
       BEGIN OF ty_s_all,
         number   TYPE string,
         name     TYPE string,
@@ -224,6 +237,11 @@ CLASS ltcl_data DEFINITION FINAL
       RETURNING
         VALUE(result) TYPE ty_s_all.
 
+    "! A delivery of three items with their serial numbers - the second has none
+    CLASS-METHODS delivery
+      RETURNING
+        VALUE(result) TYPE ty_s_delivery.
+
     "! An order of two items, with an empty table T_NONE
     CLASS-METHODS order
       RETURNING
@@ -252,6 +270,17 @@ ENDCLASS.
 
 
 CLASS ltcl_data IMPLEMENTATION.
+
+  METHOD delivery.
+
+    result = VALUE #( name    = `Example AG`
+                      t_items = VALUE #( ( matnr     = `A-100`
+                                           t_serials = VALUE #( ( sernr = `S1` ) ( sernr = `S2` ) ) )
+                                         ( matnr     = `B-200` )
+                                         ( matnr     = `C-300`
+                                           t_serials = VALUE #( ( sernr = `S3` ) ) ) ) ).
+
+  ENDMETHOD.
 
   METHOD all.
 
@@ -806,6 +835,108 @@ CLASS ltcl_repeat IMPLEMENTATION.
 ENDCLASS.
 
 
+CLASS ltcl_nested DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PUBLIC SECTION.
+
+    "! The body of a template filled with the delivery
+    CLASS-METHODS filled
+      IMPORTING
+        !body         TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
+    "! A paragraph as fill( ) writes it: one run, the text preserved
+    CLASS-METHODS p
+      IMPORTING
+        !text         TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
+  PRIVATE SECTION.
+
+    METHODS paragraphs_in_paragraphs FOR TESTING.
+    METHODS text_in_a_row FOR TESTING.
+    METHODS names_of_every_level FOR TESTING.
+    METHODS rows_in_a_block FOR TESTING.
+
+ENDCLASS.
+
+
+CLASS ltcl_nested IMPLEMENTATION.
+
+  METHOD filled.
+
+    result = ltcl_data=>body( zabaputil_cl_util_docx_tpl=>fill( template = ltcl_data=>template( body )
+                                                                data     = ltcl_data=>delivery( ) )->document( ) ).
+
+  ENDMETHOD.
+
+  METHOD p.
+
+    result = |<w:p><w:r><w:t xml:space="preserve">{ text }</w:t></w:r></w:p>|.
+
+  ENDMETHOD.
+
+  METHOD paragraphs_in_paragraphs.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = p( `A-100` ) && p( `- S1` ) && p( `- S2` ) && p( `B-200` ) && p( `C-300` ) && p( `- S3` )
+        act = filled( ltcl_repeat=>p( `{#T_ITEMS}` ) && ltcl_repeat=>p( `{MATNR}` )
+                   && ltcl_repeat=>p( `{#T_SERIALS}` ) && ltcl_repeat=>p( `- {SERNR}` ) && ltcl_repeat=>p( `{/T_SERIALS}` )
+                   && ltcl_repeat=>p( `{/T_ITEMS}` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD text_in_a_row.
+
+    " the row once per item, the serial numbers of the item in its second cell
+    DATA(lv_xml) = filled( `<w:tbl><w:tr><w:tc>` && ltcl_repeat=>p( `{#T_ITEMS}{MATNR}` ) && `</w:tc>`
+                        && `<w:tc>` && ltcl_repeat=>p( `{#T_SERIALS}{SERNR} {/T_SERIALS}{/T_ITEMS}` ) && `</w:tc></w:tr></w:tbl>` ).
+
+    cl_abap_unit_assert=>assert_equals( exp = 3
+                                        act = count( val = lv_xml
+                                                     sub = `<w:tr>` ) ).
+    cl_abap_unit_assert=>assert_char_cp(
+        act = lv_xml
+        exp = `<w:tbl><w:tr>*>A-100<*>S1 <*>S2 <*</w:tr><w:tr>*>B-200<*</w:tr><w:tr>*>C-300<*>S3 <*</w:tr></w:tbl>` ).
+    cl_abap_unit_assert=>assert_char_np( act = lv_xml
+                                         exp = `*{*` ).
+
+  ENDMETHOD.
+
+  METHOD names_of_every_level.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = p( `S1 of A-100 for Example AG` ) && p( `S2 of A-100 for Example AG` ) && p( `S3 of C-300 for Example AG` )
+        act = filled( ltcl_repeat=>p( `{#T_ITEMS}` ) && ltcl_repeat=>p( `{#T_SERIALS}` )
+                   && ltcl_repeat=>p( `{SERNR} of {MATNR} for {NAME}` )
+                   && ltcl_repeat=>p( `{/T_SERIALS}` ) && ltcl_repeat=>p( `{/T_ITEMS}` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD rows_in_a_block.
+
+    " a block per item that holds a table, its rows the serial numbers
+    DATA(lv_row) = `<w:tr><w:tc>` && ltcl_repeat=>p( `{#T_SERIALS}{SERNR}` ) && `</w:tc>`
+                && `<w:tc>` && ltcl_repeat=>p( `{MATNR}{/T_SERIALS}` ) && `</w:tc></w:tr>`.
+    DATA(lv_xml) = filled( ltcl_repeat=>p( `{#T_ITEMS}` ) && ltcl_repeat=>p( `Item {MATNR}` )
+                        && `<w:tbl>` && lv_row && `</w:tbl>` && ltcl_repeat=>p( `{/T_ITEMS}` ) ).
+
+    " B-200 has no serial number: its table lost its only row and went
+    cl_abap_unit_assert=>assert_equals( exp = 2
+                                        act = count( val = lv_xml
+                                                     sub = `<w:tbl>` ) ).
+    cl_abap_unit_assert=>assert_char_cp(
+        act = lv_xml
+        exp = `*>Item A-100<*<w:tbl>*>S1<*>A-100<*>S2<*>A-100<*</w:tbl>*>Item B-200<*>Item C-300<*<w:tbl>*>S3<*>C-300<*</w:tbl>` ).
+
+  ENDMETHOD.
+
+ENDCLASS.
+
+
 CLASS ltcl_formats DEFINITION FINAL
   FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
 
@@ -1186,6 +1317,23 @@ CLASS ltcl_output IMPLEMENTATION.
                                     ( `| 7 |` )
                                     ( `|  |` )
                                     ( `End` ) ) ) INTO TABLE result.
+    DATA(lv_nested) = ltcl_repeat=>p( `Delivery for {NAME}` )
+                   && `<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/></w:tblPr><w:tblGrid><w:gridCol w:w="3000"/><w:gridCol w:w="3000"/></w:tblGrid>`
+                   && `<w:tr><w:tc>` && ltcl_repeat=>p( `{#T_ITEMS}{MATNR}` ) && `</w:tc>`
+                   && `<w:tc>` && ltcl_repeat=>p( `{#T_SERIALS}{SERNR} {/T_SERIALS}{/T_ITEMS}` ) && `</w:tc></w:tr></w:tbl>`
+                   && ltcl_repeat=>p( `{#T_ITEMS}` ) && ltcl_repeat=>p( `{MATNR}:` )
+                   && ltcl_repeat=>p( `{#T_SERIALS}` ) && ltcl_repeat=>p( `- {SERNR}` ) && ltcl_repeat=>p( `{/T_SERIALS}` )
+                   && ltcl_repeat=>p( `{/T_ITEMS}` ).
+    INSERT VALUE #( name = `tpl-nested`
+                    docx = zabaputil_cl_util_docx_tpl=>fill( template = ltcl_data=>template( lv_nested )
+                                                             data     = ltcl_data=>delivery( ) )->document( )
+                    text = VALUE #( ( `Delivery for Example AG` )
+                                    ( `| A-100 | S1 S2  |` )
+                                    ( `| B-200 |  |` )
+                                    ( `| C-300 | S3  |` )
+                                    ( `A-100:` ) ( `- S1` ) ( `- S2` )
+                                    ( `B-200:` )
+                                    ( `C-300:` ) ( `- S3` ) ) ) INTO TABLE result.
     " the templates saved by Word, filled: for the schemas and LibreOffice
     LOOP AT ltcl_files=>word_names( ) INTO DATA(lv_word).
       INSERT VALUE #( name = |tpl-word-{ lv_word }|

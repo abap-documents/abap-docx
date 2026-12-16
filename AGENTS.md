@@ -198,6 +198,11 @@ Choices TODO.md left open, and what was taken.
   because the names are fixed and the package is the class every other one uses; it is
   not an XML parser - it does not check that the document is well-formed beyond tags
   that are not closed.
+- **Nested repeat (3.6)**: no code of its own - a block is expanded by filling its content
+  once per row with the row as the innermost data, and that filling finds the markers of
+  the inner table like any other. Every shape may hold every shape; the tests run two
+  levels (paragraphs in paragraphs, text in a repeated row, a block that holds a table
+  whose rows repeat).
 - **Repeat (3.5)**: the first start marker that has an end of its name, data and a shape
   is expanded; markers of the same name nest. The shapes are tried in the order of the
   TODO: both markers in one paragraph (each is first cut into a run of its own, with the

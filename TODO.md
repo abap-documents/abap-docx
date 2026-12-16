@@ -131,7 +131,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
   paragraphs that held the markers go. An empty table leaves nothing.
   *Done when:* tests cover a table row, paragraphs, a block that holds a table, and an empty
   table.
-- [ ] **3.6 Nested repeat.** A repeat inside a repeat, for a table that is a component of the
+- [x] **3.6 Nested repeat.** A repeat inside a repeat, for a table that is a component of the
   row. Two levels are tested.
 - [ ] **3.7 Conditions.** `{?NAME}` ... `{/NAME}` keeps what is between when `NAME` is not
   initial; `{!NAME}` ... `{/NAME}` when it is. The same three shapes as 3.5.
