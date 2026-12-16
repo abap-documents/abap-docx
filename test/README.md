@@ -18,9 +18,14 @@ run `npm run test-files` - never change a `.docx` by hand.
 | `placeholder.docx` | A paragraph `Dear {NAME},` in one run, and a paragraph without a placeholder | One placeholder as Word stores it when nothing splits it |
 | `split.docx` | The same placeholder in three runs - `Dear {`, `NA`, `ME},` - with different formatting (bold; bold with a language; bold with `noProof`) and proofing marks (`w:proofErr`) between them; then a paragraph of two runs without a placeholder | Joining the pieces of a placeholder (3.1); a paragraph without a placeholder stays byte for byte |
 | `table-row.docx` | `Delivery note {NUMBER}`; a table of three columns with a header row and the row `{#T_ITEMS}{POSNR}` / `{MATNR}` / `{MENGE}{/T_ITEMS}` | A table row to repeat (3.5) |
+| `values.docx` | `{NUMBER}`, `{CUSTOMER-NAME}`, `{NAME}`, `{NOTE}` (bold) and `{ADDRESS}` in the body; `{NAME}` in a header, `{NUMBER}` in a footer, `{NAME}` in a footnote and in a text box (VML) | Values everywhere (3.2, 3.4) |
+| `picture-bookmark.docx` | A bookmark `top`; then `{#T_ITEMS}` / a paragraph with the bookmark `item` around `{MATNR}` and an inline picture (`word/media/image1.png`, a 4 x 4 PNG made for this repository) / `{/T_ITEMS}` | Ids that must stay unique in a repeat (3.8) |
 
 Every hand-written document has the parts a document needs and nothing more:
-`[Content_Types].xml`, `_rels/.rels` and `word/document.xml` with the page size A4.
+`[Content_Types].xml`, `_rels/.rels` and `word/document.xml` with the page size A4, and
+the parts its content refers to. The tests of the template build most of their templates
+in the test class itself (`ltcl_data=>template( body )`); a file here is for what needs
+parts of its own (headers, notes, an image) or a person to read.
 
 ## Saved by Word - needs a person
 

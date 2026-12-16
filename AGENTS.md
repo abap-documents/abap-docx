@@ -198,6 +198,14 @@ Choices TODO.md left open, and what was taken.
   because the names are fixed and the package is the class every other one uses; it is
   not an XML parser - it does not check that the document is well-formed beyond tags
   that are not closed.
+- **Unique ids (3.8)**: after all parts are filled, the parts are read in order, and a
+  drawing id (`wp:docPr/@id`, Part 1 20.4.2.5) or a bookmark id (`w:bookmarkStart/@w:id`,
+  17.13.6.2) seen before gets the highest id in use plus one; the `w:bookmarkEnd` that
+  follows with the old id gets the new one. A bookmark name used before (compared without
+  regard to case) gets `_2`, `_3` ... behind it, cut to the 40 characters Word takes. The
+  first one keeps its id and name, so a template that is not repeated stays as it is.
+  `w14:paraId` and the ids of VML shapes are not renumbered - the schemas and the checks
+  of 2.2 do not ask for it, and nothing showed that a reader does.
 - **Conditions (3.7)**: `{?NAME}` keeps its content when the value of `NAME` is not
   initial, `{!NAME}` when it is - a table is initial without rows, an object reference
   when it is not bound. The shapes, the end marker `{/NAME}`, nesting and what stays when

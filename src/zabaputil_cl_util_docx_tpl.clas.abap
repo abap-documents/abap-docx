@@ -46,6 +46,11 @@
 "! initial, {!NAME} ... {/NAME} when it is - a table is initial without
 "! rows. The markers go; the shapes are those of a repeat.
 "!
+"! What a repeat copies must stay unique in the document all the same: the
+"! id of a drawing (wp:docPr, ECMA-376 Part 1, 20.4.2.5), the id and the
+"! name of a bookmark (17.13.6.2). A copy gets the next free id, and a
+"! bookmark name its number behind an underscore (item_2).
+"!
 "! The class works on the text of the XML: it changes the document where a
 "! placeholder is and keeps everything else as it came in - an element or an
 "! attribute it does not know goes into the result unchanged.
@@ -172,6 +177,32 @@ CLASS zabaputil_cl_util_docx_tpl DEFINITION
         to   TYPE i,
       END OF ty_s_range,
       ty_t_range TYPE STANDARD TABLE OF ty_s_range WITH EMPTY KEY.
+
+    TYPES:
+      "! The XML of a part
+      BEGIN OF ty_s_part_xml,
+        name TYPE string,
+        xml  TYPE string,
+      END OF ty_s_part_xml,
+      ty_t_part_xml TYPE STANDARD TABLE OF ty_s_part_xml WITH EMPTY KEY.
+
+    "! The parts with every id that must be unique in the document made unique:
+    "! the second drawing and bookmark of an id - and every one after it - get
+    "! the next free one, a bookmark of a name used before gets a new name
+    CLASS-METHODS renumber
+      CHANGING
+        !parts TYPE ty_t_part_xml
+      RAISING
+        zabaputil_cx_util_docx_error.
+
+    "! The tag with the value of an attribute replaced; unchanged when it has none
+    CLASS-METHODS set_attr
+      IMPORTING
+        !tag          TYPE string
+        !name         TYPE string
+        !value        TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
 
     "! A part filled: its placeholders joined, then the values put in
     METHODS part
@@ -433,13 +464,17 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
 
     result = NEW #( ).
     DATA(lt_context) = VALUE ty_t_context( ( REF #( data ) ) ).
+    DATA(lt_filled) = VALUE ty_t_part_xml( ).
     LOOP AT lt_part INTO DATA(lv_part).
-      DATA(lv_xml) = lo_pkg->get_text( lv_part ).
-      DATA(lv_filled) = result->part( xml      = lv_xml
-                                      contexts = lt_context ).
-      IF lv_filled <> lv_xml.
-        lo_pkg->set_text( name = lv_part
-                          text = lv_filled ).
+      INSERT VALUE #( name = lv_part
+                      xml  = result->part( xml      = lo_pkg->get_text( lv_part )
+                                           contexts = lt_context ) ) INTO TABLE lt_filled.
+    ENDLOOP.
+    renumber( CHANGING parts = lt_filled ).
+    LOOP AT lt_filled INTO DATA(ls_filled).
+      IF ls_filled-xml <> lo_pkg->get_text( ls_filled-name ).
+        lo_pkg->set_text( name = ls_filled-name
+                          text = ls_filled-xml ).
       ENDIF.
     ENDLOOP.
     result->mv_document = lo_pkg->render( ).
@@ -476,6 +511,164 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
       result = tidy( xml    = result
                      prefix = lv_prefix ).
     ENDIF.
+
+  ENDMETHOD.
+
+  METHOD renumber.
+
+    TYPES:
+      BEGIN OF ty_s_pending,
+        old TYPE string,
+        new TYPE string,
+      END OF ty_s_pending.
+
+    DATA lt_drawing  TYPE string_table.
+    DATA lt_id       TYPE string_table.
+    DATA lt_name     TYPE string_table.
+    DATA lt_pending  TYPE STANDARD TABLE OF ty_s_pending WITH EMPTY KEY.
+    DATA lv_max_draw TYPE i.
+    DATA lv_max_id   TYPE i.
+    DATA lv_number   TYPE i.
+    DATA lv_value    TYPE string.
+    DATA lv_from     TYPE i.
+
+    " the highest ids in use
+    LOOP AT parts INTO DATA(ls_part).
+      DATA(lv_prefix) = prefix( ls_part-xml ).
+      LOOP AT zabaputil_cl_util_docx_pkg=>xml_tags( ls_part-xml ) INTO DATA(ls_tag)
+           WHERE kind = zabaputil_cl_util_docx_pkg=>cs_kind-empty OR kind = zabaputil_cl_util_docx_pkg=>cs_kind-open.
+        DATA(lv_tag) = substring( val = ls_part-xml
+                                  off = ls_tag-offset
+                                  len = ls_tag-length ).
+        IF ls_tag-name = `docPr` OR ls_tag-name CP `*:docPr`.
+          lv_value = zabaputil_cl_util_docx_pkg=>xml_attr( tag  = lv_tag
+                                                           name = `id` ).
+          IF lv_value CO `0123456789` AND strlen( lv_value ) BETWEEN 1 AND 9.
+            lv_number = lv_value.
+            lv_max_draw = nmax( val1 = lv_max_draw
+                                val2 = lv_number ).
+          ENDIF.
+        ELSEIF ls_tag-name = |{ lv_prefix }bookmarkStart|.
+          lv_value = zabaputil_cl_util_docx_pkg=>xml_attr( tag  = lv_tag
+                                                           name = |{ lv_prefix }id| ).
+          IF lv_value CO `0123456789` AND strlen( lv_value ) BETWEEN 1 AND 9.
+            lv_number = lv_value.
+            lv_max_id = nmax( val1 = lv_max_id
+                              val2 = lv_number ).
+          ENDIF.
+        ENDIF.
+      ENDLOOP.
+    ENDLOOP.
+
+    " in the order of the parts and their text: the first keeps its id
+    LOOP AT parts ASSIGNING FIELD-SYMBOL(<part>).
+      lv_prefix = prefix( <part>-xml ).
+      DATA(lv_result) = ``.
+      lv_from = 0.
+      LOOP AT zabaputil_cl_util_docx_pkg=>xml_tags( <part>-xml ) INTO ls_tag
+           WHERE kind = zabaputil_cl_util_docx_pkg=>cs_kind-empty OR kind = zabaputil_cl_util_docx_pkg=>cs_kind-open.
+        lv_tag = substring( val = <part>-xml
+                            off = ls_tag-offset
+                            len = ls_tag-length ).
+        DATA(lv_new) = lv_tag.
+        IF ls_tag-name = `docPr` OR ls_tag-name CP `*:docPr`.
+          lv_value = zabaputil_cl_util_docx_pkg=>xml_attr( tag  = lv_tag
+                                                           name = `id` ).
+          IF line_exists( lt_drawing[ table_line = lv_value ] ).
+            lv_max_draw = lv_max_draw + 1.
+            lv_value = |{ lv_max_draw }|.
+            lv_new = set_attr( tag   = lv_tag
+                               name  = `id`
+                               value = lv_value ).
+          ENDIF.
+          INSERT lv_value INTO TABLE lt_drawing.
+
+        ELSEIF ls_tag-name = |{ lv_prefix }bookmarkStart|.
+          lv_value = zabaputil_cl_util_docx_pkg=>xml_attr( tag  = lv_tag
+                                                           name = |{ lv_prefix }id| ).
+          IF line_exists( lt_id[ table_line = lv_value ] ).
+            lv_max_id = lv_max_id + 1.
+            " its end follows with the old id
+            INSERT VALUE #( old = lv_value
+                            new = |{ lv_max_id }| ) INTO TABLE lt_pending.
+            lv_value = |{ lv_max_id }|.
+            lv_new = set_attr( tag   = lv_new
+                               name  = |{ lv_prefix }id|
+                               value = lv_value ).
+          ENDIF.
+          INSERT lv_value INTO TABLE lt_id.
+          DATA(lv_name) = zabaputil_cl_util_docx_pkg=>xml_attr( tag  = lv_tag
+                                                                name = |{ lv_prefix }name| ).
+          IF lv_name IS NOT INITIAL AND line_exists( lt_name[ table_line = to_lower( lv_name ) ] ).
+            " the number at its end, the name cut to the 40 characters Word takes
+            lv_number = 1.
+            DO.
+              lv_number = lv_number + 1.
+              DATA(lv_suffix) = |_{ lv_number }|.
+              DATA(lv_base) = lv_name.
+              IF strlen( lv_base ) + strlen( lv_suffix ) > 40.
+                lv_base = substring( val = lv_base
+                                     len = 40 - strlen( lv_suffix ) ).
+              ENDIF.
+              IF NOT line_exists( lt_name[ table_line = to_lower( lv_base && lv_suffix ) ] ).
+                EXIT.
+              ENDIF.
+            ENDDO.
+            lv_name = lv_base && lv_suffix.
+            lv_new = set_attr( tag   = lv_new
+                               name  = |{ lv_prefix }name|
+                               value = zabaputil_cl_util_docx_context=>c_escape_xml( lv_name ) ).
+          ENDIF.
+          INSERT to_lower( lv_name ) INTO TABLE lt_name.
+
+        ELSEIF ls_tag-name = |{ lv_prefix }bookmarkEnd|.
+          lv_value = zabaputil_cl_util_docx_pkg=>xml_attr( tag  = lv_tag
+                                                           name = |{ lv_prefix }id| ).
+          LOOP AT lt_pending INTO DATA(ls_pending) WHERE old = lv_value.
+            lv_new = set_attr( tag   = lv_tag
+                               name  = |{ lv_prefix }id|
+                               value = ls_pending-new ).
+            DELETE lt_pending.
+            EXIT.
+          ENDLOOP.
+        ENDIF.
+
+        IF lv_new <> lv_tag.
+          lv_result = lv_result && substring( val = <part>-xml
+                                              off = lv_from
+                                              len = ls_tag-offset - lv_from ) && lv_new.
+          lv_from = ls_tag-offset + ls_tag-length.
+        ENDIF.
+      ENDLOOP.
+      IF lv_from > 0.
+        <part>-xml = lv_result && substring( val = <part>-xml
+                                             off = lv_from ).
+      ENDIF.
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD set_attr.
+
+    result = tag.
+    LOOP AT VALUE string_table( ( `"` ) ( `'` ) ) INTO DATA(lv_quote).
+      DATA(lv_at) = find( val = tag
+                          sub = | { name }={ lv_quote }| ).
+      IF lv_at < 0.
+        CONTINUE.
+      ENDIF.
+      DATA(lv_start) = lv_at + strlen( name ) + 3.
+      DATA(lv_end) = find( val = tag
+                           sub = lv_quote
+                           off = lv_start ).
+      IF lv_end < 0.
+        RETURN.
+      ENDIF.
+      result = substring( val = tag
+                          len = lv_start ) && value && substring( val = tag
+                                                                  off = lv_end ).
+      RETURN.
+    ENDLOOP.
 
   ENDMETHOD.
 
