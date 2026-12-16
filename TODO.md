@@ -124,7 +124,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
 - [x] **3.4 Missing names.** A placeholder without a component stays as it is.
   `fill( )` raises nothing for it; a second method `fill_with_log( )` returns an object with the
   document and the list of what was not replaced.
-- [ ] **3.5 Repeat.** `{#T_ITEMS}` ... `{/T_ITEMS}`: what is between them is repeated for every
+- [x] **3.5 Repeat.** `{#T_ITEMS}` ... `{/T_ITEMS}`: what is between them is repeated for every
   row of the table, with `{FIELD}` a component of the row. Both markers in one table row: the
   row is repeated and the markers go. Both in one paragraph: the text between is repeated.
   Otherwise the paragraphs and tables between the two markers are repeated, and the two

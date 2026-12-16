@@ -32,6 +32,16 @@
 "! A placeholder the data has no component for stays as it is; fill( )
 "! raises nothing for it, and missing( ) lists it.
 "!
+"! {#T_ITEMS} ... {/T_ITEMS} repeats what is between them for every row of
+"! the table T_ITEMS; inside, {FIELD} is a component of the row, and a name
+"! the row does not have is looked up in the data around it. Both markers
+"! in one paragraph: the text between them is repeated. Both in one table
+"! row: the row is repeated and the markers go. Otherwise the paragraphs
+"! and tables between the two paragraphs that hold the markers are
+"! repeated, and those two paragraphs go. An empty table leaves nothing; a
+"! table that loses its last row goes as a whole, and a cell that loses
+"! its last paragraph gets an empty one.
+"!
 "! The class works on the text of the XML: it changes the document where a
 "! placeholder is and keeps everything else as it came in - an element or an
 "! attribute it does not know goes into the result unchanged.
@@ -127,11 +137,104 @@ CLASS zabaputil_cl_util_docx_tpl DEFINITION
       IMPORTING
         !placeholder TYPE string.
 
+    TYPES:
+      "! A marker of a repeat or a condition, or the end of one
+      BEGIN OF ty_s_marker,
+        "! as written: {#T_ITEMS}
+        text   TYPE string,
+        "! # ? ! or /
+        kind   TYPE string,
+        "! the name in upper case: T_ITEMS
+        name   TYPE string,
+        "! the offset of its { in the XML
+        offset TYPE i,
+        "! the nodes of its w:t, its run, its paragraph and its table row; 0 where there is none
+        t      TYPE i,
+        run    TYPE i,
+        p      TYPE i,
+        tr     TYPE i,
+        "! abap_true when its run is a run of text that holds the marker and nothing else
+        alone  TYPE abap_bool,
+      END OF ty_s_marker,
+      ty_t_marker TYPE STANDARD TABLE OF ty_s_marker WITH EMPTY KEY.
+
     "! A part filled: its placeholders joined, then the values put in
     METHODS part
       IMPORTING
         !xml          TYPE string
         !contexts     TYPE ty_t_context
+      RETURNING
+        VALUE(result) TYPE string
+      RAISING
+        zabaputil_cx_util_docx_error.
+
+    "! A piece of XML filled: its repeats and conditions expanded, the values put in
+    METHODS process
+      IMPORTING
+        !xml          TYPE string
+        !prefix       TYPE string
+        !contexts     TYPE ty_t_context
+      RETURNING
+        VALUE(result) TYPE string
+      RAISING
+        zabaputil_cx_util_docx_error.
+
+    "! The content between the markers, once for every row of the table
+    METHODS repeat
+      IMPORTING
+        !xml          TYPE string
+        !prefix       TYPE string
+        !contexts     TYPE ty_t_context
+        !table        TYPE REF TO data
+      RETURNING
+        VALUE(result) TYPE string
+      RAISING
+        zabaputil_cx_util_docx_error.
+
+    "! The data at a path, the innermost data first; not bound when no data has it
+    CLASS-METHODS lookup
+      IMPORTING
+        !path         TYPE string
+        !contexts     TYPE ty_t_context
+      RETURNING
+        VALUE(result) TYPE REF TO data.
+
+    "! The markers of repeats and conditions in the text of the w:t of the XML
+    CLASS-METHODS markers
+      IMPORTING
+        !xml          TYPE string
+        !prefix       TYPE string
+        !nodes        TYPE ty_t_node
+      RETURNING
+        VALUE(result) TYPE ty_t_marker.
+
+    "! The XML with the marker in a run of its own: the run that holds it is
+    "! split into the run before it, the run of the marker and the run after it
+    CLASS-METHODS isolate
+      IMPORTING
+        !xml          TYPE string
+        !prefix       TYPE string
+        !nodes        TYPE ty_t_node
+        !marker       TYPE ty_s_marker
+      RETURNING
+        VALUE(result) TYPE string.
+
+    "! The XML without the text of the markers in their w:t
+    CLASS-METHODS cut_markers
+      IMPORTING
+        !xml          TYPE string
+        !offset       TYPE i
+        !markers      TYPE ty_t_marker
+      RETURNING
+        VALUE(result) TYPE string.
+
+    "! The XML made valid where content went: a table without a row goes, a
+    "! cell that does not end with a paragraph and a header, footer, note or
+    "! text box without one gets an empty paragraph
+    CLASS-METHODS tidy
+      IMPORTING
+        !xml          TYPE string
+        !prefix       TYPE string
       RETURNING
         VALUE(result) TYPE string
       RAISING
@@ -351,9 +454,430 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
   METHOD part.
 
     DATA(lv_prefix) = prefix( xml ).
-    result = values( xml      = join( xml )
-                     prefix   = lv_prefix
-                     contexts = contexts ).
+    result = process( xml      = join( xml )
+                      prefix   = lv_prefix
+                      contexts = contexts ).
+    IF result <> xml.
+      result = tidy( xml    = result
+                     prefix = lv_prefix ).
+    ENDIF.
+
+  ENDMETHOD.
+
+  METHOD lookup.
+
+    FIELD-SYMBOLS <node> TYPE any.
+
+    " the innermost data first
+    DATA(lv_index) = lines( contexts ).
+    WHILE lv_index > 0.
+      " in two steps: the downport makes READ TABLE ... ASSIGNING of
+      " ASSIGN table[ i ]->*, which assigns the reference, not the data
+      DATA(lr_context) = contexts[ lv_index ].
+      ASSIGN lr_context->* TO <node>.
+      result = component( data = <node>
+                          path = path ).
+      IF result IS BOUND.
+        RETURN.
+      ENDIF.
+      lv_index = lv_index - 1.
+    ENDWHILE.
+
+  ENDMETHOD.
+
+  METHOD process.
+
+    DATA lv_from     TYPE i.
+    DATA lv_depth    TYPE i.
+    DATA ls_end      TYPE ty_s_marker.
+    DATA lv_region   TYPE i.
+    DATA lv_to       TYPE i.
+    DATA lv_inner    TYPE string.
+    DATA lv_expanded TYPE string.
+
+    FIELD-SYMBOLS <data> TYPE any.
+
+    DATA(lv_xml) = xml.
+    DO.
+      DATA(lt_node) = nodes( lv_xml ).
+      DATA(lt_marker) = markers( xml    = lv_xml
+                                 prefix = prefix
+                                 nodes  = lt_node ).
+
+      " the first marker from lv_from on that starts a block
+      CLEAR lv_inner.
+      DATA(lv_found) = abap_false.
+      LOOP AT lt_marker INTO DATA(ls_start) WHERE offset >= lv_from AND kind <> `/`.
+        DATA(lv_start_index) = sy-tabix.
+        lv_found = abap_true.
+        EXIT.
+      ENDLOOP.
+      IF lv_found = abap_false.
+        result = values( xml      = lv_xml
+                         prefix   = prefix
+                         contexts = contexts ).
+        RETURN.
+      ENDIF.
+      " whatever is wrong with it, the search goes on behind it
+      lv_from = ls_start-offset + strlen( ls_start-text ).
+
+      " its end: the next end of its name that closes no block of that name
+      CLEAR ls_end.
+      lv_depth = 0.
+      LOOP AT lt_marker INTO DATA(ls_marker) FROM lv_start_index + 1 WHERE name = ls_start-name.
+        IF ls_marker-kind <> `/`.
+          lv_depth = lv_depth + 1.
+        ELSEIF lv_depth > 0.
+          lv_depth = lv_depth - 1.
+        ELSE.
+          ls_end = ls_marker.
+          EXIT.
+        ENDIF.
+      ENDLOOP.
+      IF ls_end IS INITIAL.
+        CONTINUE.
+      ENDIF.
+
+      " its data
+      DATA(lr_data) = lookup( path     = ls_start-name
+                              contexts = contexts ).
+      IF lr_data IS NOT BOUND.
+        CONTINUE.
+      ENDIF.
+      ASSIGN lr_data->* TO <data>.
+      IF ls_start-kind = `#` AND zabaputil_cl_util_docx_context=>rtti_get_type_kind( <data> ) <> `h`.
+        CONTINUE.
+      ENDIF.
+      IF ls_start-kind <> `#`.
+        " the conditions follow with task 3.7
+        CONTINUE.
+      ENDIF.
+
+      " its shape - the parents first: the downport takes no table expression in an ELSEIF
+      DATA(lv_siblings) = abap_false.
+      IF ls_start-p <> 0 AND ls_end-p <> 0.
+        lv_siblings = xsdbool( lt_node[ ls_start-p ]-parent = lt_node[ ls_end-p ]-parent ).
+      ENDIF.
+      IF ls_start-p <> 0 AND ls_start-p = ls_end-p.
+        " in one paragraph: each marker in a run of its own, then the runs between
+        IF ls_start-run = 0 OR ls_end-run = 0.
+          CONTINUE.
+        ENDIF.
+        IF ls_start-alone = abap_false OR ls_end-alone = abap_false.
+          lv_xml = isolate( xml    = lv_xml
+                            prefix = prefix
+                            nodes  = lt_node
+                            marker = COND #( WHEN ls_end-alone = abap_false THEN ls_end ELSE ls_start ) ).
+          lv_from = ls_start-offset.
+          CONTINUE.
+        ENDIF.
+        IF lt_node[ ls_start-run ]-parent <> lt_node[ ls_end-run ]-parent.
+          CONTINUE.
+        ENDIF.
+        DATA(ls_first) = lt_node[ ls_start-run ].
+        DATA(ls_first_end) = lt_node[ ls_first-match ].
+        DATA(ls_last) = lt_node[ ls_end-run ].
+        lv_region = ls_first-offset.
+        lv_to = lt_node[ ls_last-match ]-offset + lt_node[ ls_last-match ]-length.
+        lv_inner = substring( val = lv_xml
+                              off = ls_first_end-offset + ls_first_end-length
+                              len = ls_last-offset - ls_first_end-offset - ls_first_end-length ).
+
+      ELSEIF ls_start-tr <> 0 AND ls_start-tr = ls_end-tr.
+        " in one table row: the row without the markers
+        DATA(ls_row) = lt_node[ ls_start-tr ].
+        lv_region = ls_row-offset.
+        lv_to = lt_node[ ls_row-match ]-offset + lt_node[ ls_row-match ]-length.
+        lv_inner = cut_markers( xml     = substring( val = lv_xml
+                                                     off = lv_region
+                                                     len = lv_to - lv_region )
+                                offset  = lv_region
+                                markers = VALUE #( ( ls_start ) ( ls_end ) ) ).
+
+      ELSEIF lv_siblings = abap_true.
+        " in two paragraphs of one parent: what stands between them
+        DATA(ls_open_p) = lt_node[ ls_start-p ].
+        DATA(ls_open_p_end) = lt_node[ ls_open_p-match ].
+        DATA(ls_close_p) = lt_node[ ls_end-p ].
+        lv_region = ls_open_p-offset.
+        lv_to = lt_node[ ls_close_p-match ]-offset + lt_node[ ls_close_p-match ]-length.
+        lv_inner = substring( val = lv_xml
+                              off = ls_open_p_end-offset + ls_open_p_end-length
+                              len = ls_close_p-offset - ls_open_p_end-offset - ls_open_p_end-length ).
+
+      ELSE.
+        " the markers stand where no block can be cut out
+        CONTINUE.
+      ENDIF.
+
+      lv_expanded = repeat( xml      = lv_inner
+                            prefix   = prefix
+                            contexts = contexts
+                            table    = lr_data ).
+      result = values( xml      = substring( val = lv_xml
+                                             len = lv_region )
+                       prefix   = prefix
+                       contexts = contexts )
+            && lv_expanded
+            && process( xml      = substring( val = lv_xml
+                                              off = lv_to )
+                        prefix   = prefix
+                        contexts = contexts ).
+      RETURN.
+    ENDDO.
+
+  ENDMETHOD.
+
+  METHOD repeat.
+
+    FIELD-SYMBOLS <table> TYPE ANY TABLE.
+
+    ASSIGN table->* TO <table>.
+    LOOP AT <table> ASSIGNING FIELD-SYMBOL(<row>).
+      DATA(lt_context) = contexts.
+      INSERT REF #( <row> ) INTO TABLE lt_context.
+      result = result && process( xml      = xml
+                                  prefix   = prefix
+                                  contexts = lt_context ).
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD markers.
+
+    DATA lv_kind TYPE string.
+
+    DATA(lv_t) = |{ prefix }t|.
+    LOOP AT nodes INTO DATA(ls_node) WHERE name = lv_t AND kind = zabaputil_cl_util_docx_pkg=>cs_kind-open AND match > 0.
+      DATA(lv_t_index) = sy-tabix.
+      DATA(lv_start) = ls_node-offset + ls_node-length.
+      DATA(lv_text) = substring( val = xml
+                                 off = lv_start
+                                 len = nodes[ ls_node-match ]-offset - lv_start ).
+      IF find( val = lv_text
+               sub = `{` ) < 0.
+        CONTINUE.
+      ENDIF.
+
+      " the run, the paragraph and the row it stands in
+      DATA(ls_marker) = VALUE ty_s_marker( t = lv_t_index ).
+      DATA(lv_parent) = ls_node-parent.
+      IF lv_parent > 0 AND nodes[ lv_parent ]-name = |{ prefix }r|.
+        ls_marker-run = lv_parent.
+      ENDIF.
+      WHILE lv_parent > 0.
+        DATA(lv_name) = nodes[ lv_parent ]-name.
+        IF ls_marker-p = 0 AND lv_name = |{ prefix }p|.
+          ls_marker-p = lv_parent.
+        ELSEIF ls_marker-tr = 0 AND lv_name = |{ prefix }tr|.
+          ls_marker-tr = lv_parent.
+        ENDIF.
+        lv_parent = nodes[ lv_parent ]-parent.
+      ENDWHILE.
+
+      DATA(lv_at) = 0.
+      DO.
+        DATA(lv_open) = find( val = lv_text
+                              sub = `{`
+                              off = lv_at ).
+        IF lv_open < 0.
+          EXIT.
+        ENDIF.
+        DATA(lv_close) = find( val = lv_text
+                               sub = `}`
+                               off = lv_open ).
+        IF lv_close < 0.
+          EXIT.
+        ENDIF.
+        DATA(lv_placeholder) = substring( val = lv_text
+                                          off = lv_open
+                                          len = lv_close - lv_open + 1 ).
+        lv_at = lv_open + 1.
+        IF is_placeholder( lv_placeholder ) = abap_false.
+          CONTINUE.
+        ENDIF.
+        lv_kind = lv_placeholder+1(1).
+        IF NOT lv_kind CA `#?!/`.
+          CONTINUE.
+        ENDIF.
+        ls_marker-text = lv_placeholder.
+        ls_marker-kind = lv_kind.
+        ls_marker-name = to_upper( substring( val = lv_placeholder
+                                              off = 2
+                                              len = strlen( lv_placeholder ) - 3 ) ).
+        ls_marker-offset = lv_start + lv_open.
+        ls_marker-alone = abap_false.
+        IF ls_marker-run <> 0 AND lv_text = lv_placeholder.
+          DATA(lv_is_text) = abap_false.
+          text_run( EXPORTING xml     = xml
+                              nodes   = nodes
+                              run     = ls_marker-run
+                              prefix  = prefix
+                    IMPORTING is_text = lv_is_text ).
+          ls_marker-alone = lv_is_text.
+        ENDIF.
+        INSERT ls_marker INTO TABLE result.
+        lv_at = lv_close + 1.
+      ENDDO.
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD isolate.
+
+    DATA lv_rpr TYPE string.
+
+    DATA(ls_run) = nodes[ marker-run ].
+    DATA(ls_run_end) = nodes[ ls_run-match ].
+    DATA(ls_t) = nodes[ marker-t ].
+    DATA(ls_t_end) = nodes[ ls_t-match ].
+
+    " the run properties go with every piece
+    DATA(lv_index) = marker-run + 1.
+    WHILE lv_index < ls_run-match.
+      DATA(ls_child) = nodes[ lv_index ].
+      IF ls_child-name = |{ prefix }rPr|.
+        DATA(lv_rpr_end) = COND i( WHEN ls_child-kind = zabaputil_cl_util_docx_pkg=>cs_kind-open AND ls_child-match > 0
+                                   THEN nodes[ ls_child-match ]-offset + nodes[ ls_child-match ]-length
+                                   ELSE ls_child-offset + ls_child-length ).
+        lv_rpr = substring( val = xml
+                            off = ls_child-offset
+                            len = lv_rpr_end - ls_child-offset ).
+        EXIT.
+      ENDIF.
+      lv_index = COND #( WHEN ls_child-kind = zabaputil_cl_util_docx_pkg=>cs_kind-open AND ls_child-match > 0
+                         THEN ls_child-match + 1
+                         ELSE lv_index + 1 ).
+    ENDWHILE.
+
+    DATA(lv_open) = substring( val = xml
+                               off = ls_run-offset
+                               len = ls_run-length ).
+    DATA(lv_close) = substring( val = xml
+                                off = ls_run_end-offset
+                                len = ls_run_end-length ).
+    DATA(lv_t_open) = preserve( substring( val = xml
+                                           off = ls_t-offset
+                                           len = ls_t-length ) ).
+    DATA(lv_t_close) = substring( val = xml
+                                  off = ls_t_end-offset
+                                  len = ls_t_end-length ).
+    " what stands in the run before the w:t, and after it
+    DATA(lv_pre) = substring( val = xml
+                              off = ls_run-offset + ls_run-length
+                              len = ls_t-offset - ls_run-offset - ls_run-length ).
+    DATA(lv_post) = substring( val = xml
+                               off = ls_t_end-offset + ls_t_end-length
+                               len = ls_run_end-offset - ls_t_end-offset - ls_t_end-length ).
+    DATA(lv_text_from) = ls_t-offset + ls_t-length.
+    DATA(lv_before) = substring( val = xml
+                                 off = lv_text_from
+                                 len = marker-offset - lv_text_from ).
+    DATA(lv_marker_end) = marker-offset + strlen( marker-text ).
+    DATA(lv_after) = substring( val = xml
+                                off = lv_marker_end
+                                len = ls_t_end-offset - lv_marker_end ).
+
+    result = substring( val = xml
+                        len = ls_run-offset ).
+    IF lv_before IS NOT INITIAL OR lv_pre <> lv_rpr.
+      result = result && lv_open && lv_pre && lv_t_open && lv_before && lv_t_close && lv_close.
+    ENDIF.
+    result = result && lv_open && lv_rpr && lv_t_open && marker-text && lv_t_close && lv_close.
+    IF lv_after IS NOT INITIAL OR lv_post IS NOT INITIAL.
+      result = result && lv_open && lv_rpr && lv_t_open && lv_after && lv_t_close && lv_post && lv_close.
+    ENDIF.
+    result = result && substring( val = xml
+                                  off = ls_run_end-offset + ls_run_end-length ).
+
+  ENDMETHOD.
+
+  METHOD cut_markers.
+
+    DATA lv_from TYPE i.
+
+    " the markers in the order of the text
+    DATA(lt_marker) = markers.
+    SORT lt_marker BY offset.
+    LOOP AT lt_marker INTO DATA(ls_marker).
+      DATA(lv_at) = ls_marker-offset - offset.
+      result = result && substring( val = xml
+                                    off = lv_from
+                                    len = lv_at - lv_from ).
+      lv_from = lv_at + strlen( ls_marker-text ).
+    ENDLOOP.
+    result = result && substring( val = xml
+                                  off = lv_from ).
+
+  ENDMETHOD.
+
+  METHOD tidy.
+
+    DATA lv_last TYPE string.
+    DATA lv_has  TYPE abap_bool.
+
+    result = xml.
+    DATA(lv_p) = |{ prefix }p|.
+    DATA(lv_tbl) = |{ prefix }tbl|.
+    DATA(lv_tr) = |{ prefix }tr|.
+    DATA(lv_sdt) = |{ prefix }sdt|.
+    DATA(lv_empty_p) = |<{ prefix }p/>|.
+    DATA(lt_holder) = VALUE string_table( ( |{ prefix }hdr| ) ( |{ prefix }ftr| ) ( |{ prefix }footnote| )
+                                          ( |{ prefix }endnote| ) ( |{ prefix }txbxContent| ) ).
+    DO.
+      DATA(lt_node) = nodes( result ).
+      DATA(lv_changed) = abap_false.
+      LOOP AT lt_node INTO DATA(ls_node) WHERE kind = zabaputil_cl_util_docx_pkg=>cs_kind-open AND match > 0.
+        DATA(lv_index) = sy-tabix.
+        DATA(ls_end) = lt_node[ ls_node-match ].
+        IF ls_node-name <> lv_tbl AND ls_node-name <> |{ prefix }tc|
+           AND NOT line_exists( lt_holder[ table_line = ls_node-name ] ).
+          CONTINUE.
+        ENDIF.
+        " the element children: the last one, and whether one is a row or a paragraph
+        CLEAR lv_last.
+        lv_has = abap_false.
+        DATA(lv_child) = lv_index + 1.
+        WHILE lv_child < ls_node-match.
+          DATA(ls_child) = lt_node[ lv_child ].
+          IF ls_child-kind = zabaputil_cl_util_docx_pkg=>cs_kind-open OR ls_child-kind = zabaputil_cl_util_docx_pkg=>cs_kind-empty.
+            IF ls_child-name <> |{ prefix }tcPr|.
+              lv_last = ls_child-name.
+            ENDIF.
+            IF ls_child-name = |{ prefix }tr| OR ls_child-name = lv_p OR ls_child-name = lv_tbl OR ls_child-name = lv_sdt.
+              lv_has = abap_true.
+            ENDIF.
+          ENDIF.
+          lv_child = COND #( WHEN ls_child-kind = zabaputil_cl_util_docx_pkg=>cs_kind-open AND ls_child-match > 0
+                             THEN ls_child-match + 1
+                             ELSE lv_child + 1 ).
+        ENDWHILE.
+
+        IF ls_node-name = lv_tbl.
+          IF NOT line_exists( lt_node[ parent = lv_index name = lv_tr ] ).
+            " a table without a row
+            result = substring( val = result
+                                len = ls_node-offset )
+                  && substring( val = result
+                                off = ls_end-offset + ls_end-length ).
+            lv_changed = abap_true.
+            EXIT.
+          ENDIF.
+        ELSEIF ( ls_node-name = |{ prefix }tc| AND lv_last <> lv_p AND lv_last <> lv_sdt )
+            OR ( ls_node-name <> |{ prefix }tc| AND lv_has = abap_false ).
+          result = substring( val = result
+                              len = ls_end-offset )
+                && lv_empty_p
+                && substring( val = result
+                              off = ls_end-offset ).
+          lv_changed = abap_true.
+          EXIT.
+        ENDIF.
+      ENDLOOP.
+      IF lv_changed = abap_false.
+        RETURN.
+      ENDIF.
+    ENDDO.
 
   ENDMETHOD.
 
@@ -427,9 +951,14 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
       DATA(lv_placeholder) = substring( val = text
                                         off = lv_open
                                         len = lv_close - lv_open + 1 ).
-      " a marker of a repeat or a condition is no value
-      IF is_placeholder( lv_placeholder ) = abap_false OR lv_placeholder+1(1) CA `#?!/`.
+      IF is_placeholder( lv_placeholder ) = abap_false.
         lv_at = lv_open + 1.
+        CONTINUE.
+      ENDIF.
+      " a marker that reaches the values had no end, no data or no shape
+      IF lv_placeholder+1(1) CA `#?!/`.
+        report( lv_placeholder ).
+        lv_at = lv_close + 1.
         CONTINUE.
       ENDIF.
       value( EXPORTING name     = substring( val = lv_placeholder
@@ -468,20 +997,8 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
     found = abap_false.
     SPLIT name AT `:` INTO lv_path lv_format lv_option.
 
-    " the innermost data first
-    DATA(lv_index) = lines( contexts ).
-    WHILE lv_index > 0.
-      " in two steps: the downport makes READ TABLE ... ASSIGNING of
-      " ASSIGN table[ i ]->*, which assigns the reference, not the data
-      DATA(lr_context) = contexts[ lv_index ].
-      ASSIGN lr_context->* TO <node>.
-      DATA(lr_value) = component( data = <node>
-                                  path = lv_path ).
-      IF lr_value IS BOUND.
-        EXIT.
-      ENDIF.
-      lv_index = lv_index - 1.
-    ENDWHILE.
+    DATA(lr_value) = lookup( path     = lv_path
+                             contexts = contexts ).
     IF lr_value IS NOT BOUND.
       RETURN.
     ENDIF.

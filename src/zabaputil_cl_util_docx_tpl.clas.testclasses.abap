@@ -173,6 +173,26 @@ CLASS ltcl_data DEFINITION FINAL
         name TYPE string,
         city TYPE string,
       END OF ty_s_customer,
+      BEGIN OF ty_s_item,
+        posnr TYPE n LENGTH 6,
+        matnr TYPE string,
+        menge TYPE i,
+      END OF ty_s_item,
+      ty_t_item TYPE STANDARD TABLE OF ty_s_item WITH EMPTY KEY,
+      BEGIN OF ty_s_order,
+        number  TYPE string,
+        name    TYPE string,
+        t_items TYPE ty_t_item,
+        t_none  TYPE ty_t_item,
+      END OF ty_s_order,
+      BEGIN OF ty_s_all,
+        number   TYPE string,
+        name     TYPE string,
+        note     TYPE string,
+        address  TYPE string,
+        customer TYPE ty_s_customer,
+        t_items  TYPE ty_t_item,
+      END OF ty_s_all,
       BEGIN OF ty_s_values,
         number   TYPE n LENGTH 10,
         name     TYPE string,
@@ -199,6 +219,16 @@ CLASS ltcl_data DEFINITION FINAL
       RETURNING
         VALUE(result) TYPE ty_s_values.
 
+    "! Data for every template of test/word/ that has a counterpart written by hand
+    CLASS-METHODS all
+      RETURNING
+        VALUE(result) TYPE ty_s_all.
+
+    "! An order of two items, with an empty table T_NONE
+    CLASS-METHODS order
+      RETURNING
+        VALUE(result) TYPE ty_s_order.
+
     "! Data with a value of every kind a format takes
     CLASS-METHODS formats
       RETURNING
@@ -222,6 +252,27 @@ ENDCLASS.
 
 
 CLASS ltcl_data IMPLEMENTATION.
+
+  METHOD all.
+
+    DATA(ls_values) = values( ).
+    result = VALUE #( number   = ls_values-number
+                      name     = ls_values-name
+                      note     = ls_values-note
+                      address  = ls_values-address
+                      customer = ls_values-customer
+                      t_items  = order( )-t_items ).
+
+  ENDMETHOD.
+
+  METHOD order.
+
+    result = VALUE #( number  = `DN-2027-001`
+                      name    = `ACME GmbH`
+                      t_items = VALUE #( ( posnr = `000010` matnr = `A-100` menge = 3 )
+                                         ( posnr = `000020` matnr = `B-200` menge = 7 ) ) ).
+
+  ENDMETHOD.
 
   METHOD formats.
 
@@ -314,84 +365,6 @@ CLASS ltcl_order IMPLEMENTATION.
 
     " the private attribute is set, so that a template could show it
     note = `not to be shown`.
-
-  ENDMETHOD.
-
-ENDCLASS.
-
-
-"! The documents the tests of this class write, for the reference tools of
-"! the workflow docx_validate (.github/scripts/docx-validate.mjs)
-CLASS ltcl_output DEFINITION FINAL
-  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
-
-  PUBLIC SECTION.
-
-    TYPES:
-      BEGIN OF ty_s_document,
-        name     TYPE string,
-        docx     TYPE xstring,
-        text     TYPE string_table,
-        original TYPE xstring,
-      END OF ty_s_document,
-      ty_t_document TYPE STANDARD TABLE OF ty_s_document WITH EMPTY KEY.
-
-    CLASS-METHODS documents
-      RETURNING
-        VALUE(result) TYPE ty_t_document.
-
-  PRIVATE SECTION.
-
-    METHODS every_document_fills FOR TESTING.
-
-ENDCLASS.
-
-
-CLASS ltcl_output IMPLEMENTATION.
-
-  METHOD documents.
-
-    INSERT VALUE #( name = `tpl-values`
-                    docx = zabaputil_cl_util_docx_tpl=>fill( template = ltcl_files=>docx( `values` )
-                                                             data     = ltcl_data=>values( ) )->document( )
-                    text = VALUE #( ( `Order 0000004711 for Example AG` )
-                                    ( `Dear ACME GmbH, Terms & conditions <apply>` )
-                                    ( `Main Street 1\nExample Town` )
-                                    ( `` ) ) ) INTO TABLE result.
-    " the expected text in pieces: the downport writes an expression on one line
-    DATA(ls_formats) = ltcl_data=>formats( ).
-    DATA(lv_date) = zabaputil_cl_util_docx_context=>conv_get_text_by_user( ls_formats-date ).
-    DATA(lv_time) = zabaputil_cl_util_docx_context=>conv_get_text_by_user( ls_formats-time ).
-    DATA(lv_amount) = zabaputil_cl_util_docx_context=>conv_get_text_by_user( val      = ls_formats-netwr
-                                                                            currency = `EUR` ).
-    DATA(lv_quantity) = zabaputil_cl_util_docx_context=>conv_get_text_by_user( val  = ls_formats-menge
-                                                                              unit = `KG` ).
-    DATA(lv_rate) = zabaputil_cl_util_docx_context=>conv_get_text_by_user( val      = ls_formats-rate
-                                                                          decimals = 2 ).
-    DATA(lv_template) = ltcl_data=>template( `<w:p><w:r><w:t>{DATE:date} {TIME:time}</w:t></w:r></w:p>`
-                                          && `<w:p><w:r><w:t>{NETWR:amount:WAERS} {MENGE:quantity:MEINS}</w:t></w:r></w:p>`
-                                          && `<w:p><w:r><w:t>{RATE:number:2}</w:t></w:r></w:p>` ).
-    INSERT VALUE #( name = `tpl-formats`
-                    docx = zabaputil_cl_util_docx_tpl=>fill( template = lv_template
-                                                             data     = ls_formats )->document( )
-                    text = VALUE #( ( |{ lv_date } { lv_time }| )
-                                    ( |{ lv_amount } EUR { lv_quantity } KG| )
-                                    ( lv_rate ) ) ) INTO TABLE result.
-    INSERT VALUE #( name = `tpl-split`
-                    docx = zabaputil_cl_util_docx_tpl=>fill( template = ltcl_files=>docx( `split` )
-                                                             data     = ltcl_data=>values( ) )->document( )
-                    text = VALUE #( ( `Dear ACME GmbH,` )
-                                    ( `Thank you for your order.` ) ) ) INTO TABLE result.
-
-  ENDMETHOD.
-
-  METHOD every_document_fills.
-
-    LOOP AT documents( ) INTO DATA(ls_document).
-      cl_abap_unit_assert=>assert_char_np( act = zabaputil_cl_util_docx_pkg=>load( ls_document-docx )->get_text( `word/document.xml` )
-                                           exp = `*{NAME}*`
-                                           msg = ls_document-name ).
-    ENDLOOP.
 
   ENDMETHOD.
 
@@ -563,6 +536,270 @@ CLASS ltcl_values IMPLEMENTATION.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*main document*` ).
     ENDTRY.
+
+  ENDMETHOD.
+
+ENDCLASS.
+
+
+CLASS ltcl_repeat DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PUBLIC SECTION.
+
+    "! A paragraph of one run
+    CLASS-METHODS p
+      IMPORTING
+        !text         TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
+    "! A table of one column, its rows of one paragraph each
+    CLASS-METHODS table
+      IMPORTING
+        !rows         TYPE string_table
+      RETURNING
+        VALUE(result) TYPE string.
+
+    "! The body of a template filled with the order
+    CLASS-METHODS filled
+      IMPORTING
+        !body         TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
+  PRIVATE SECTION.
+
+    METHODS table_row FOR TESTING.
+    METHODS table_row_empty FOR TESTING.
+    METHODS table_row_only_row FOR TESTING.
+    METHODS paragraphs FOR TESTING.
+    METHODS paragraphs_empty FOR TESTING.
+    METHODS block_with_table FOR TESTING.
+    METHODS in_one_paragraph FOR TESTING.
+    METHODS in_one_run FOR TESTING.
+    METHODS in_one_paragraph_empty FOR TESTING.
+    METHODS outer_name_inside FOR TESTING.
+    METHODS no_end FOR TESTING.
+    METHODS no_table FOR TESTING.
+    METHODS row_of_one_cell FOR TESTING.
+    METHODS table_row_file FOR TESTING.
+    METHODS word_templates FOR TESTING.
+
+ENDCLASS.
+
+
+CLASS ltcl_repeat IMPLEMENTATION.
+
+  METHOD p.
+
+    result = |<w:p><w:r><w:t>{ text }</w:t></w:r></w:p>|.
+
+  ENDMETHOD.
+
+  METHOD table.
+
+    result = `<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/></w:tblPr><w:tblGrid><w:gridCol w:w="4000"/></w:tblGrid>`.
+    LOOP AT rows INTO DATA(lv_row).
+      result = result && |<w:tr><w:tc>{ p( lv_row ) }</w:tc></w:tr>|.
+    ENDLOOP.
+    result = result && `</w:tbl>`.
+
+  ENDMETHOD.
+
+  METHOD filled.
+
+    result = ltcl_data=>body( zabaputil_cl_util_docx_tpl=>fill( template = ltcl_data=>template( body )
+                                                                data     = ltcl_data=>order( ) )->document( ) ).
+
+  ENDMETHOD.
+
+  METHOD table_row.
+
+    DATA(lv_row) = `<w:tr><w:tc><w:p><w:r><w:t>{#T_ITEMS}{POSNR}</w:t></w:r></w:p></w:tc>`
+                && `<w:tc><w:p><w:r><w:t>{MATNR}{/T_ITEMS}</w:t></w:r></w:p></w:tc></w:tr>`.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `<w:tbl><w:tr><w:tc><w:p><w:r><w:t xml:space="preserve">Item</w:t></w:r></w:p></w:tc></w:tr>`
+           && `<w:tr><w:tc><w:p><w:r><w:t xml:space="preserve">000010</w:t></w:r></w:p></w:tc>`
+           && `<w:tc><w:p><w:r><w:t xml:space="preserve">A-100</w:t></w:r></w:p></w:tc></w:tr>`
+           && `<w:tr><w:tc><w:p><w:r><w:t xml:space="preserve">000020</w:t></w:r></w:p></w:tc>`
+           && `<w:tc><w:p><w:r><w:t xml:space="preserve">B-200</w:t></w:r></w:p></w:tc></w:tr></w:tbl>`
+        act = replace( val  = filled( `<w:tbl><w:tr><w:tc><w:p><w:r><w:t>{NAME}</w:t></w:r></w:p></w:tc></w:tr>` && lv_row && `</w:tbl>` )
+                       sub  = `ACME GmbH`
+                       with = `Item` ) ).
+
+  ENDMETHOD.
+
+  METHOD table_row_empty.
+
+    DATA(lv_row) = `<w:tr><w:tc><w:p><w:r><w:t>{#T_NONE}{POSNR}</w:t></w:r></w:p></w:tc>`
+                && `<w:tc><w:p><w:r><w:t>{MATNR}{/T_NONE}</w:t></w:r></w:p></w:tc></w:tr>`.
+    DATA(lv_head) = `<w:tr><w:tc><w:p><w:r><w:t>Item</w:t></w:r></w:p></w:tc></w:tr>`.
+
+    cl_abap_unit_assert=>assert_equals( exp = `<w:tbl>` && lv_head && `</w:tbl>`
+                                        act = filled( `<w:tbl>` && lv_head && lv_row && `</w:tbl>` ) ).
+
+  ENDMETHOD.
+
+  METHOD table_row_only_row.
+
+    " the table loses its only row: it goes, the paragraph after it stays
+    DATA(lv_row) = `<w:tr><w:tc><w:p><w:r><w:t>{#T_NONE}{POSNR}</w:t></w:r></w:p></w:tc>`
+                && `<w:tc><w:p><w:r><w:t>{MATNR}{/T_NONE}</w:t></w:r></w:p></w:tc></w:tr>`.
+
+    cl_abap_unit_assert=>assert_equals( exp = p( `End` )
+                                        act = filled( `<w:tbl><w:tblPr/>` && lv_row && `</w:tbl>` && p( `End` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD paragraphs.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = p( `Items:` )
+           && `<w:p><w:r><w:t xml:space="preserve">A-100: 3</w:t></w:r></w:p>`
+           && `<w:p><w:r><w:t xml:space="preserve">B-200: 7</w:t></w:r></w:p>`
+           && p( `End` )
+        act = filled( p( `Items:` ) && p( `{#T_ITEMS}` ) && p( `{MATNR}: {MENGE}` ) && p( `{/T_ITEMS}` ) && p( `End` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD paragraphs_empty.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = p( `Items:` ) && p( `End` )
+        act = filled( p( `Items:` ) && p( `{#T_NONE}` ) && p( `{MATNR}` ) && p( `{/T_NONE}` ) && p( `End` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD block_with_table.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `<w:p><w:r><w:t xml:space="preserve">Item 000010</w:t></w:r></w:p>`
+           && replace( val  = table( VALUE #( ( `A-100` ) ) )
+                       sub  = `<w:t>`
+                       with = `<w:t xml:space="preserve">` )
+           && `<w:p><w:r><w:t xml:space="preserve">Item 000020</w:t></w:r></w:p>`
+           && replace( val  = table( VALUE #( ( `B-200` ) ) )
+                       sub  = `<w:t>`
+                       with = `<w:t xml:space="preserve">` )
+        act = filled( p( `{#T_ITEMS}` ) && p( `Item {POSNR}` ) && table( VALUE #( ( `{MATNR}` ) ) ) && p( `{/T_ITEMS}` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD in_one_paragraph.
+
+    " the markers in runs of their own: the runs between them are repeated
+    cl_abap_unit_assert=>assert_equals(
+        exp = `<w:p><w:r><w:rPr><w:i/></w:rPr><w:t xml:space="preserve">Items: </w:t></w:r>`
+           && `<w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">A-100</w:t></w:r><w:r><w:t xml:space="preserve">, </w:t></w:r>`
+           && `<w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">B-200</w:t></w:r><w:r><w:t xml:space="preserve">, </w:t></w:r>`
+           && `<w:r><w:t xml:space="preserve">.</w:t></w:r></w:p>`
+        act = filled( `<w:p><w:r><w:rPr><w:i/></w:rPr><w:t xml:space="preserve">Items: {#T_ITEMS}</w:t></w:r>`
+                   && `<w:r><w:rPr><w:b/></w:rPr><w:t>{MATNR}</w:t></w:r><w:r><w:t xml:space="preserve">, {/T_ITEMS}.</w:t></w:r></w:p>` ) ).
+
+  ENDMETHOD.
+
+  METHOD in_one_run.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `<w:p><w:r><w:t xml:space="preserve">Items: </w:t></w:r>`
+           && `<w:r><w:t xml:space="preserve">A-100 </w:t></w:r><w:r><w:t xml:space="preserve">B-200 </w:t></w:r>`
+           && `<w:r><w:t xml:space="preserve">end</w:t></w:r></w:p>`
+        act = filled( p( `Items: {#T_ITEMS}{MATNR} {/T_ITEMS}end` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD in_one_paragraph_empty.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `<w:p><w:r><w:t xml:space="preserve">Items: </w:t></w:r><w:r><w:t xml:space="preserve">.</w:t></w:r></w:p>`
+        act = filled( p( `Items: {#T_NONE}{MATNR}, {/T_NONE}.` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD outer_name_inside.
+
+    " NAME is no component of a row: it is taken from the order
+    cl_abap_unit_assert=>assert_equals(
+        exp = `<w:p><w:r><w:t xml:space="preserve">A-100 for ACME GmbH</w:t></w:r></w:p>`
+           && `<w:p><w:r><w:t xml:space="preserve">B-200 for ACME GmbH</w:t></w:r></w:p>`
+        act = filled( p( `{#T_ITEMS}` ) && p( `{MATNR} for {NAME}` ) && p( `{/T_ITEMS}` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD no_end.
+
+    DATA(lo_filled) = zabaputil_cl_util_docx_tpl=>fill( template = ltcl_data=>template( p( `{#T_ITEMS}` ) && p( `{NAME}` ) )
+                                                        data     = ltcl_data=>order( ) ).
+
+    cl_abap_unit_assert=>assert_equals( exp = p( `{#T_ITEMS}` ) && `<w:p><w:r><w:t xml:space="preserve">ACME GmbH</w:t></w:r></w:p>`
+                                        act = ltcl_data=>body( lo_filled->document( ) ) ).
+    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `{#T_ITEMS}` ) )
+                                        act = lo_filled->missing( ) ).
+
+  ENDMETHOD.
+
+  METHOD no_table.
+
+    " NAME is no table, T_OTHER no component: the markers stay and are listed
+    DATA(lv_body) = p( `{#NAME}` ) && p( `x` ) && p( `{/NAME}` ) && p( `{#T_OTHER}y{/T_OTHER}` ).
+    DATA(lo_filled) = zabaputil_cl_util_docx_tpl=>fill( template = ltcl_data=>template( lv_body )
+                                                        data     = ltcl_data=>order( ) ).
+
+    cl_abap_unit_assert=>assert_equals( exp = lv_body
+                                        act = ltcl_data=>body( lo_filled->document( ) ) ).
+    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `{#NAME}` ) ( `{/NAME}` ) ( `{#T_OTHER}` ) ( `{/T_OTHER}` ) )
+                                        act = lo_filled->missing( ) ).
+
+  ENDMETHOD.
+
+  METHOD row_of_one_cell.
+
+    " both markers in one row, in two paragraphs of one cell: the row is repeated
+    DATA(lv_row) = `<w:tr><w:tc>` && p( `{#T_ITEMS}` ) && p( `{MATNR}` ) && p( `{/T_ITEMS}` ) && `</w:tc></w:tr>`.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `<w:tbl><w:tr><w:tc><w:p><w:r><w:t></w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">A-100</w:t></w:r></w:p>`
+           && `<w:p><w:r><w:t></w:t></w:r></w:p></w:tc></w:tr>`
+           && `<w:tr><w:tc><w:p><w:r><w:t></w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">B-200</w:t></w:r></w:p>`
+           && `<w:p><w:r><w:t></w:t></w:r></w:p></w:tc></w:tr></w:tbl>`
+        act = filled( `<w:tbl>` && lv_row && `</w:tbl>` ) ).
+    " none: the table loses its only row and goes
+    cl_abap_unit_assert=>assert_equals(
+        exp = p( `End` )
+        act = filled( `<w:tbl>` && replace( val  = lv_row
+                                            sub  = `T_ITEMS`
+                                            with = `T_NONE`
+                                            occ  = 0 ) && `</w:tbl>` && p( `End` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD word_templates.
+
+    " the templates saved by Word (test/README.md) - none until they are there
+    LOOP AT ltcl_files=>word_names( ) INTO DATA(lv_name).
+      IF lv_name <> `placeholder` AND lv_name <> `split` AND lv_name <> `values` AND lv_name <> `table-row`.
+        CONTINUE.
+      ENDIF.
+      DATA(lo_filled) = zabaputil_cl_util_docx_tpl=>fill( template = ltcl_files=>word( lv_name )
+                                                          data     = ltcl_data=>all( ) ).
+      cl_abap_unit_assert=>assert_initial( act = lo_filled->missing( )
+                                           msg = |test/word/{ lv_name }.docx: placeholders not replaced| ).
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD table_row_file.
+
+    DATA(lv_xml) = zabaputil_cl_util_docx_pkg=>load(
+                       zabaputil_cl_util_docx_tpl=>fill( template = ltcl_files=>docx( `table-row` )
+                                                         data     = ltcl_data=>order( ) )->document( ) )->get_text( `word/document.xml` ).
+
+    cl_abap_unit_assert=>assert_char_cp( act = lv_xml
+                                         exp = `*>Delivery note DN-2027-001<*>000010<*>A-100<*>3<*>000020<*>B-200<*>7<*>ACME GmbH<*` ).
+    cl_abap_unit_assert=>assert_char_np( act = lv_xml
+                                         exp = `*T_ITEMS*` ).
 
   ENDMETHOD.
 
@@ -858,6 +1095,117 @@ CLASS ltcl_join IMPLEMENTATION.
                                 ( `{A` ) ( `{##A}` ) ( `{A&amp;}` ) ) INTO DATA(lv_no).
       cl_abap_unit_assert=>assert_false( act = zabaputil_cl_util_docx_tpl=>is_placeholder( lv_no )
                                          msg = lv_no ).
+    ENDLOOP.
+
+  ENDMETHOD.
+
+ENDCLASS.
+
+
+"! The documents the tests of this class write, for the reference tools of
+"! the workflow docx_validate (.github/scripts/docx-validate.mjs)
+CLASS ltcl_output DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PUBLIC SECTION.
+
+    TYPES:
+      BEGIN OF ty_s_document,
+        name     TYPE string,
+        docx     TYPE xstring,
+        text     TYPE string_table,
+        original TYPE xstring,
+      END OF ty_s_document,
+      ty_t_document TYPE STANDARD TABLE OF ty_s_document WITH EMPTY KEY.
+
+    CLASS-METHODS documents
+      RETURNING
+        VALUE(result) TYPE ty_t_document.
+
+  PRIVATE SECTION.
+
+    METHODS every_document_fills FOR TESTING.
+
+ENDCLASS.
+
+
+CLASS ltcl_output IMPLEMENTATION.
+
+  METHOD documents.
+
+    INSERT VALUE #( name = `tpl-values`
+                    docx = zabaputil_cl_util_docx_tpl=>fill( template = ltcl_files=>docx( `values` )
+                                                             data     = ltcl_data=>values( ) )->document( )
+                    text = VALUE #( ( `Order 0000004711 for Example AG` )
+                                    ( `Dear ACME GmbH, Terms & conditions <apply>` )
+                                    ( `Main Street 1\nExample Town` )
+                                    ( `` ) ) ) INTO TABLE result.
+    " the expected text in pieces: the downport writes an expression on one line
+    DATA(ls_formats) = ltcl_data=>formats( ).
+    DATA(lv_date) = zabaputil_cl_util_docx_context=>conv_get_text_by_user( ls_formats-date ).
+    DATA(lv_time) = zabaputil_cl_util_docx_context=>conv_get_text_by_user( ls_formats-time ).
+    DATA(lv_amount) = zabaputil_cl_util_docx_context=>conv_get_text_by_user( val      = ls_formats-netwr
+                                                                            currency = `EUR` ).
+    DATA(lv_quantity) = zabaputil_cl_util_docx_context=>conv_get_text_by_user( val  = ls_formats-menge
+                                                                              unit = `KG` ).
+    DATA(lv_rate) = zabaputil_cl_util_docx_context=>conv_get_text_by_user( val      = ls_formats-rate
+                                                                          decimals = 2 ).
+    DATA(lv_template) = ltcl_data=>template( `<w:p><w:r><w:t>{DATE:date} {TIME:time}</w:t></w:r></w:p>`
+                                          && `<w:p><w:r><w:t>{NETWR:amount:WAERS} {MENGE:quantity:MEINS}</w:t></w:r></w:p>`
+                                          && `<w:p><w:r><w:t>{RATE:number:2}</w:t></w:r></w:p>` ).
+    INSERT VALUE #( name = `tpl-formats`
+                    docx = zabaputil_cl_util_docx_tpl=>fill( template = lv_template
+                                                             data     = ls_formats )->document( )
+                    text = VALUE #( ( |{ lv_date } { lv_time }| )
+                                    ( |{ lv_amount } EUR { lv_quantity } KG| )
+                                    ( lv_rate ) ) ) INTO TABLE result.
+    INSERT VALUE #( name = `tpl-table-row`
+                    docx = zabaputil_cl_util_docx_tpl=>fill( template = ltcl_files=>docx( `table-row` )
+                                                             data     = ltcl_data=>order( ) )->document( )
+                    text = VALUE #( ( `Delivery note DN-2027-001` )
+                                    ( `| Item | Material | Quantity |` )
+                                    ( `| 000010 | A-100 | 3 |` )
+                                    ( `| 000020 | B-200 | 7 |` )
+                                    ( `ACME GmbH` ) ) ) INTO TABLE result.
+    DATA(lv_repeat) = ltcl_repeat=>p( `Items: {#T_ITEMS}{MATNR}, {/T_ITEMS}end` )
+                   && ltcl_repeat=>p( `{#T_ITEMS}` ) && ltcl_repeat=>p( `{POSNR} {MATNR}` ) && ltcl_repeat=>p( `{/T_ITEMS}` )
+                   && ltcl_repeat=>p( `{#T_ITEMS}` ) && ltcl_repeat=>table( VALUE #( ( `{MATNR}` ) ( `{MENGE}` ) ) )
+                   && ltcl_repeat=>p( `{/T_ITEMS}` )
+                   && ltcl_repeat=>p( `{#T_NONE}` ) && ltcl_repeat=>p( `{MATNR}` ) && ltcl_repeat=>p( `{/T_NONE}` )
+                   && ltcl_repeat=>table( VALUE #( ( `{#T_NONE}{MATNR}{/T_NONE}` ) ) )
+                   && ltcl_repeat=>p( `End` ).
+    INSERT VALUE #( name = `tpl-repeat`
+                    docx = zabaputil_cl_util_docx_tpl=>fill( template = ltcl_data=>template( lv_repeat )
+                                                             data     = ltcl_data=>order( ) )->document( )
+                    text = VALUE #( ( `Items: A-100, B-200, end` )
+                                    ( `000010 A-100` )
+                                    ( `000020 B-200` )
+                                    ( `| A-100 |` )
+                                    ( `| 3 |` )
+                                    ( `| B-200 |` )
+                                    ( `| 7 |` )
+                                    ( `|  |` )
+                                    ( `End` ) ) ) INTO TABLE result.
+    " the templates saved by Word, filled: for the schemas and LibreOffice
+    LOOP AT ltcl_files=>word_names( ) INTO DATA(lv_word).
+      INSERT VALUE #( name = |tpl-word-{ lv_word }|
+                      docx = zabaputil_cl_util_docx_tpl=>fill( template = ltcl_files=>word( lv_word )
+                                                               data     = ltcl_data=>all( ) )->document( ) ) INTO TABLE result.
+    ENDLOOP.
+    INSERT VALUE #( name = `tpl-split`
+                    docx = zabaputil_cl_util_docx_tpl=>fill( template = ltcl_files=>docx( `split` )
+                                                             data     = ltcl_data=>values( ) )->document( )
+                    text = VALUE #( ( `Dear ACME GmbH,` )
+                                    ( `Thank you for your order.` ) ) ) INTO TABLE result.
+
+  ENDMETHOD.
+
+  METHOD every_document_fills.
+
+    LOOP AT documents( ) INTO DATA(ls_document).
+      cl_abap_unit_assert=>assert_char_np( act = zabaputil_cl_util_docx_pkg=>load( ls_document-docx )->get_text( `word/document.xml` )
+                                           exp = `*{NAME}*`
+                                           msg = ls_document-name ).
     ENDLOOP.
 
   ENDMETHOD.

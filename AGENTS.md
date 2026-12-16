@@ -198,6 +198,20 @@ Choices TODO.md left open, and what was taken.
   because the names are fixed and the package is the class every other one uses; it is
   not an XML parser - it does not check that the document is well-formed beyond tags
   that are not closed.
+- **Repeat (3.5)**: the first start marker that has an end of its name, data and a shape
+  is expanded; markers of the same name nest. The shapes are tried in the order of the
+  TODO: both markers in one paragraph (each is first cut into a run of its own, with the
+  run properties of the run it stood in; the runs between them are repeated - they must be
+  siblings), both in one table row (even in two paragraphs of one cell: the row is
+  repeated, the text of the markers goes and their paragraphs stay - so a table of one
+  column repeats its row), both in two paragraphs of one parent (what stands between them
+  is repeated, the two paragraphs go). Inside, a name is looked up in the row first, then
+  in the data around it. A start marker without an end, without a table of its name, or
+  where no shape fits stays as it is and is listed by `missing( )` with its end. After
+  filling, a table that lost its last row goes, and a cell that does not end with a
+  paragraph - or a header, footer, note or text box without one - gets an empty
+  paragraph (`tidy`). The part is processed from the front: what stands before a block
+  gets its values, the block is expanded with the rows, the rest is processed again.
 - **Missing names (3.4)**: `fill_with_log( )` of the facade returns the object of
   `zabaputil_cl_util_docx_tpl=>fill( )`: `document( )` is the filled document, `missing( )`
   every placeholder that stays because the data has no value for it - no component, a
