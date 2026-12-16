@@ -408,7 +408,10 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
     " the innermost data first
     DATA(lv_index) = lines( contexts ).
     WHILE lv_index > 0.
-      ASSIGN contexts[ lv_index ]->* TO <node>.
+      " in two steps: the downport makes READ TABLE ... ASSIGNING of
+      " ASSIGN table[ i ]->*, which assigns the reference, not the data
+      DATA(lr_context) = contexts[ lv_index ].
+      ASSIGN lr_context->* TO <node>.
       DATA(lr_value) = component( data = <node>
                                   path = lv_path ).
       IF lr_value IS BOUND.
