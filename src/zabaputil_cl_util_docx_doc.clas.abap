@@ -24,6 +24,10 @@
 "! at 1. The definitions of the lists go into the numbering part, which
 "! the document has only when it has a list.
 "!
+"! image( ) puts a PNG or a JPEG into a paragraph of its own, in the size
+"! given in millimetres; without a size the image has its size in pixels
+"! at 96 dpi, with one of the two the other keeps the proportion.
+"!
 "! The methods that add content return the document, so that
 "! calls can follow each other: lo_doc->heading( `A` )->paragraph( `B` ).
 CLASS zabaputil_cl_util_docx_doc DEFINITION
@@ -51,6 +55,7 @@ CLASS zabaputil_cl_util_docx_doc DEFINITION
         ct_main      TYPE string VALUE `application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml`,
         ct_styles    TYPE string VALUE `application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml`,
         rel_styles   TYPE string VALUE `http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles`,
+        rel_image     TYPE string VALUE `http://schemas.openxmlformats.org/officeDocument/2006/relationships/image`,
         ct_numbering  TYPE string VALUE `application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml`,
         rel_numbering TYPE string VALUE `http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering`,
       END OF cs_part.
@@ -132,6 +137,22 @@ CLASS zabaputil_cl_util_docx_doc DEFINITION
       RETURNING
         VALUE(result) TYPE REF TO zabaputil_cl_util_docx_doc.
 
+    "! Adds an image in a paragraph of its own.
+    "! @parameter content | the bytes of a PNG or a JPEG
+    "! @parameter width   | the width in millimetres; 0: by the height, or by the pixels at 96 dpi
+    "! @parameter height  | the height in millimetres; 0: by the width, or by the pixels at 96 dpi
+    "! @parameter result  | the document
+    "! @raising zabaputil_cx_util_docx_error | the bytes are no PNG and no JPEG, or their size cannot be read
+    METHODS image
+      IMPORTING
+        !content      TYPE xstring
+        !width        TYPE ty_mm OPTIONAL
+        !height       TYPE ty_mm OPTIONAL
+      RETURNING
+        VALUE(result) TYPE REF TO zabaputil_cl_util_docx_doc
+      RAISING
+        zabaputil_cx_util_docx_error.
+
     "! The document as DOCX.
     "! @parameter result | the bytes of the package
     "! @raising zabaputil_cx_util_docx_error | the ZIP cannot be written
@@ -147,6 +168,32 @@ CLASS zabaputil_cl_util_docx_doc DEFINITION
 
     "! the content of the body, as it is added
     DATA mv_body TYPE string.
+    TYPES:
+      BEGIN OF ty_s_image,
+        content   TYPE xstring,
+        extension TYPE string,
+      END OF ty_s_image.
+    "! the images, in their order: the index is in the name of the part and the id
+    DATA mt_image TYPE STANDARD TABLE OF ty_s_image WITH EMPTY KEY.
+
+    "! The type and the size in pixels of a PNG or a JPEG; empty type for other bytes
+    CLASS-METHODS image_info
+      IMPORTING
+        !content TYPE xstring
+      EXPORTING
+        !type    TYPE string
+        !width   TYPE i
+        !height  TYPE i.
+
+    "! An unsigned number of bytes, the most significant first
+    CLASS-METHODS number
+      IMPORTING
+        !content      TYPE xstring
+        !offset       TYPE i
+        !length       TYPE i
+      RETURNING
+        VALUE(result) TYPE i.
+
     "! the lists, in their order: numbered or not; the index is the numId
     DATA mt_list TYPE STANDARD TABLE OF abap_bool WITH EMPTY KEY.
 
@@ -280,6 +327,125 @@ CLASS zabaputil_cl_util_docx_doc IMPLEMENTATION.
 
     mv_body = mv_body && `<w:p><w:r><w:br w:type="page"/></w:r></w:p>`.
     result = me.
+
+  ENDMETHOD.
+
+  METHOD image.
+
+    DATA lv_type   TYPE string.
+    DATA lv_pixels_x TYPE i.
+    DATA lv_pixels_y TYPE i.
+    DATA lv_cx     TYPE p LENGTH 16 DECIMALS 0.
+    DATA lv_cy     TYPE p LENGTH 16 DECIMALS 0.
+
+    image_info( EXPORTING content = content
+                IMPORTING type    = lv_type
+                          width   = lv_pixels_x
+                          height  = lv_pixels_y ).
+    IF lv_type IS INITIAL OR lv_pixels_x <= 0 OR lv_pixels_y <= 0.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+        EXPORTING
+          val = `DOCX_CREATE - the image is no PNG and no JPEG whose size can be read`.
+    ENDIF.
+
+    " English metric units: 36000 a millimetre, 9525 a pixel at 96 dpi
+    IF width > 0 AND height > 0.
+      lv_cx = width * 36000.
+      lv_cy = height * 36000.
+    ELSEIF width > 0.
+      lv_cx = width * 36000.
+      lv_cy = lv_cx * lv_pixels_y / lv_pixels_x.
+    ELSEIF height > 0.
+      lv_cy = height * 36000.
+      lv_cx = lv_cy * lv_pixels_x / lv_pixels_y.
+    ELSE.
+      lv_cx = lv_pixels_x * 9525.
+      lv_cy = lv_pixels_y * 9525.
+    ENDIF.
+
+    INSERT VALUE #( content   = content
+                    extension = COND #( WHEN lv_type = `image/png` THEN `png` ELSE `jpeg` ) ) INTO TABLE mt_image.
+    DATA(lv_number) = lines( mt_image ).
+    DATA(lv_cx_text) = condense( CONV string( lv_cx ) ).
+    DATA(lv_cy_text) = condense( CONV string( lv_cy ) ).
+    mv_body = mv_body
+           && |<w:p><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">|
+           && |<wp:extent cx="{ lv_cx_text }" cy="{ lv_cy_text }"/>|
+           && |<wp:docPr id="{ lv_number }" name="Picture { lv_number }"/>|
+           && |<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic>|
+           && |<pic:nvPicPr><pic:cNvPr id="0" name="image{ lv_number }"/><pic:cNvPicPr/></pic:nvPicPr>|
+           && |<pic:blipFill><a:blip r:embed="rIdImage{ lv_number }"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>|
+           && |<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="{ lv_cx_text }" cy="{ lv_cy_text }"/></a:xfrm>|
+           && |<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>|
+           && |</wp:inline></w:drawing></w:r></w:p>|.
+    result = me.
+
+  ENDMETHOD.
+
+  METHOD image_info.
+
+    CONSTANTS lc_png TYPE x LENGTH 8 VALUE '89504E470D0A1A0A'.
+    CONSTANTS lc_jpeg TYPE x LENGTH 3 VALUE 'FFD8FF'.
+
+    CLEAR type.
+    CLEAR width.
+    CLEAR height.
+    DATA(lv_length) = xstrlen( content ).
+    IF lv_length >= 24 AND content(8) = lc_png.
+      " the header chunk IHDR follows the signature: width and height of 4 bytes
+      type = `image/png`.
+      width = number( content = content
+                      offset  = 16
+                      length  = 4 ).
+      height = number( content = content
+                       offset  = 20
+                       length  = 4 ).
+    ELSEIF lv_length >= 4 AND content(3) = lc_jpeg.
+      " the segments behind the start of image, up to a start of frame:
+      " FFC0 to FFCF but C4 (Huffman tables), C8 and CC
+      type = `image/jpeg`.
+      DATA(lv_at) = 2.
+      WHILE lv_at + 9 <= lv_length.
+        IF number( content = content
+                   offset  = lv_at
+                   length  = 1 ) <> 255.
+          RETURN.
+        ENDIF.
+        DATA(lv_marker) = number( content = content
+                                  offset  = lv_at + 1
+                                  length  = 1 ).
+        IF lv_marker BETWEEN 192 AND 207 AND lv_marker <> 196 AND lv_marker <> 200 AND lv_marker <> 204.
+          height = number( content = content
+                           offset  = lv_at + 5
+                           length  = 2 ).
+          width = number( content = content
+                          offset  = lv_at + 7
+                          length  = 2 ).
+          RETURN.
+        ENDIF.
+        lv_at = lv_at + 2 + number( content = content
+                                    offset  = lv_at + 2
+                                    length  = 2 ).
+      ENDWHILE.
+    ENDIF.
+
+  ENDMETHOD.
+
+  METHOD number.
+
+    DATA lv_byte  TYPE x LENGTH 1.
+    DATA lv_value TYPE i.
+
+    " the first of 4 bytes of an image size is never above 127: no overflow
+    DO length TIMES.
+      DATA(lv_at) = offset + sy-index - 1.
+      IF lv_at >= xstrlen( content ).
+        RETURN.
+      ENDIF.
+      lv_byte = content+lv_at(1).
+      lv_value = lv_byte.
+      result = result * 256 + lv_value.
+    ENDDO.
 
   ENDMETHOD.
 
@@ -617,6 +783,10 @@ CLASS zabaputil_cl_util_docx_doc IMPLEMENTATION.
                   && |<Override PartName="/word/styles.xml" ContentType="{ cs_part-ct_styles }"/>|
                   && COND string( WHEN mt_list IS NOT INITIAL
                                   THEN |<Override PartName="/word/numbering.xml" ContentType="{ cs_part-ct_numbering }"/>| )
+                  && COND string( WHEN line_exists( mt_image[ extension = `png` ] )
+                                  THEN `<Default Extension="png" ContentType="image/png"/>` )
+                  && COND string( WHEN line_exists( mt_image[ extension = `jpeg` ] )
+                                  THEN `<Default Extension="jpeg" ContentType="image/jpeg"/>` )
                   && `</Types>`.
     DATA(lv_rels) = lc_declaration
                  && |<Relationships xmlns="{ zabaputil_cl_util_docx_pkg=>ns_relationships }">|
@@ -626,8 +796,13 @@ CLASS zabaputil_cl_util_docx_doc IMPLEMENTATION.
                           && |<Relationships xmlns="{ zabaputil_cl_util_docx_pkg=>ns_relationships }">|
                           && |<Relationship Id="rId1" Type="{ cs_part-rel_styles }" Target="styles.xml"/>|
                           && COND string( WHEN mt_list IS NOT INITIAL
-                                          THEN |<Relationship Id="rId2" Type="{ cs_part-rel_numbering }" Target="numbering.xml"/>| )
-                          && `</Relationships>`.
+                                          THEN |<Relationship Id="rId2" Type="{ cs_part-rel_numbering }" Target="numbering.xml"/>| ).
+    LOOP AT mt_image INTO DATA(ls_image).
+      lv_document_rels = lv_document_rels
+                      && |<Relationship Id="rIdImage{ sy-tabix }" Type="{ cs_part-rel_image }"|
+                      && | Target="media/image{ sy-tabix }.{ ls_image-extension }"/>|.
+    ENDLOOP.
+    lv_document_rels = lv_document_rels && `</Relationships>`.
     " a body holds a paragraph at least, as one Word writes does
     DATA(lv_body) = COND string( WHEN mv_body IS INITIAL THEN `<w:p/>` ELSE mv_body ).
     " a body that ends with a table gets a paragraph behind it, as one Word writes does
@@ -637,7 +812,10 @@ CLASS zabaputil_cl_util_docx_doc IMPLEMENTATION.
     ENDIF.
     DATA(lv_document) = lc_declaration
                      && |<w:document xmlns:w="{ zabaputil_cl_util_docx_tpl=>ns_main }"|
-                     && ` xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">`
+                     && ` xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"`
+                     && ` xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"`
+                     && ` xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"`
+                     && ` xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">`
                      && |<w:body>{ lv_body }{ section( ) }</w:body></w:document>|.
 
     DATA(lt_file) = VALUE zabaputil_cl_util_docx_context=>ty_t_zip_file(
@@ -646,6 +824,10 @@ CLASS zabaputil_cl_util_docx_doc IMPLEMENTATION.
             ( name = `word/document.xml`            content = utf8( lv_document ) )
             ( name = `word/_rels/document.xml.rels` content = utf8( lv_document_rels ) )
             ( name = `word/styles.xml`              content = utf8( lc_declaration && styles( ) ) ) ).
+    LOOP AT mt_image INTO ls_image.
+      INSERT VALUE #( name    = |word/media/image{ sy-tabix }.{ ls_image-extension }|
+                      content = ls_image-content ) INTO TABLE lt_file.
+    ENDLOOP.
     IF mt_list IS NOT INITIAL.
       INSERT VALUE #( name    = `word/numbering.xml`
                       content = utf8( lc_declaration && numbering( ) ) ) INTO TABLE lt_file.

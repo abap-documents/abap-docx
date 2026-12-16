@@ -192,6 +192,14 @@ Choices TODO.md left open, and what was taken.
   own relationships part and every internal relationship of another part whose target
   resolves to it; an external relationship with the same text as target stays.
   `[Content_Types].xml` cannot be removed. `set_text( )` writes UTF-8.
+- **Images (6.5)**: `image( content width height )` puts an inline drawing (`wp:inline`)
+  into a paragraph of its own. PNG and JPEG are told by their first bytes; their size in
+  pixels is read from the header chunk of a PNG and from the start of frame of a JPEG.
+  Width and height are millimetres (`ty_mm`), written as EMU (36000 a millimetre); without
+  either the image has its pixels at 96 dpi (9525 EMU a pixel), with one of them the other
+  keeps the proportion. The image goes to `word/media/image<n>.png` (or `.jpeg`) with the
+  relationship `rIdImage<n>` and `wp:docPr id` n; the content types come as Defaults of the
+  extensions. Other bytes raise.
 - **Lists (6.4)**: `list( t_text numbered )` writes a paragraph per text with the style
   `ListParagraph` and a `w:numPr`. `word/numbering.xml` (with its content type and
   relationship) is written only when the document has a list: two abstract definitions of

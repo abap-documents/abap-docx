@@ -557,6 +557,159 @@ CLASS ltcl_list IMPLEMENTATION.
 ENDCLASS.
 
 
+CLASS ltcl_image DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PUBLIC SECTION.
+
+    "! A PNG of 6 x 3 pixels, made for the tests
+    CLASS-METHODS png
+      RETURNING
+        VALUE(result) TYPE xstring.
+
+    "! A JPEG of 8 x 8 pixels, made for the tests
+    CLASS-METHODS jpeg
+      RETURNING
+        VALUE(result) TYPE xstring.
+
+  PRIVATE SECTION.
+
+    METHODS png_in_its_paragraph FOR TESTING.
+    METHODS parts_and_relationships FOR TESTING.
+    METHODS size_in_mm FOR TESTING.
+    METHODS size_by_pixels FOR TESTING.
+    METHODS size_by_proportion FOR TESTING.
+    METHODS jpeg_size FOR TESTING.
+    METHODS no_image FOR TESTING.
+
+ENDCLASS.
+
+
+CLASS ltcl_image IMPLEMENTATION.
+
+  METHOD png.
+
+    DATA lv_hex TYPE string.
+    lv_hex = `89504E470D0A1A0A0000000D49484452000000060000000308020000003F63E9AC000000144944415478DA63145960C3800A`.
+    lv_hex = lv_hex && `98183000162100344C00F661E5AE260000000049454E44AE426082`.
+    result = lv_hex.
+
+  ENDMETHOD.
+
+  METHOD jpeg.
+
+    DATA lv_hex TYPE string.
+    lv_hex = `FFD8FFE000104A46494600010100000100010000FFDB0043000D090A0B0A080D0B0A0B0E0E0D0F13201513121213271C1E17`.
+    lv_hex = lv_hex && `202E2931302E292D2C333A4A3E333646372C2D405741464C4E525352323E5A615A50604A51524FFFDB0043010E0E0E131113`.
+    lv_hex = lv_hex && `261515264F352D354F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F`.
+    lv_hex = lv_hex && `4F4F4F4F4F4F4F4FFFC00011080008000803012200021101031101FFC4001F00000105010101010101000000000000000001`.
+    lv_hex = lv_hex && `02030405060708090A0BFFC400B5100002010303020403050504040000017D01020300041105122131410613516107227114`.
+    lv_hex = lv_hex && `328191A1082342B1C11552D1F02433627282090A161718191A25262728292A3435363738393A434445464748494A53545556`.
+    lv_hex = lv_hex && `5758595A636465666768696A737475767778797A838485868788898A92939495969798999AA2A3A4A5A6A7A8A9AAB2B3B4B5`.
+    lv_hex = lv_hex && `B6B7B8B9BAC2C3C4C5C6C7C8C9CAD2D3D4D5D6D7D8D9DAE1E2E3E4E5E6E7E8E9EAF1F2F3F4F5F6F7F8F9FAFFC4001F010003`.
+    lv_hex = lv_hex && `0101010101010101010000000000000102030405060708090A0BFFC400B51100020102040403040705040400010277000102`.
+    lv_hex = lv_hex && `031104052131061241510761711322328108144291A1B1C109233352F0156272D10A162434E125F11718191A262728292A35`.
+    lv_hex = lv_hex && `363738393A434445464748494A535455565758595A636465666768696A737475767778797A82838485868788898A92939495`.
+    lv_hex = lv_hex && `969798999AA2A3A4A5A6A7A8A9AAB2B3B4B5B6B7B8B9BAC2C3C4C5C6C7C8C9CAD2D3D4D5D6D7D8D9DAE2E3E4E5E6E7E8E9EA`.
+    lv_hex = lv_hex && `F2F3F4F5F6F7F8F9FAFFDA000C03010002110311003F00C8861F2B77CD9CFB514515E6D5AB3AD3739BBB67D353A71A515082`.
+    lv_hex = lv_hex && `B247FFD9`.
+    result = lv_hex.
+
+  ENDMETHOD.
+
+  METHOD png_in_its_paragraph.
+
+    DATA(lv_body) = ltcl_text=>body( zabaputil_cl_util_docx=>create( )->image( content = png( )
+                                                                               width   = 30
+                                                                               height  = 15 ) ).
+
+    cl_abap_unit_assert=>assert_char_cp(
+        act = lv_body
+        exp = `<w:p><w:r><w:drawing><wp:inline *><wp:extent cx="1080000" cy="540000"/>`
+           && `<wp:docPr id="1" name="Picture 1"/>*<a:blip r:embed="rIdImage1"/>*</w:drawing></w:r></w:p>` ).
+
+  ENDMETHOD.
+
+  METHOD parts_and_relationships.
+
+    DATA(lo_doc) = zabaputil_cl_util_docx=>create( ).
+    lo_doc->image( png( ) ).
+    lo_doc->image( jpeg( ) ).
+    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( lo_doc->render( ) ).
+
+    cl_abap_unit_assert=>assert_equals( exp = png( )
+                                        act = lo_pkg->get( `word/media/image1.png` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = jpeg( )
+                                        act = lo_pkg->get( `word/media/image2.jpeg` ) ).
+    DATA(lt_part) = lo_pkg->parts( ).
+    cl_abap_unit_assert=>assert_equals( exp = `image/png`
+                                        act = lt_part[ name = `word/media/image1.png` ]-content_type ).
+    cl_abap_unit_assert=>assert_equals( exp = `image/jpeg`
+                                        act = lt_part[ name = `word/media/image2.jpeg` ]-content_type ).
+    DATA(lt_rel) = lo_pkg->rels( `word/document.xml` ).
+    cl_abap_unit_assert=>assert_equals( exp = `word/media/image2.jpeg`
+                                        act = lt_rel[ id = `rIdImage2` ]-part ).
+    cl_abap_unit_assert=>assert_char_cp( act = lo_pkg->get_text( `word/document.xml` )
+                                         exp = `*<wp:docPr id="1" *<wp:docPr id="2" *` ).
+
+  ENDMETHOD.
+
+  METHOD size_in_mm.
+
+    cl_abap_unit_assert=>assert_char_cp(
+        act = ltcl_text=>body( zabaputil_cl_util_docx=>create( )->image( content = png( )
+                                                                          width   = `12.5`
+                                                                          height  = 4 ) )
+        exp = `*<wp:extent cx="450000" cy="144000"/>*<a:ext cx="450000" cy="144000"/>*` ).
+
+  ENDMETHOD.
+
+  METHOD size_by_pixels.
+
+    " 6 x 3 pixels at 96 dpi
+    cl_abap_unit_assert=>assert_char_cp(
+        act = ltcl_text=>body( zabaputil_cl_util_docx=>create( )->image( png( ) ) )
+        exp = `*<wp:extent cx="57150" cy="28575"/>*` ).
+
+  ENDMETHOD.
+
+  METHOD size_by_proportion.
+
+    cl_abap_unit_assert=>assert_char_cp(
+        act = ltcl_text=>body( zabaputil_cl_util_docx=>create( )->image( content = png( )
+                                                                          width   = 60 ) )
+        exp = `*<wp:extent cx="2160000" cy="1080000"/>*` ).
+    cl_abap_unit_assert=>assert_char_cp(
+        act = ltcl_text=>body( zabaputil_cl_util_docx=>create( )->image( content = png( )
+                                                                          height  = 10 ) )
+        exp = `*<wp:extent cx="720000" cy="360000"/>*` ).
+
+  ENDMETHOD.
+
+  METHOD jpeg_size.
+
+    " 8 x 8 pixels, read from the start of frame
+    cl_abap_unit_assert=>assert_char_cp(
+        act = ltcl_text=>body( zabaputil_cl_util_docx=>create( )->image( jpeg( ) ) )
+        exp = `*<wp:extent cx="76200" cy="76200"/>*` ).
+
+  ENDMETHOD.
+
+  METHOD no_image.
+
+    TRY.
+        zabaputil_cl_util_docx=>create( )->image( CONV xstring( `47494638396101000100` ) ).
+        cl_abap_unit_assert=>fail( `no exception for a GIF` ).
+      CATCH zabaputil_cx_util_docx_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
+                                             exp = `*no PNG and no JPEG*` ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+ENDCLASS.
+
+
 CLASS ltcl_output IMPLEMENTATION.
 
   METHOD documents.
@@ -612,6 +765,17 @@ CLASS ltcl_output IMPLEMENTATION.
                     docx = lo_list->render( )
                     text = VALUE #( ( `Steps:` ) ( `Unpack` ) ( `Check the quantity` ) ( `Sign` )
                                     ( `Contents:` ) ( `A-100` ) ( `B-200` ) ( `Again from one` ) ) ) INTO TABLE result.
+    DATA(lo_image) = zabaputil_cl_util_docx=>create( ).
+    lo_image->paragraph( `A PNG of 30 x 15 mm:` ).
+    lo_image->image( content = ltcl_image=>png( )
+                     width   = 30
+                     height  = 15 ).
+    lo_image->paragraph( `A JPEG of 20 mm:` ).
+    lo_image->image( content = ltcl_image=>jpeg( )
+                     width   = 20 ).
+    INSERT VALUE #( name = `doc-image`
+                    docx = lo_image->render( )
+                    text = VALUE #( ( `A PNG of 30 x 15 mm:` ) ( `` ) ( `A JPEG of 20 mm:` ) ( `` ) ) ) INTO TABLE result.
     INSERT VALUE #( name = `doc-text`
                     docx = lo_doc->render( )
                     text = VALUE #( ( `Delivery note` ) ( `ACME GmbH` ) ( `Example AG` ) ( `Items` )
