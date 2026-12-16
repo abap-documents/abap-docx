@@ -150,6 +150,16 @@ Choices TODO.md left open, and what was taken.
   a part without an Override and without a Default for its extension has an empty
   content type. `has( )` and `get_text( )` (the part read as UTF-8) were added for the
   callers. The ZIP is unpacked at once with `zip_unpack`.
+- **Changing the package (1.2)**: `add( )` writes an Override into
+  `[Content_Types].xml` only when the Default of the extension does not give the content
+  type already; `[Content_Types].xml` and a relationships part are changed by putting an
+  element in before the close tag of the root (or by opening an empty root), or by
+  cutting one out - the rest of their text stays as it was. `add_rel( )` creates the
+  relationships part of a source that has none and returns `rId` with one more than the
+  highest number of an id of that form. `remove( )` takes the Override of the part, its
+  own relationships part and every internal relationship of another part whose target
+  resolves to it; an external relationship with the same text as target stays.
+  `[Content_Types].xml` cannot be removed. `set_text( )` writes UTF-8.
 - **The XML scanner (1.1)**: the classes never rebuild a document from what was parsed
   (rule 5), so they work on the text: `zabaputil_cl_util_docx_pkg=>xml_tags( )` returns
   every tag with its offset, length, name and kind (open, close, empty, other), and

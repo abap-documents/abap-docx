@@ -150,6 +150,11 @@ CLASS ltcl_pkg DEFINITION FINAL
       RETURNING
         VALUE(result) TYPE xstring.
 
+    "! A package of a document with an image and a link, its parts written here
+    CLASS-METHODS with_image
+      RETURNING
+        VALUE(result) TYPE REF TO zabaputil_cl_util_docx_pkg.
+
     CLASS-METHODS utf8
       IMPORTING
         !val          TYPE string
@@ -168,6 +173,17 @@ CLASS ltcl_pkg DEFINITION FINAL
     METHODS rels_name FOR TESTING.
     METHODS content_type_default FOR TESTING.
     METHODS word_files FOR TESTING.
+    METHODS set_part FOR TESTING.
+    METHODS set_missing FOR TESTING.
+    METHODS add_override FOR TESTING.
+    METHODS add_default FOR TESTING.
+    METHODS add_twice FOR TESTING.
+    METHODS add_rel_new FOR TESTING.
+    METHODS add_rel_next FOR TESTING.
+    METHODS add_rel_no_source FOR TESTING.
+    METHODS remove_part FOR TESTING.
+    METHODS remove_with_rels FOR TESTING.
+    METHODS remove_not_allowed FOR TESTING.
     METHODS tags FOR TESTING.
     METHODS tags_quoted FOR TESTING.
     METHODS tags_not_closed FOR TESTING.
@@ -358,6 +374,244 @@ CLASS ltcl_pkg IMPLEMENTATION.
       cl_abap_unit_assert=>assert_true( act = lo_pkg->has( lt_rel[ type = c_office ]-part )
                                         msg = |{ lv_name }: the main document is not in the package| ).
     ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD with_image.
+
+    DATA(lv_types) = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`
+                  && `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">`
+                  && `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>`
+                  && `<Default Extension="xml" ContentType="application/xml"/>`
+                  && `<Override PartName="/word/document.xml" ContentType="` && c_main && `"/>`
+                  && `<Override PartName="/word/media/a.png" ContentType="image/png"/>`
+                  && `</Types>`.
+    DATA(lv_rels) = `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">`
+                 && `<Relationship Id="rId1" Type="` && c_office && `" Target="word/document.xml"/>`
+                 && `</Relationships>`.
+    DATA(lv_doc_rels) = `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">`
+                     && `<Relationship Id="rId1" Type="urn:t:link" Target="media/a.png" TargetMode="External"/>`
+                     && `<Relationship Id="rId2" Type="urn:t:image" Target="media/a.png"/>`
+                     && `<Relationship Id="rId3" Type="urn:t:image" Target="/word/media/A.png"></Relationship>`
+                     && `<Relationship Id="rId4" Type="urn:t:styles" Target="styles.xml"/>`
+                     && `</Relationships>`.
+    result = zabaputil_cl_util_docx_pkg=>load( zip( VALUE #(
+        ( name = `[Content_Types].xml`          content = utf8( lv_types ) )
+        ( name = `_rels/.rels`                  content = utf8( lv_rels ) )
+        ( name = `word/document.xml`            content = utf8( `<w:document/>` ) )
+        ( name = `word/_rels/document.xml.rels` content = utf8( lv_doc_rels ) )
+        ( name = `word/styles.xml`              content = utf8( `<w:styles/>` ) )
+        ( name = `word/media/a.png`             content = utf8( `png` ) ) ) ) ).
+
+  ENDMETHOD.
+
+  METHOD set_part.
+
+    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+
+    lo_pkg->set( name    = `word/document.xml`
+                 content = utf8( `<w:document/>` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `<w:document/>`
+                                        act = lo_pkg->get_text( `word/document.xml` ) ).
+    lo_pkg->set_text( name = `/Word/Document.xml`
+                      text = `<w:document>ä</w:document>` ).
+    cl_abap_unit_assert=>assert_equals( exp = `<w:document>ä</w:document>`
+                                        act = lo_pkg->get_text( `word/document.xml` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = 2
+                                        act = lines( lo_pkg->parts( ) ) ).
+
+  ENDMETHOD.
+
+  METHOD set_missing.
+
+    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+
+    TRY.
+        lo_pkg->set( name    = `word/styles.xml`
+                     content = utf8( `<w:styles/>` ) ).
+        cl_abap_unit_assert=>fail( `no exception for a part the package does not have` ).
+      CATCH zabaputil_cx_util_docx_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
+                                             exp = `*word/styles.xml*` ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD add_override.
+
+    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+
+    lo_pkg->add( name         = `word/media/image1.png`
+                 content      = utf8( `png` )
+                 content_type = `image/png` ).
+
+    cl_abap_unit_assert=>assert_equals( exp = utf8( `png` )
+                                        act = lo_pkg->get( `word/media/image1.png` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_docx_pkg=>ty_t_part( ( name = `_rels/.rels`            content_type = c_rels )
+                                                           ( name = `word/document.xml`     content_type = c_main )
+                                                           ( name = `word/media/image1.png` content_type = `image/png` ) )
+        act = lo_pkg->parts( ) ).
+    cl_abap_unit_assert=>assert_char_cp(
+        act = lo_pkg->get_text( zabaputil_cl_util_docx_pkg=>content_types )
+        exp = `*document.main+xml"/><Override PartName="/word/media/image1.png" ContentType="image/png"/></Types>*` ).
+
+  ENDMETHOD.
+
+  METHOD add_default.
+
+    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+    DATA(lv_types) = lo_pkg->get( zabaputil_cl_util_docx_pkg=>content_types ).
+
+    lo_pkg->add( name         = `/customXml/item1.xml`
+                 content      = utf8( `<a/>` )
+                 content_type = `application/xml` ).
+
+    " the Default of xml gives the type: [Content_Types].xml stays as it is
+    cl_abap_unit_assert=>assert_equals( exp = lv_types
+                                        act = lo_pkg->get( zabaputil_cl_util_docx_pkg=>content_types ) ).
+    DATA(lt_part) = lo_pkg->parts( ).
+    cl_abap_unit_assert=>assert_equals( exp = `customXml/item1.xml`
+                                        act = lt_part[ 3 ]-name ).
+
+  ENDMETHOD.
+
+  METHOD add_twice.
+
+    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+
+    TRY.
+        lo_pkg->add( name         = `Word/Document.xml`
+                     content      = utf8( `<w:document/>` )
+                     content_type = c_main ).
+        cl_abap_unit_assert=>fail( `no exception for a part that is there` ).
+      CATCH zabaputil_cx_util_docx_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
+                                             exp = `*already*` ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD add_rel_new.
+
+    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+
+    cl_abap_unit_assert=>assert_equals( exp = `rId1`
+                                        act = lo_pkg->add_rel( part   = `word/document.xml`
+                                                               type   = `urn:t:image`
+                                                               target = `media/image1.png` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `rId2`
+                                        act = lo_pkg->add_rel( part     = `word/document.xml`
+                                                               type     = `urn:t:link`
+                                                               target   = `https://example.com/?a=1&b=2`
+                                                               external = abap_true ) ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_docx_pkg=>ty_t_rel(
+                  ( id = `rId1` type = `urn:t:image` target = `media/image1.png` part = `word/media/image1.png` )
+                  ( id = `rId2` type = `urn:t:link` target = `https://example.com/?a=1&b=2` external = abap_true ) )
+        act = lo_pkg->rels( `word/document.xml` ) ).
+    DATA(lt_part) = lo_pkg->parts( ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_docx_pkg=>ty_s_part( name = `word/_rels/document.xml.rels` content_type = c_rels )
+        act = lt_part[ 3 ] ).
+    cl_abap_unit_assert=>assert_char_cp(
+        act = lo_pkg->get_text( `word/_rels/document.xml.rels` )
+        exp = `*Target="https://example.com/?a=1&amp;b=2" TargetMode="External"/></Relationships>` ).
+
+  ENDMETHOD.
+
+  METHOD add_rel_next.
+
+    DATA(lo_pkg) = with_image( ).
+
+    cl_abap_unit_assert=>assert_equals( exp = `rId2`
+                                        act = lo_pkg->add_rel( part   = ``
+                                                               type   = `urn:t:core`
+                                                               target = `docProps/core.xml` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `rId5`
+                                        act = lo_pkg->add_rel( part   = `word/document.xml`
+                                                               type   = `urn:t:image`
+                                                               target = `media/b.png` ) ).
+    DATA(lt_rel) = lo_pkg->rels( ).
+    cl_abap_unit_assert=>assert_equals( exp = `docProps/core.xml`
+                                        act = lt_rel[ 2 ]-part ).
+
+  ENDMETHOD.
+
+  METHOD add_rel_no_source.
+
+    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+
+    TRY.
+        lo_pkg->add_rel( part   = `word/styles.xml`
+                         type   = `urn:t:image`
+                         target = `media/image1.png` ).
+        cl_abap_unit_assert=>fail( `no exception for a source the package does not have` ).
+      CATCH zabaputil_cx_util_docx_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
+                                             exp = `*word/styles.xml*` ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD remove_part.
+
+    DATA(lo_pkg) = with_image( ).
+
+    lo_pkg->remove( `word/media/a.png` ).
+
+    cl_abap_unit_assert=>assert_false( lo_pkg->has( `word/media/a.png` ) ).
+    " the relationships that target it went, the external one with the same target stayed
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_docx_pkg=>ty_t_rel(
+                  ( id = `rId1` type = `urn:t:link` target = `media/a.png` external = abap_true )
+                  ( id = `rId4` type = `urn:t:styles` target = `styles.xml` part = `word/styles.xml` ) )
+        act = lo_pkg->rels( `word/document.xml` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">`
+           && `<Relationship Id="rId1" Type="urn:t:link" Target="media/a.png" TargetMode="External"/>`
+           && `<Relationship Id="rId4" Type="urn:t:styles" Target="styles.xml"/>`
+           && `</Relationships>`
+        act = lo_pkg->get_text( `word/_rels/document.xml.rels` ) ).
+    cl_abap_unit_assert=>assert_char_np( act = lo_pkg->get_text( zabaputil_cl_util_docx_pkg=>content_types )
+                                         exp = `*a.png*` ).
+
+  ENDMETHOD.
+
+  METHOD remove_with_rels.
+
+    DATA(lo_pkg) = with_image( ).
+
+    lo_pkg->remove( `word/document.xml` ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_docx_pkg=>ty_t_part( ( name = `_rels/.rels`       content_type = c_rels )
+                                                           ( name = `word/styles.xml`  content_type = `application/xml` )
+                                                           ( name = `word/media/a.png` content_type = `image/png` ) )
+        act = lo_pkg->parts( ) ).
+    cl_abap_unit_assert=>assert_initial( lo_pkg->rels( ) ).
+
+  ENDMETHOD.
+
+  METHOD remove_not_allowed.
+
+    DATA(lo_pkg) = with_image( ).
+
+    TRY.
+        lo_pkg->remove( zabaputil_cl_util_docx_pkg=>content_types ).
+        cl_abap_unit_assert=>fail( `no exception for [Content_Types].xml` ).
+      CATCH zabaputil_cx_util_docx_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
+                                             exp = `*cannot be removed*` ).
+    ENDTRY.
+    TRY.
+        lo_pkg->remove( `word/numbering.xml` ).
+        cl_abap_unit_assert=>fail( `no exception for a part the package does not have` ).
+      CATCH zabaputil_cx_util_docx_error INTO lx.
+        cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
+                                             exp = `*word/numbering.xml*` ).
+    ENDTRY.
 
   ENDMETHOD.
 

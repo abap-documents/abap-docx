@@ -87,7 +87,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
 - [x] **1.1 `zabaputil_cl_util_docx_pkg=>load( xstring )`** opens the ZIP: `parts( )` lists the
   parts with their content type, `get( name )` returns the bytes of one, `rels( name )` the
   relationships of a part (id, type, target, external or not).
-- [ ] **1.2 Changing.** `set( name content )`, `add( name content content_type )`,
+- [x] **1.2 Changing.** `set( name content )`, `add( name content content_type )`,
   `add_rel( part type target )` returning the new id, `remove( name )` with its relationships.
 - [ ] **1.3 `render( )`** returns the ZIP: `[Content_Types].xml` first, every part that was not
   changed byte for byte as it came in.

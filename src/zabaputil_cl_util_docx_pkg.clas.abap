@@ -72,6 +72,10 @@ CLASS zabaputil_cl_util_docx_pkg DEFINITION
 
     "! The content types stream of every package (ECMA-376 Part 2, 7.2)
     CONSTANTS content_types TYPE string VALUE `[Content_Types].xml`.
+    "! The namespace of a relationships part (ECMA-376 Part 2, 6.5.2.1)
+    CONSTANTS ns_relationships TYPE string VALUE `http://schemas.openxmlformats.org/package/2006/relationships`.
+    "! The content type of a relationships part (ECMA-376 Part 2, 6.5.2.1)
+    CONSTANTS ct_relationships TYPE string VALUE `application/vnd.openxmlformats-package.relationships+xml`.
 
     "! Opens a package.
     "! @parameter val    | the bytes of the ZIP
@@ -133,6 +137,73 @@ CLASS zabaputil_cl_util_docx_pkg DEFINITION
       RETURNING
         VALUE(result) TYPE ty_t_rel.
 
+    "! Replaces the bytes of a part.
+    "! @parameter name    | the name of the part, or [Content_Types].xml
+    "! @parameter content | the new bytes
+    "! @raising zabaputil_cx_util_docx_error | the package has no such part
+    METHODS set
+      IMPORTING
+        !name    TYPE clike
+        !content TYPE xstring
+      RAISING
+        zabaputil_cx_util_docx_error.
+
+    "! Replaces the text of a part of XML, written as UTF-8.
+    "! @parameter name | the name of the part
+    "! @parameter text | the new text
+    "! @raising zabaputil_cx_util_docx_error | the package has no such part
+    METHODS set_text
+      IMPORTING
+        !name TYPE clike
+        !text TYPE string
+      RAISING
+        zabaputil_cx_util_docx_error.
+
+    "! Adds a part.
+    "! An Override goes into [Content_Types].xml unless the Default of the
+    "! extension already gives the content type.
+    "! @parameter name         | the name of the new part: word/media/image1.png
+    "! @parameter content      | its bytes
+    "! @parameter content_type | its content type
+    "! @raising zabaputil_cx_util_docx_error | the part is there already, or a name or content type is empty
+    METHODS add
+      IMPORTING
+        !name         TYPE clike
+        !content      TYPE xstring
+        !content_type TYPE clike
+      RAISING
+        zabaputil_cx_util_docx_error.
+
+    "! Adds a relationship to a part.
+    "! The relationships part is created when the part has none.
+    "! @parameter part     | the source; empty for the package
+    "! @parameter type     | the relationship type
+    "! @parameter target   | the target as it is written: relative to the folder of the source, or a URL
+    "! @parameter external | abap_true for a target outside the package (TargetMode="External")
+    "! @parameter result   | the new id, unique among the relationships of the part: rId4
+    "! @raising zabaputil_cx_util_docx_error | the source is not in the package, or type or target is empty
+    METHODS add_rel
+      IMPORTING
+        !part         TYPE clike
+        !type         TYPE clike
+        !target       TYPE clike
+        !external     TYPE abap_bool DEFAULT abap_false
+      RETURNING
+        VALUE(result) TYPE string
+      RAISING
+        zabaputil_cx_util_docx_error.
+
+    "! Removes a part with its relationships.
+    "! Its Override, its own relationships part and every relationship of
+    "! another part that targets it go too.
+    "! @parameter name | the name of the part
+    "! @raising zabaputil_cx_util_docx_error | the package has no such part, or it is [Content_Types].xml
+    METHODS remove
+      IMPORTING
+        !name TYPE clike
+      RAISING
+        zabaputil_cx_util_docx_error.
+
     "! The name of the part that holds the relationships of a part.
     "! @parameter name   | the name of the part; empty for the package
     "! @parameter result | word/_rels/document.xml.rels; _rels/.rels for the package
@@ -175,7 +246,6 @@ CLASS zabaputil_cl_util_docx_pkg DEFINITION
       BEGIN OF ty_s_entry,
         name    TYPE string,
         content TYPE xstring,
-        changed TYPE abap_bool,
       END OF ty_s_entry,
       ty_t_entry TYPE STANDARD TABLE OF ty_s_entry WITH EMPTY KEY.
 
@@ -195,6 +265,54 @@ CLASS zabaputil_cl_util_docx_pkg DEFINITION
         !types        TYPE string
       RETURNING
         VALUE(result) TYPE string.
+
+    "! The name without a leading slash
+    CLASS-METHODS plain
+      IMPORTING
+        !name         TYPE clike
+      RETURNING
+        VALUE(result) TYPE string.
+
+    "! The source of a relationships part: word/document.xml for word/_rels/document.xml.rels;
+    "! empty for _rels/.rels, and for a name that is no relationships part (is_rels false)
+    CLASS-METHODS rels_source
+      IMPORTING
+        !name         TYPE string
+      EXPORTING
+        !source       TYPE string
+        !is_rels      TYPE abap_bool.
+
+    "! The XML with an element put in as the last child of its root
+    CLASS-METHODS insert_child
+      IMPORTING
+        !xml          TYPE string
+        !element      TYPE string
+      RETURNING
+        VALUE(result) TYPE string
+      RAISING
+        zabaputil_cx_util_docx_error.
+
+    "! True when a tag has the local name: Override and ct:Override for Override
+    CLASS-METHODS is_named
+      IMPORTING
+        !tag          TYPE ty_s_tag
+        !local        TYPE string
+      RETURNING
+        VALUE(result) TYPE abap_bool.
+
+    "! The XML without the elements of a local name whose attribute has a value
+    "! (compared without regard to case); removed tells how many went
+    CLASS-METHODS remove_elements
+      IMPORTING
+        !xml     TYPE string
+        !local   TYPE string
+        !attr    TYPE string
+        !values  TYPE string_table
+      EXPORTING
+        !result  TYPE string
+        !removed TYPE i
+      RAISING
+        zabaputil_cx_util_docx_error.
 
     "! The folder of a part with its slash: word/ for word/document.xml
     CLASS-METHODS folder
@@ -397,6 +515,322 @@ CLASS zabaputil_cl_util_docx_pkg IMPLEMENTATION.
       ENDIF.
     ENDLOOP.
     result = lv_default.
+
+  ENDMETHOD.
+
+  METHOD set.
+
+    DATA(lv_index) = index( name ).
+    IF lv_index = 0.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+        EXPORTING
+          val = |DOCX_PACKAGE - the package has no part { name }|.
+    ENDIF.
+    mt_entry[ lv_index ]-content = content.
+
+  ENDMETHOD.
+
+  METHOD set_text.
+
+    set( name    = name
+         content = zabaputil_cl_util_docx_context=>conv_get_xstring_by_string( text ) ).
+
+  ENDMETHOD.
+
+  METHOD add.
+
+    DATA(lv_name) = plain( name ).
+    IF lv_name IS INITIAL OR content_type IS INITIAL.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+        EXPORTING
+          val = `DOCX_PACKAGE - a part needs a name and a content type`.
+    ENDIF.
+    IF has( lv_name ) = abap_true.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+        EXPORTING
+          val = |DOCX_PACKAGE - the package has a part { lv_name } already|.
+    ENDIF.
+
+    INSERT VALUE #( name    = lv_name
+                    content = content ) INTO TABLE mt_entry.
+
+    DATA(lv_types) = get_text( content_types ).
+    IF content_type( name  = lv_name
+                     types = lv_types ) <> content_type.
+      set_text( name = content_types
+                text = insert_child( xml     = lv_types
+                                     element = |<Override PartName="{ zabaputil_cl_util_docx_context=>c_escape_xml( |/{ lv_name }| ) }"|
+                                            && | ContentType="{ zabaputil_cl_util_docx_context=>c_escape_xml( content_type ) }"/>| ) ).
+    ENDIF.
+
+  ENDMETHOD.
+
+  METHOD add_rel.
+
+    DATA lv_number TYPE i.
+    DATA lv_max    TYPE i.
+
+    DATA(lv_part) = plain( part ).
+    IF lv_part IS NOT INITIAL AND has( lv_part ) = abap_false.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+        EXPORTING
+          val = |DOCX_PACKAGE - the package has no part { lv_part }|.
+    ENDIF.
+    IF type IS INITIAL OR target IS INITIAL.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+        EXPORTING
+          val = `DOCX_PACKAGE - a relationship needs a type and a target`.
+    ENDIF.
+
+    DATA(lv_rels) = rels_name( lv_part ).
+    IF has( lv_rels ) = abap_false.
+      add( name         = lv_rels
+           content      = zabaputil_cl_util_docx_context=>conv_get_xstring_by_string(
+                              |<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n|
+                           && |<Relationships xmlns="{ ns_relationships }"></Relationships>| )
+           content_type = ct_relationships ).
+    ENDIF.
+
+    " rId and one more than the highest number of an id of that form
+    DATA(lt_rel) = rels( lv_part ).
+    LOOP AT lt_rel INTO DATA(ls_rel).
+      IF strlen( ls_rel-id ) > 3 AND ls_rel-id(3) = `rId`.
+        DATA(lv_digits) = substring( val = ls_rel-id
+                                     off = 3 ).
+        IF lv_digits CO `0123456789` AND strlen( lv_digits ) < 9.
+          lv_number = lv_digits.
+          IF lv_number > lv_max.
+            lv_max = lv_number.
+          ENDIF.
+        ENDIF.
+      ENDIF.
+    ENDLOOP.
+    DO.
+      lv_max = lv_max + 1.
+      result = |rId{ lv_max }|.
+      IF NOT line_exists( lt_rel[ id = result ] ).
+        EXIT.
+      ENDIF.
+    ENDDO.
+
+    DATA(lv_element) = |<Relationship Id="{ result }" Type="{ zabaputil_cl_util_docx_context=>c_escape_xml( type ) }"|
+                    && | Target="{ zabaputil_cl_util_docx_context=>c_escape_xml( target ) }"|
+                    && COND string( WHEN external = abap_true THEN ` TargetMode="External"` ) && `/>`.
+    set_text( name = lv_rels
+              text = insert_child( xml     = get_text( lv_rels )
+                                   element = lv_element ) ).
+
+  ENDMETHOD.
+
+  METHOD remove.
+
+    DATA lv_source  TYPE string.
+    DATA lv_is_rels TYPE abap_bool.
+    DATA lv_xml     TYPE string.
+    DATA lv_removed TYPE i.
+    DATA lt_id      TYPE string_table.
+
+    DATA(lv_index) = index( name ).
+    IF lv_index = 0.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+        EXPORTING
+          val = |DOCX_PACKAGE - the package has no part { name }|.
+    ENDIF.
+    DATA(lv_name) = mt_entry[ lv_index ]-name.
+    IF to_lower( lv_name ) = to_lower( content_types ).
+      RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+        EXPORTING
+          val = `DOCX_PACKAGE - [Content_Types].xml cannot be removed`.
+    ENDIF.
+    DELETE mt_entry INDEX lv_index.
+
+    " its Override
+    remove_elements( EXPORTING xml     = get_text( content_types )
+                               local   = `Override`
+                               attr    = `PartName`
+                               values  = VALUE #( ( |/{ lv_name }| ) )
+                     IMPORTING result  = lv_xml
+                               removed = lv_removed ).
+    IF lv_removed > 0.
+      set_text( name = content_types
+                text = lv_xml ).
+    ENDIF.
+
+    " its own relationships
+    DATA(lv_rels) = rels_name( lv_name ).
+    IF has( lv_rels ) = abap_true.
+      remove( lv_rels ).
+    ENDIF.
+
+    " the relationships of other parts that target it
+    LOOP AT mt_entry INTO DATA(ls_entry).
+      rels_source( EXPORTING name    = ls_entry-name
+                   IMPORTING source  = lv_source
+                             is_rels = lv_is_rels ).
+      IF lv_is_rels = abap_false.
+        CONTINUE.
+      ENDIF.
+      CLEAR lt_id.
+      LOOP AT rels( lv_source ) INTO DATA(ls_rel) WHERE external = abap_false.
+        IF to_lower( ls_rel-part ) = to_lower( lv_name ).
+          INSERT ls_rel-id INTO TABLE lt_id.
+        ENDIF.
+      ENDLOOP.
+      IF lt_id IS INITIAL.
+        CONTINUE.
+      ENDIF.
+      remove_elements( EXPORTING xml     = get_text( ls_entry-name )
+                                 local   = `Relationship`
+                                 attr    = `Id`
+                                 values  = lt_id
+                       IMPORTING result  = lv_xml
+                                 removed = lv_removed ).
+      set_text( name = ls_entry-name
+                text = lv_xml ).
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD plain.
+
+    result = name.
+    IF result IS NOT INITIAL AND result(1) = `/`.
+      result = substring( val = result
+                          off = 1 ).
+    ENDIF.
+
+  ENDMETHOD.
+
+  METHOD rels_source.
+
+    CLEAR source.
+    is_rels = abap_false.
+    DATA(lv_lower) = to_lower( name ).
+    IF NOT lv_lower CP `*.rels`.
+      RETURN.
+    ENDIF.
+    DATA(lv_folder) = folder( name ).
+    DATA(lv_length) = strlen( lv_folder ).
+    IF lv_length < 6 OR to_lower( substring( val = lv_folder
+                                             off = lv_length - 6 ) ) <> `_rels/`.
+      RETURN.
+    ENDIF.
+    IF lv_length > 6 AND substring( val = lv_folder
+                                    off = lv_length - 7
+                                    len = 1 ) <> `/`.
+      RETURN.
+    ENDIF.
+    DATA(lv_file) = substring( val = name
+                               off = strlen( lv_folder ) ).
+    source = substring( val = lv_folder
+                        len = strlen( lv_folder ) - 6 )
+          && substring( val = lv_file
+                        len = strlen( lv_file ) - 5 ).
+    is_rels = abap_true.
+
+  ENDMETHOD.
+
+  METHOD insert_child.
+
+    DATA(lt_tag) = xml_tags( xml ).
+    " the root: the first open or empty tag; its close tag is the last one
+    LOOP AT lt_tag INTO DATA(ls_root) WHERE kind = cs_kind-open OR kind = cs_kind-empty.
+      EXIT.
+    ENDLOOP.
+    IF ls_root IS INITIAL.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+        EXPORTING
+          val = `DOCX_XML - the part has no root element`.
+    ENDIF.
+
+    IF ls_root-kind = cs_kind-empty.
+      " <Types .../> becomes <Types ...>element</Types>
+      DATA(lv_open) = substring( val = xml
+                                 off = ls_root-offset
+                                 len = ls_root-length - 2 ).
+      lv_open = substring( val = lv_open
+                           len = find( val = lv_open
+                                       sub = `/`
+                                       occ = -1 ) ).
+      result = substring( val = xml
+                          len = ls_root-offset )
+            && lv_open && `>` && element && |</{ ls_root-name }>|
+            && substring( val = xml
+                          off = ls_root-offset + ls_root-length ).
+      RETURN.
+    ENDIF.
+
+    DATA(lv_index) = lines( lt_tag ).
+    WHILE lv_index > 0.
+      DATA(ls_close) = lt_tag[ lv_index ].
+      IF ls_close-kind = cs_kind-close AND ls_close-name = ls_root-name.
+        result = substring( val = xml
+                            len = ls_close-offset )
+              && element
+              && substring( val = xml
+                            off = ls_close-offset ).
+        RETURN.
+      ENDIF.
+      lv_index = lv_index - 1.
+    ENDWHILE.
+    RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+      EXPORTING
+        val = |DOCX_XML - the root element { ls_root-name } is not closed|.
+
+  ENDMETHOD.
+
+  METHOD is_named.
+
+    result = xsdbool( tag-name = local OR tag-name CP |*:{ local }| ).
+
+  ENDMETHOD.
+
+  METHOD remove_elements.
+
+    DATA lt_value TYPE string_table.
+    DATA lv_from  TYPE i.
+
+    result = ``.
+    removed = 0.
+    LOOP AT values INTO DATA(lv_value).
+      INSERT to_lower( lv_value ) INTO TABLE lt_value.
+    ENDLOOP.
+
+    DATA(lt_tag) = xml_tags( xml ).
+    DATA(lv_index) = 0.
+    WHILE lv_index < lines( lt_tag ).
+      lv_index = lv_index + 1.
+      DATA(ls_tag) = lt_tag[ lv_index ].
+      IF ( ls_tag-kind <> cs_kind-open AND ls_tag-kind <> cs_kind-empty ) OR is_named( tag   = ls_tag
+                                                                                         local = local ) = abap_false.
+        CONTINUE.
+      ENDIF.
+      DATA(lv_attr) = to_lower( xml_attr( tag  = substring( val = xml
+                                                            off = ls_tag-offset
+                                                            len = ls_tag-length )
+                                          name = attr ) ).
+      IF NOT line_exists( lt_value[ table_line = lv_attr ] ).
+        CONTINUE.
+      ENDIF.
+      DATA(lv_end) = ls_tag-offset + ls_tag-length.
+      IF ls_tag-kind = cs_kind-open.
+        " to its close tag: these elements hold no element of their name
+        WHILE lv_index < lines( lt_tag ).
+          lv_index = lv_index + 1.
+          IF lt_tag[ lv_index ]-kind = cs_kind-close AND lt_tag[ lv_index ]-name = ls_tag-name.
+            lv_end = lt_tag[ lv_index ]-offset + lt_tag[ lv_index ]-length.
+            EXIT.
+          ENDIF.
+        ENDWHILE.
+      ENDIF.
+      result = result && substring( val = xml
+                                    off = lv_from
+                                    len = ls_tag-offset - lv_from ).
+      lv_from = lv_end.
+      removed = removed + 1.
+    ENDWHILE.
+    result = result && substring( val = xml
+                                  off = lv_from ).
 
   ENDMETHOD.
 
