@@ -420,6 +420,8 @@ CLASS ltcl_values DEFINITION FINAL
     METHODS unknown_stays FOR TESTING.
     METHODS split_placeholder FOR TESTING.
     METHODS no_main_document FOR TESTING.
+    METHODS missing_listed FOR TESTING.
+    METHODS nothing_missing FOR TESTING.
 
 ENDCLASS.
 
@@ -528,6 +530,24 @@ CLASS ltcl_values IMPLEMENTATION.
 
     cl_abap_unit_assert=>assert_char_cp( act = lv_xml
                                          exp = `*<w:rPr><w:b/></w:rPr><w:t xml:space="preserve">Dear ACME GmbH</w:t>*` ).
+
+  ENDMETHOD.
+
+  METHOD missing_listed.
+
+    DATA(lo_filled) = zabaputil_cl_util_docx_tpl=>fill( template = ltcl_files=>docx( `values` )
+                                                        data     = NEW ltcl_order( ) ).
+
+    " once each, in the order of the text; NOTE is private to the object
+    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `{CUSTOMER-NAME}` ) ( `{NOTE}` ) ( `{ADDRESS}` ) )
+                                        act = lo_filled->missing( ) ).
+
+  ENDMETHOD.
+
+  METHOD nothing_missing.
+
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_docx_tpl=>fill( template = ltcl_files=>docx( `values` )
+                                                                           data     = ltcl_data=>values( ) )->missing( ) ).
 
   ENDMETHOD.
 

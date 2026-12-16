@@ -198,6 +198,13 @@ Choices TODO.md left open, and what was taken.
   because the names are fixed and the package is the class every other one uses; it is
   not an XML parser - it does not check that the document is well-formed beyond tags
   that are not closed.
+- **Missing names (3.4)**: `fill_with_log( )` of the facade returns the object of
+  `zabaputil_cl_util_docx_tpl=>fill( )`: `document( )` is the filled document, `missing( )`
+  every placeholder that stays because the data has no value for it - no component, a
+  value that does not fit its format, a format the class does not know - once, as it is
+  written with its braces (`{UNKNOWN}`, `{TEXT:date}`), in the order of the parts and of
+  their text. `fill( )` returns `fill_with_log( )->document( )` and raises nothing for a
+  missing name.
 - **Formats (3.3)**: `date`, `time`, `number[:decimals]`, `amount:currency` and
   `quantity:unit` - the formats the forms of abap-pdf know, with their rules, through
   `conv_get_text_by_user` of the context class: a date in a text or number field is taken

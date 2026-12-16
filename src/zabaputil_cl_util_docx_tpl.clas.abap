@@ -29,6 +29,9 @@
 "! know, or with a value that is no date or time for date and time, stays
 "! as it is written.
 "!
+"! A placeholder the data has no component for stays as it is; fill( )
+"! raises nothing for it, and missing( ) lists it.
+"!
 "! The class works on the text of the XML: it changes the document where a
 "! placeholder is and keeps everything else as it came in - an element or an
 "! attribute it does not know goes into the result unchanged.
@@ -72,6 +75,14 @@ CLASS zabaputil_cl_util_docx_tpl DEFINITION
       RETURNING
         VALUE(result) TYPE xstring.
 
+    "! What was not replaced: every placeholder that stays in the document
+    "! because the data has no value for it, once, as it is written
+    "! ({UNKNOWN}, {TEXT:date}), in the order of the parts and of the text.
+    "! @parameter result | the placeholders; empty when every one got its value
+    METHODS missing
+      RETURNING
+        VALUE(result) TYPE string_table.
+
     "! The XML of a part with the pieces of every placeholder joined.
     "! Within a paragraph, neighbouring runs of text (separated by nothing or by
     "! proofing marks only) are joined where a placeholder starts in one and
@@ -109,6 +120,12 @@ CLASS zabaputil_cl_util_docx_tpl DEFINITION
     TYPES ty_t_context TYPE STANDARD TABLE OF REF TO data WITH EMPTY KEY.
 
     DATA mv_document TYPE xstring.
+    DATA mt_missing TYPE string_table.
+
+    "! Lists a placeholder that was not replaced, once
+    METHODS report
+      IMPORTING
+        !placeholder TYPE string.
 
     "! A part filled: its placeholders joined, then the values put in
     METHODS part
@@ -317,6 +334,20 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
 
   ENDMETHOD.
 
+  METHOD missing.
+
+    result = mt_missing.
+
+  ENDMETHOD.
+
+  METHOD report.
+
+    IF NOT line_exists( mt_missing[ table_line = placeholder ] ).
+      INSERT placeholder INTO TABLE mt_missing.
+    ENDIF.
+
+  ENDMETHOD.
+
   METHOD part.
 
     DATA(lv_prefix) = prefix( xml ).
@@ -415,6 +446,8 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
                           prefix = prefix ).
         lv_from = lv_close + 1.
         changed = abap_true.
+      ELSE.
+        report( lv_placeholder ).
       ENDIF.
       lv_at = lv_close + 1.
     ENDDO.

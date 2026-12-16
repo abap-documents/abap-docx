@@ -121,7 +121,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
 - [x] **3.3 Formats.** `{NAME:date}`, `{NAME:time}`, `{NAME:amount:WAERS}`,
   `{NAME:quantity:MEINS}` and the others the forms of abap-pdf know, with the same rules -
   through the context method those forms use.
-- [ ] **3.4 Missing names.** A placeholder without a component stays as it is.
+- [x] **3.4 Missing names.** A placeholder without a component stays as it is.
   `fill( )` raises nothing for it; a second method `fill_with_log( )` returns an object with the
   document and the list of what was not replaced.
 - [ ] **3.5 Repeat.** `{#T_ITEMS}` ... `{/T_ITEMS}`: what is between them is repeated for every
