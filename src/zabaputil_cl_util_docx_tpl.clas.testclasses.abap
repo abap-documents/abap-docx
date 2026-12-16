@@ -71,7 +71,30 @@ CLASS ltcl_files IMPLEMENTATION.
     " BEGIN GENERATED files=docx - npm run test-files writes this from test/*.docx
     CASE name.
       WHEN `*`.
-        result = `picture-bookmark placeholder split table-row values`.
+        result = `image picture-bookmark placeholder split table-row values`.
+      WHEN `image`.
+        result = `UEsDBBQAAAgIAAAAIQCgpfcK/AAAAOEBAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbH2RzU7DMBCE730Ky1dUO3BACCXpgZ8jcCgPsLI3iYW9trxuSN8euYUe`.
+        result = result && `qpbrzs58O9p2swQvZszsInXyVjVSIJloHY2d/Ny+rh+k4AJkwUfCTu6R5aZftdt9QhZL8MSdnEpJj1qzmTAAq5iQluCHmAMUVjGPOoH5ghH1XdPcaxOpIJV1`.
+        result = result && `qRmyb59xgJ0v4mUpSMdDMnqW4um4WFmdhJS8M1BcJD2TPaOsfwkqoz/s8OQS3yzBS32RUJXrgOu+ROOZz4XarM51377PmLOzKD4glzcI2En9HbPVNppdQCrq`.
+        result = result && `f/CFZnEYnMGTv6alHA0yOxqDVyclgKO/xvrwoH71A1BLAwQUAAAICAAAACEAOkkbgLQAAAArAQAACwAAAF9yZWxzLy5yZWxzjc+xjsIwEATQnq+wtr84UCCE`.
+        result = result && `4tAgJNpT+ADL3iQW9q7l9R3h72koAF1x7Wj0RtMdlhTVLxYJTAbWTQsKybEPNBm4DKevHSiplryNTGjgjgKHftV9Y7Q1MMkcsqglRRIDc615r7W4GZOVhjPS`.
+        result = result && `kuLIJdkqDZdJZ+uudkK9adutLq8G9G+mOnsD5ezXoIZ7xv/YPI7B4ZHdT0Kqf0x8NEANtkxYDdy4eO2fcbOkCLrv9NvFfvUAUEsDBBQAAAgIAAAAIQBX9H+8`.
+        result = result && `tQAAACEBAAAcAAAAd29yZC9fcmVscy9kb2N1bWVudC54bWwucmVsc43PMU7EMBCF4X5PYU1PnFAghOJss0LaFoUDjOyJY2HPWB6DsrenoGElCtpXfE//fD5K`.
+        result = result && `Nl/UNAk7mIYRDLGXkDg6eF9fH57BaEcOmIXJwY0UzstpfqOMPQnrnqqao2RWB3vv9cVa9TsV1EEq8VHyJq1g10FatBX9B0ayj+P4ZNtvA5Y701yDg3YNE5j1`.
+        result = result && `Vuk/tmxb8nQR/1mI+x8XNhWMBGbFFqk7KBQS/ozTUDmCXWZ7F7acvgFQSwMEFAAACAgAAAAhAKFozTF2AgAASQgAABEAAAB3b3JkL2RvY3VtZW50LnhtbO1W`.
+        result = result && `XW/bIBR9769A7HnBbrsutYKrTv1QpaSN2ux5InBtI9mAgMTOqv73CdtJnK2aqu5hD9vL5Vxz7+EAR8KTi6Yq0Rqsk1pRHI8ijEBxLaTKKf66uPk4xsh5pgQr`.
+        result = result && `tQKKN+DwRXo0qROh+aoC5VFTlcolNcWF9yYhxPECKuZG2oBqqjLTtmLejbTNSa2tMFZzcE6qvCrJcRSdkYpJhXsa+xYanWWSw1UvoCOxUDIvtXKFNG7LVpu3`.
+        result = result && `0AnL6oGcQ5FX3eSWkb2DcLg/I/k7GIzkfmUBp5M6WWqxCaMJwYbQXkHiDONAsbHgwK4Bp1Od6wRNSJ34NES7a+jZ00ltEqlKqQAJ6fyC4gi36MsOTXfoMaC2`.
+        result = result && `BRof7p03FMfn0acowohvdpi0NULzuUVSUBxjpFgFFM+7TaAYIwGOW4qfpw+3Dy+hgyW5ZaaQfACvmGdoZeUfnZeRPJx5B9R6Lvncdgm/X/cKo61CWbEc4pFR`.
+        result = result && `edC0LQotJJ2QXxiWpTQ3siyD5oCRTaBagqDY3om425bzFjwvAsxkWT4C94FrMEEOqULmTFiCJU1mqzDqLENNq3MTYksMze9ugOybjXX+FnSFAqDYAvc4fGfr`.
+        result = result && `qeu1bEt6Md3yZHd05OBKhnnw1dZCrcd2zur8RnqbDryaPn9YfLtbXM+eXg6s+Urp67Z+nl0u7h9f/r6xj3829vHe2Hezy9vr/87+x5xN3urs9FqJV2sccD9v`.
+        result = result && `a0z+9B3V4VmN4/PoDKM6KSiOz8Yn49aJiclnzKI68dpQHJ/Gn0OJlXnh9+lSe6+rQHFyGvISssFsAUyApfhzNA5pprUfpPnKt2l36ntpZPsEkf0/QHr0A1BL`.
+        result = result && `AwQUAAAICAAAACEAtNSgbUkAAABJAAAAFQAAAHdvcmQvbWVkaWEvaW1hZ2UxLnBuZ+sM8HPn5ZLiYmBg4PX0cAliYGBgAWEOJgYGBrXJnJoMDAwCni6OIRW3`.
+        result = result && `kgM8IhjceY4UMpxxFmKM2GocwcDAwODp6ueyzimhCQBQSwECFAAUAAAICAAAACEAoKX3CvwAAADhAQAAEwAAAAAAAAAAAAAAAAAAAAAAW0NvbnRlbnRfVHlw`.
+        result = result && `ZXNdLnhtbFBLAQIUABQAAAgIAAAAIQA6SRuAtAAAACsBAAALAAAAAAAAAAAAAAAAAC0BAABfcmVscy8ucmVsc1BLAQIUABQAAAgIAAAAIQBX9H+8tQAAACEB`.
+        result = result && `AAAcAAAAAAAAAAAAAAAAAAoCAAB3b3JkL19yZWxzL2RvY3VtZW50LnhtbC5yZWxzUEsBAhQAFAAACAgAAAAhAKFozTF2AgAASQgAABEAAAAAAAAAAAAAAAAA`.
+        result = result && `+QIAAHdvcmQvZG9jdW1lbnQueG1sUEsBAhQAFAAACAgAAAAhALTUoG1JAAAASQAAABUAAAAAAAAAAAAAAAAAngUAAHdvcmQvbWVkaWEvaW1hZ2UxLnBuZ1BL`.
+        result = result && `BQYAAAAABQAFAEYBAAAaBgAAAAA=`.
       WHEN `picture-bookmark`.
         result = `UEsDBBQAAAgIAAAAIQCgpfcK/AAAAOEBAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbH2RzU7DMBCE730Ky1dUO3BACCXpgZ8jcCgPsLI3iYW9trxuSN8euYUe`.
         result = result && `qpbrzs58O9p2swQvZszsInXyVjVSIJloHY2d/Ny+rh+k4AJkwUfCTu6R5aZftdt9QhZL8MSdnEpJj1qzmTAAq5iQluCHmAMUVjGPOoH5ghH1XdPcaxOpIJV1`.
@@ -221,6 +244,15 @@ CLASS ltcl_data DEFINITION FINAL
         name    TYPE string,
         t_items TYPE ty_t_line,
       END OF ty_s_delivery,
+      BEGIN OF ty_s_picture,
+        matnr TYPE string,
+        image TYPE xstring,
+      END OF ty_s_picture,
+      ty_t_picture TYPE STANDARD TABLE OF ty_s_picture WITH EMPTY KEY,
+      BEGIN OF ty_s_images,
+        logo    TYPE xstring,
+        t_items TYPE ty_t_picture,
+      END OF ty_s_images,
       BEGIN OF ty_s_all,
         number   TYPE string,
         name     TYPE string,
@@ -254,6 +286,21 @@ CLASS ltcl_data DEFINITION FINAL
     CLASS-METHODS values
       RETURNING
         VALUE(result) TYPE ty_s_values.
+
+    "! A JPEG of 8 x 8 pixels, made for the tests
+    CLASS-METHODS jpeg
+      RETURNING
+        VALUE(result) TYPE xstring.
+
+    "! A PNG of 6 x 3 pixels, made for the tests
+    CLASS-METHODS png
+      RETURNING
+        VALUE(result) TYPE xstring.
+
+    "! The data of image.docx: a JPEG as logo, three items - a PNG, none, a JPEG
+    CLASS-METHODS images
+      RETURNING
+        VALUE(result) TYPE ty_s_images.
 
     "! Data for every template of test/word/ that has a counterpart written by hand
     CLASS-METHODS all
@@ -293,6 +340,45 @@ ENDCLASS.
 
 
 CLASS ltcl_data IMPLEMENTATION.
+
+  METHOD jpeg.
+
+    DATA lv_hex TYPE string.
+    lv_hex = `FFD8FFE000104A46494600010100000100010000FFDB0043000D090A0B0A080D0B0A0B0E0E0D0F13201513121213271C1E17`.
+    lv_hex = lv_hex && `202E2931302E292D2C333A4A3E333646372C2D405741464C4E525352323E5A615A50604A51524FFFDB0043010E0E0E131113`.
+    lv_hex = lv_hex && `261515264F352D354F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F4F`.
+    lv_hex = lv_hex && `4F4F4F4F4F4F4F4FFFC00011080008000803012200021101031101FFC4001F00000105010101010101000000000000000001`.
+    lv_hex = lv_hex && `02030405060708090A0BFFC400B5100002010303020403050504040000017D01020300041105122131410613516107227114`.
+    lv_hex = lv_hex && `328191A1082342B1C11552D1F02433627282090A161718191A25262728292A3435363738393A434445464748494A53545556`.
+    lv_hex = lv_hex && `5758595A636465666768696A737475767778797A838485868788898A92939495969798999AA2A3A4A5A6A7A8A9AAB2B3B4B5`.
+    lv_hex = lv_hex && `B6B7B8B9BAC2C3C4C5C6C7C8C9CAD2D3D4D5D6D7D8D9DAE1E2E3E4E5E6E7E8E9EAF1F2F3F4F5F6F7F8F9FAFFC4001F010003`.
+    lv_hex = lv_hex && `0101010101010101010000000000000102030405060708090A0BFFC400B51100020102040403040705040400010277000102`.
+    lv_hex = lv_hex && `031104052131061241510761711322328108144291A1B1C109233352F0156272D10A162434E125F11718191A262728292A35`.
+    lv_hex = lv_hex && `363738393A434445464748494A535455565758595A636465666768696A737475767778797A82838485868788898A92939495`.
+    lv_hex = lv_hex && `969798999AA2A3A4A5A6A7A8A9AAB2B3B4B5B6B7B8B9BAC2C3C4C5C6C7C8C9CAD2D3D4D5D6D7D8D9DAE2E3E4E5E6E7E8E9EA`.
+    lv_hex = lv_hex && `F2F3F4F5F6F7F8F9FAFFDA000C03010002110311003F00C8861F2B77CD9CFB514515E6D5AB3AD3739BBB67D353A71A515082`.
+    lv_hex = lv_hex && `B247FFD9`.
+    result = lv_hex.
+
+  ENDMETHOD.
+
+  METHOD png.
+
+    DATA lv_hex TYPE string.
+    lv_hex = `89504E470D0A1A0A0000000D49484452000000060000000308020000003F63E9AC000000144944415478DA63145960C3800A`.
+    lv_hex = lv_hex && `98183000162100344C00F661E5AE260000000049454E44AE426082`.
+    result = lv_hex.
+
+  ENDMETHOD.
+
+  METHOD images.
+
+    result = VALUE #( logo    = jpeg( )
+                      t_items = VALUE #( ( matnr = `A-100` image = png( ) )
+                                         ( matnr = `B-200` )
+                                         ( matnr = `C-300` image = jpeg( ) ) ) ).
+
+  ENDMETHOD.
 
   METHOD delivery.
 
@@ -1166,6 +1252,121 @@ CLASS ltcl_ids IMPLEMENTATION.
 ENDCLASS.
 
 
+CLASS ltcl_images DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    "! image.docx filled with the images of the tests
+    CLASS-METHODS filled
+      RETURNING
+        VALUE(result) TYPE REF TO zabaputil_cl_util_docx_pkg.
+
+    METHODS replaced FOR TESTING.
+    METHODS size_kept FOR TESTING.
+    METHODS alternative_text_emptied FOR TESTING.
+    METHODS initial_removes FOR TESTING.
+    METHODS type_by_first_bytes FOR TESTING.
+    METHODS no_image_stays FOR TESTING.
+
+ENDCLASS.
+
+
+CLASS ltcl_images IMPLEMENTATION.
+
+  METHOD filled.
+
+    result = zabaputil_cl_util_docx_pkg=>load(
+                 zabaputil_cl_util_docx_tpl=>fill( template = ltcl_files=>docx( `image` )
+                                                   data     = ltcl_data=>images( ) )->document( ) ).
+
+  ENDMETHOD.
+
+  METHOD replaced.
+
+    DATA(lo_pkg) = filled( ).
+
+    " the logo: a new part, a relationship to it, and the picture shows it
+    cl_abap_unit_assert=>assert_equals( exp = ltcl_data=>jpeg( )
+                                        act = lo_pkg->get( `word/media/image_filled1.jpeg` ) ).
+    DATA(lt_rel) = lo_pkg->rels( `word/document.xml` ).
+    DATA(ls_rel) = lt_rel[ part = `word/media/image_filled1.jpeg` ].
+    cl_abap_unit_assert=>assert_equals( exp = zabaputil_cl_util_docx_tpl=>cs_rel-image
+                                        act = ls_rel-type ).
+    DATA(lt_part) = lo_pkg->parts( ).
+    cl_abap_unit_assert=>assert_equals( exp = `image/jpeg`
+                                        act = lt_part[ name = `word/media/image_filled1.jpeg` ]-content_type ).
+    cl_abap_unit_assert=>assert_char_cp( act = lo_pkg->get_text( `word/document.xml` )
+                                         exp = |*Logo: *<a:blip r:embed="{ ls_rel-id }"/>*| ).
+
+  ENDMETHOD.
+
+  METHOD size_kept.
+
+    DATA(lv_xml) = filled( )->get_text( `word/document.xml` ).
+
+    cl_abap_unit_assert=>assert_equals( exp = 3
+                                        act = count( val = lv_xml
+                                                     sub = `<wp:extent cx="190500" cy="190500"/>` ) ).
+
+  ENDMETHOD.
+
+  METHOD alternative_text_emptied.
+
+    DATA(lv_xml) = filled( )->get_text( `word/document.xml` ).
+
+    cl_abap_unit_assert=>assert_char_np( act = lv_xml
+                                         exp = `*{LOGO}*` ).
+    cl_abap_unit_assert=>assert_char_np( act = lv_xml
+                                         exp = `*{IMAGE}*` ).
+    cl_abap_unit_assert=>assert_equals( exp = 3
+                                        act = count( val = lv_xml
+                                                     sub = `descr=""` ) ).
+
+  ENDMETHOD.
+
+  METHOD initial_removes.
+
+    DATA(lv_xml) = filled( )->get_text( `word/document.xml` ).
+
+    " B-200 has no image: its paragraph has its text and no drawing
+    cl_abap_unit_assert=>assert_char_cp( act = lv_xml
+                                         exp = `*<w:t xml:space="preserve">B-200 </w:t></w:r></w:p>*` ).
+
+  ENDMETHOD.
+
+  METHOD type_by_first_bytes.
+
+    DATA(ls_data) = ltcl_data=>images( ).
+    ls_data-logo = CONV xstring( `47494638396101000100` ).
+    DATA(lo_filled) = zabaputil_cl_util_docx_tpl=>fill( template = ltcl_files=>docx( `image` )
+                                                        data     = ls_data ).
+
+    " a GIF is no image the class takes: the picture stays and is listed
+    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `{LOGO}` ) )
+                                        act = lo_filled->missing( ) ).
+    cl_abap_unit_assert=>assert_char_cp(
+        act = zabaputil_cl_util_docx_pkg=>load( lo_filled->document( ) )->get_text( `word/document.xml` )
+        exp = `*descr="{LOGO}"*` ).
+
+  ENDMETHOD.
+
+  METHOD no_image_stays.
+
+    " LOGO a text, IMAGE no component of an order: the pictures stay
+    DATA(lo_filled) = zabaputil_cl_util_docx_tpl=>fill( template = ltcl_files=>docx( `image` )
+                                                        data     = ltcl_data=>order( ) ).
+
+    DATA(lt_missing) = lo_filled->missing( ).
+    SORT lt_missing.
+    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `{IMAGE}` ) ( `{LOGO}` ) )
+                                        act = lt_missing ).
+
+  ENDMETHOD.
+
+ENDCLASS.
+
+
 CLASS ltcl_formats DEFINITION FINAL
   FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
 
@@ -1581,6 +1782,10 @@ CLASS ltcl_output IMPLEMENTATION.
                     docx = zabaputil_cl_util_docx_tpl=>fill( template = ltcl_files=>docx( `picture-bookmark` )
                                                              data     = ltcl_data=>order( ) )->document( )
                     text = VALUE #( ( `Items` ) ( `A-100` ) ( `B-200` ) ( `End` ) ) ) INTO TABLE result.
+    INSERT VALUE #( name = `tpl-image`
+                    docx = zabaputil_cl_util_docx_tpl=>fill( template = ltcl_files=>docx( `image` )
+                                                             data     = ltcl_data=>images( ) )->document( )
+                    text = VALUE #( ( `Logo: ` ) ( `A-100 ` ) ( `B-200 ` ) ( `C-300 ` ) ( `End` ) ) ) INTO TABLE result.
     " the templates saved by Word, filled: for the schemas and LibreOffice
     LOOP AT ltcl_files=>word_names( ) INTO DATA(lv_word).
       INSERT VALUE #( name = |tpl-word-{ lv_word }|

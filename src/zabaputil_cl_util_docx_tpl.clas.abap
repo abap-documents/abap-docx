@@ -51,6 +51,12 @@
 "! name of a bookmark (17.13.6.2). A copy gets the next free id, and a
 "! bookmark name its number behind an underscore (item_2).
 "!
+"! A picture whose alternative text is {NAME} is replaced by the image in
+"! the component NAME, an xstring of a PNG or a JPEG: the bytes go in as a
+"! new part with its relationship, the picture keeps its size in the
+"! template, and its alternative text is emptied. An initial value removes
+"! the picture. In a repeat, every row gets its own image.
+"!
 "! The class works on the text of the XML: it changes the document where a
 "! placeholder is and keeps everything else as it came in - an element or an
 "! attribute it does not know goes into the result unchanged.
@@ -72,6 +78,8 @@ CLASS zabaputil_cl_util_docx_tpl DEFINITION
         footer          TYPE string VALUE `http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer`,
         footnotes       TYPE string VALUE `http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes`,
         endnotes        TYPE string VALUE `http://schemas.openxmlformats.org/officeDocument/2006/relationships/endnotes`,
+        "! ECMA-376 Part 4, 13.2.14
+        image           TYPE string VALUE `http://schemas.openxmlformats.org/officeDocument/2006/relationships/image`,
       END OF cs_rel.
 
     "! Fills a template.
@@ -140,6 +148,37 @@ CLASS zabaputil_cl_util_docx_tpl DEFINITION
 
     DATA mv_document TYPE xstring.
     DATA mt_missing TYPE string_table.
+    "! the package being filled, and the part being filled: images go in there
+    DATA mo_pkg TYPE REF TO zabaputil_cl_util_docx_pkg.
+    DATA mv_part TYPE string.
+
+    "! The XML with every picture of an alternative text {NAME} replaced by its image
+    METHODS images
+      IMPORTING
+        !xml          TYPE string
+        !prefix       TYPE string
+        !contexts     TYPE ty_t_context
+      RETURNING
+        VALUE(result) TYPE string
+      RAISING
+        zabaputil_cx_util_docx_error.
+
+    "! An image put into the package as a new part of the part being filled:
+    "! the id of its relationship; empty when the bytes are no PNG and no JPEG
+    METHODS add_image
+      IMPORTING
+        !content      TYPE xstring
+      RETURNING
+        VALUE(result) TYPE string
+      RAISING
+        zabaputil_cx_util_docx_error.
+
+    "! The content type of an image by its first bytes: image/png, image/jpeg; empty for others
+    CLASS-METHODS image_type
+      IMPORTING
+        !content      TYPE xstring
+      RETURNING
+        VALUE(result) TYPE string.
 
     "! Lists a placeholder that was not replaced, once
     METHODS report
@@ -463,9 +502,11 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
     ENDLOOP.
 
     result = NEW #( ).
+    result->mo_pkg = lo_pkg.
     DATA(lt_context) = VALUE ty_t_context( ( REF #( data ) ) ).
     DATA(lt_filled) = VALUE ty_t_part_xml( ).
     LOOP AT lt_part INTO DATA(lv_part).
+      result->mv_part = lv_part.
       INSERT VALUE #( name = lv_part
                       xml  = result->part( xml      = lo_pkg->get_text( lv_part )
                                            contexts = lt_context ) ) INTO TABLE lt_filled.
@@ -1138,28 +1179,193 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
 
   ENDMETHOD.
 
+  METHOD images.
+
+    DATA lv_from TYPE i.
+
+    DATA(lt_node) = nodes( xml ).
+    DATA(lv_drawing) = |{ prefix }drawing|.
+    LOOP AT lt_node INTO DATA(ls_node)
+         WHERE ( kind = zabaputil_cl_util_docx_pkg=>cs_kind-empty OR kind = zabaputil_cl_util_docx_pkg=>cs_kind-open )
+           AND ( name = `docPr` OR name CP `*:docPr` ).
+      DATA(lv_tag) = substring( val = xml
+                                off = ls_node-offset
+                                len = ls_node-length ).
+      DATA(lv_descr) = condense( zabaputil_cl_util_docx_pkg=>xml_attr( tag  = lv_tag
+                                                                         name = `descr` ) ).
+      IF is_placeholder( lv_descr ) = abap_false OR lv_descr+1(1) CA `#?!/:`.
+        CONTINUE.
+      ENDIF.
+      " the drawing it describes
+      " no table expression in the condition of the WHILE: the downport reads it once
+      DATA(lv_parent) = ls_node-parent.
+      WHILE lv_parent > 0.
+        IF lt_node[ lv_parent ]-name = lv_drawing.
+          EXIT.
+        ENDIF.
+        lv_parent = lt_node[ lv_parent ]-parent.
+      ENDWHILE.
+      IF lv_parent = 0 OR lt_node[ lv_parent ]-match = 0 OR lt_node[ lv_parent ]-offset < lv_from.
+        CONTINUE.
+      ENDIF.
+      DATA(ls_open) = lt_node[ lv_parent ].
+      DATA(ls_close) = lt_node[ ls_open-match ].
+      " the run that holds nothing but the drawing goes with it when the picture goes
+      DATA(lv_run) = ls_open-parent.
+      DATA(lv_only) = abap_false.
+      IF lv_run > 0 AND lt_node[ lv_run ]-name = |{ prefix }r| AND lt_node[ lv_run ]-match > 0.
+        lv_only = abap_true.
+        DATA(lv_child) = lv_run + 1.
+        DATA(lv_run_end) = lt_node[ lv_run ]-match.
+        WHILE lv_child < lv_run_end.
+          DATA(ls_child) = lt_node[ lv_child ].
+          IF lv_child <> lv_parent AND ls_child-name <> |{ prefix }rPr|.
+            lv_only = abap_false.
+          ENDIF.
+          lv_child = COND #( WHEN ls_child-kind = zabaputil_cl_util_docx_pkg=>cs_kind-open AND ls_child-match > 0
+                             THEN ls_child-match + 1
+                             ELSE lv_child + 1 ).
+        ENDWHILE.
+      ENDIF.
+
+      DATA(lr_value) = lookup( path     = substring( val = lv_descr
+                                                     off = 1
+                                                     len = strlen( lv_descr ) - 2 )
+                               contexts = contexts ).
+      IF lr_value IS NOT BOUND.
+        report( lv_descr ).
+        CONTINUE.
+      ENDIF.
+      ASSIGN lr_value->* TO FIELD-SYMBOL(<image>).
+      IF zabaputil_cl_util_docx_context=>rtti_get_type_kind( <image> ) <> `y`.
+        report( lv_descr ).
+        CONTINUE.
+      ENDIF.
+
+      DATA(lv_new) = ``.
+      IF <image> IS NOT INITIAL.
+        DATA(lv_id) = add_image( <image> ).
+        IF lv_id IS INITIAL.
+          report( lv_descr ).
+          CONTINUE.
+        ENDIF.
+        " the drawing with the alternative text emptied and the new image
+        lv_new = substring( val = xml
+                            off = ls_open-offset
+                            len = ls_close-offset + ls_close-length - ls_open-offset ).
+        lv_new = replace( val  = lv_new
+                          sub  = lv_tag
+                          with = set_attr( tag   = lv_tag
+                                           name  = `descr`
+                                           value = `` ) ).
+        DATA(lv_at) = 0.
+        DO.
+          lv_at = find( val = lv_new
+                        sub = `:embed=`
+                        off = lv_at ).
+          IF lv_at < 0.
+            EXIT.
+          ENDIF.
+          DATA(lv_quote) = substring( val = lv_new
+                                      off = lv_at + 7
+                                      len = 1 ).
+          DATA(lv_end) = find( val = lv_new
+                               sub = lv_quote
+                               off = lv_at + 8 ).
+          IF lv_end < 0.
+            EXIT.
+          ENDIF.
+          lv_new = substring( val = lv_new
+                              len = lv_at + 8 ) && lv_id && substring( val = lv_new
+                                                                       off = lv_end ).
+          lv_at = lv_at + 8 + strlen( lv_id ).
+        ENDDO.
+      ENDIF.
+      IF lv_new IS INITIAL AND lv_only = abap_true.
+        ls_open = lt_node[ lv_run ].
+        ls_close = lt_node[ ls_open-match ].
+      ENDIF.
+      result = result && substring( val = xml
+                                    off = lv_from
+                                    len = ls_open-offset - lv_from ) && lv_new.
+      lv_from = ls_close-offset + ls_close-length.
+    ENDLOOP.
+    result = result && substring( val = xml
+                                  off = lv_from ).
+
+  ENDMETHOD.
+
+  METHOD add_image.
+
+    DATA lv_number TYPE i.
+    DATA lv_name   TYPE string.
+
+    DATA(lv_type) = image_type( content ).
+    IF lv_type IS INITIAL OR mo_pkg IS NOT BOUND.
+      RETURN.
+    ENDIF.
+    DATA(lv_extension) = COND string( WHEN lv_type = `image/png` THEN `png` ELSE `jpeg` ).
+    " beside the part, under media/, a name the package does not have yet
+    DATA(lv_slash) = find( val = mv_part
+                           sub = `/`
+                           occ = -1 ).
+    DATA(lv_folder) = COND string( WHEN lv_slash >= 0 THEN substring( val = mv_part
+                                                                     len = lv_slash + 1 ) ).
+    DO.
+      lv_number = lv_number + 1.
+      lv_name = |media/image_filled{ lv_number }.{ lv_extension }|.
+      IF mo_pkg->has( lv_folder && lv_name ) = abap_false.
+        EXIT.
+      ENDIF.
+    ENDDO.
+    mo_pkg->add( name         = lv_folder && lv_name
+                 content      = content
+                 content_type = lv_type ).
+    result = mo_pkg->add_rel( part   = mv_part
+                              type   = cs_rel-image
+                              target = lv_name ).
+
+  ENDMETHOD.
+
+  METHOD image_type.
+
+    CONSTANTS lc_png TYPE x LENGTH 8 VALUE '89504E470D0A1A0A'.
+    CONSTANTS lc_jpeg TYPE x LENGTH 3 VALUE 'FFD8FF'.
+
+    IF xstrlen( content ) >= 8 AND content(8) = lc_png.
+      result = `image/png`.
+    ELSEIF xstrlen( content ) >= 3 AND content(3) = lc_jpeg.
+      result = `image/jpeg`.
+    ENDIF.
+
+  ENDMETHOD.
+
   METHOD values.
 
     DATA lv_from    TYPE i.
     DATA lv_text    TYPE string.
     DATA lv_changed TYPE abap_bool.
 
+    " the pictures first: their alternative text is no text of a w:t
+    DATA(lv_xml) = images( xml      = xml
+                           prefix   = prefix
+                           contexts = contexts ).
     DATA(lv_t) = |{ prefix }t|.
     DATA(lv_close) = |</{ lv_t }>|.
-    LOOP AT zabaputil_cl_util_docx_pkg=>xml_tags( xml ) INTO DATA(ls_tag)
+    LOOP AT zabaputil_cl_util_docx_pkg=>xml_tags( lv_xml ) INTO DATA(ls_tag)
          WHERE kind = zabaputil_cl_util_docx_pkg=>cs_kind-open AND name = lv_t.
       IF ls_tag-offset < lv_from.
         CONTINUE.
       ENDIF.
       " a w:t holds text only: its end is the next close tag
       DATA(lv_start) = ls_tag-offset + ls_tag-length.
-      DATA(lv_end) = find( val = xml
+      DATA(lv_end) = find( val = lv_xml
                            sub = lv_close
                            off = lv_start ).
       IF lv_end < 0.
         CONTINUE.
       ENDIF.
-      text_values( EXPORTING text     = substring( val = xml
+      text_values( EXPORTING text     = substring( val = lv_xml
                                                    off = lv_start
                                                    len = lv_end - lv_start )
                              prefix   = prefix
@@ -1169,16 +1375,16 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
       IF lv_changed = abap_false.
         CONTINUE.
       ENDIF.
-      result = result && substring( val = xml
+      result = result && substring( val = lv_xml
                                     off = lv_from
                                     len = ls_tag-offset - lv_from )
-            && preserve( substring( val = xml
+            && preserve( substring( val = lv_xml
                                     off = ls_tag-offset
                                     len = ls_tag-length ) )
             && lv_text.
       lv_from = lv_end.
     ENDLOOP.
-    result = result && substring( val = xml
+    result = result && substring( val = lv_xml
                                   off = lv_from ).
 
   ENDMETHOD.

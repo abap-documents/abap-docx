@@ -145,7 +145,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
 
 ## 4 - Images in a template
 
-- [ ] **4.1 A picture with the alternative text `{NAME}`** is replaced by the image in the
+- [x] **4.1 A picture with the alternative text `{NAME}`** is replaced by the image in the
   component `NAME` (an `xstring`): the bytes go in as a new part with its relationship, the
   size of the picture in the template is kept, the alternative text is emptied. PNG and JPEG;
   the type is read from the first bytes. An initial value removes the picture.

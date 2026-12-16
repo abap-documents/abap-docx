@@ -198,6 +198,16 @@ Choices TODO.md left open, and what was taken.
   because the names are fixed and the package is the class every other one uses; it is
   not an XML parser - it does not check that the document is well-formed beyond tags
   that are not closed.
+- **Images (4.1)**: a picture is a `w:drawing` whose `wp:docPr` has the alternative text
+  (`descr`) `{NAME}`; the value must be an `xstring`. PNG and JPEG are told by their first
+  bytes (`89 50 4E 47 0D 0A 1A 0A`, `FF D8 FF`); any other value, a value that is no
+  `xstring` and a name without a component leave the picture and list `{NAME}` in
+  `missing( )`. The image goes into `media/image_filled<n>.png` (or `.jpeg`) beside the part
+  being filled, with a relationship of the type `image` of that part; every `r:embed` of
+  the drawing points to it, `wp:extent` and the rest of the drawing stay as they are, and
+  `descr` is emptied. An initial value removes the `w:drawing`, and its run when the run
+  held nothing else. The image of the template and its relationship stay. VML pictures
+  (`v:imagedata`) are not filled.
 - **Unique ids (3.8)**: after all parts are filled, the parts are read in order, and a
   drawing id (`wp:docPr/@id`, Part 1 20.4.2.5) or a bookmark id (`w:bookmarkStart/@w:id`,
   17.13.6.2) seen before gets the highest id in use plus one; the `w:bookmarkEnd` that
@@ -236,8 +246,8 @@ Choices TODO.md left open, and what was taken.
   `zabaputil_cl_util_docx_tpl=>fill( )`: `document( )` is the filled document, `missing( )`
   every placeholder that stays because the data has no value for it - no component, a
   value that does not fit its format, a format the class does not know - once, as it is
-  written with its braces (`{UNKNOWN}`, `{TEXT:date}`), in the order of the parts and of
-  their text. `fill( )` returns `fill_with_log( )->document( )` and raises nothing for a
+  written with its braces (`{UNKNOWN}`, `{TEXT:date}`), in the order the filling meets
+  them: part by part, and in a part the content of a block before the text around it. `fill( )` returns `fill_with_log( )->document( )` and raises nothing for a
   missing name.
 - **Formats (3.3)**: `date`, `time`, `number[:decimals]`, `amount:currency` and
   `quantity:unit` - the formats the forms of abap-pdf know, with their rules, through
