@@ -71,7 +71,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
   the classes here name - with `.github/scripts/vendor-context.mjs`, `.github/abap-util.json`
   and the workflow `sync` as in abap-pdf. The copies are never edited here.
 - [x] **0.4 `LICENSES-THIRD-PARTY.txt`.** The notice and licence of technical-api for the copies.
-- [ ] **0.5 `AGENTS.md` and `CLAUDE.md`.** `AGENTS.md` is the single source of truth: what the
+- [x] **0.5 `AGENTS.md` and `CLAUDE.md`.** `AGENTS.md` is the single source of truth: what the
   repository is, the classes, the rules above, build and validation, the decisions taken.
   `CLAUDE.md` only points to it.
 - [ ] **0.6 Test files.** `test/` holds the templates and documents the tests read, with a list

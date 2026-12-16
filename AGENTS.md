@@ -1,0 +1,137 @@
+# AGENTS.md
+
+Single source of truth for whoever changes this repository: Word documents (DOCX) in plain
+ABAP - templates with placeholders filled, documents created and read, without Office on a
+server, OLE or a cloud service. [README.md](README.md) says what the result is,
+[TODO.md](TODO.md) lists the tasks it is built by, in their order. Everything is in English:
+code, comments, commit messages, documentation.
+
+## The classes
+
+| Object | Name | Contents |
+| --- | --- | --- |
+| Facade | `zabaputil_cl_util_docx` | `fill( )`, `create( )`, `read( )` |
+| Package | `zabaputil_cl_util_docx_pkg` | The ZIP, parts, relationships, content types |
+| Template | `zabaputil_cl_util_docx_tpl` | Placeholders, repeating, conditions |
+| Document | `zabaputil_cl_util_docx_doc` | A new document |
+| Reader | `zabaputil_cl_util_docx_reader` | Text, tables, placeholders, properties |
+| Context | `zabaputil_cl_util_docx_context` | Copy of the context class of abap-util/technical-api |
+| Exception | `zabaputil_cx_util_docx_error` | Copy of the exception of abap-util/technical-api |
+
+The names are fixed by TODO.md; do not invent others. A class or interface name has at most
+30 characters, a table name at most 16. The prefix can be swapped as a whole
+(`npm run rename` checks that every class still lints after the swap
+`zabaputil_<type>_util_` -> `znamespace_<type>_`).
+
+## What it needs: the context class
+
+The classes reach the system only through a context class and raise one exception - both
+are technical-api's, and this repository carries copies:
+
+| Here | Master in technical-api |
+| --- | --- |
+| `zabaputil_cl_util_docx_context` - trimmed to what the classes here name | `zabaputil_cl_util_util_context` |
+| `zabaputil_cx_util_docx_error` | `zabaputil_cx_util_util_error` |
+
+- **The copies are never edited here.** A fix or a method the classes need is made in
+  technical-api (with its test there) and taken over with
+  `node .github/scripts/vendor-context.mjs <technical-api checkout>`: it keeps the members
+  the classes here and their tests name (`zabaputil_cl_util_docx_context=>name`), the
+  `class_constructor` and everything those name in turn, under the names of this
+  repository. Then move `commit` in `.github/abap-util.json` to the technical-api commit
+  they were taken from.
+- Before writing a system call, look it up in technical-api's `API.md` (ZIP, UTF-8, the
+  XML reader, RTTI, the user's formats are there). Run the script again whenever a class
+  here names a new member of the context class - the copy holds only what is named.
+- The workflow `sync` checks the copies against that commit with technical-api's
+  `sync-check` (a change made only here fails) and reports what its `main` has more.
+- Nothing else is a dependency: abapGit installs this repository alone.
+
+### Needed in technical-api
+
+What the classes here need and the context class lacks. Until it is added there (with its
+test) and taken over, it lives in ONE class of this repository, `zabaputil_cl_util_docx_sys`,
+one small method per missing call - no system call anywhere else. Each entry names the
+signature it should get in technical-api.
+
+- (none yet)
+
+## The work of others
+
+`LICENSES-THIRD-PARTY.txt` lists what of the work of others is **in** this repository, with
+its notice and its licence. **Whoever takes something over adds it there in the same
+change.** What the documents are only checked with in a workflow (the validator, the reading
+library, LibreOffice) is downloaded there at a pinned version with a checksum, is no part of
+the repository and is not listed.
+
+- **No font is shipped**, and no file that may not be passed on.
+- **Test files are made for this repository**: no document of a customer, no template of a
+  vendor. Made-up data only (`ACME GmbH`, `Example AG`).
+- The text of the specification (ECMA-376) is not copied into code or documentation; its
+  identifiers (namespaces, content types, relationship types) are facts and are used.
+
+## Build & Validation
+
+```bash
+npm ci
+npm run lint                  # Standard ABAP (v750)
+npm run lint:cloud            # ABAP Cloud
+npm run rename                # the prefix swap: zabaputil_<type>_util_ -> znamespace_<type>_, 0 issues
+npm run auto_transpile        # ABAP -> JS
+npm run unit                  # the unit tests in Node.js
+npm test                      # all of the above
+npm run downport              # rewrites src/ to 7.02 syntax - never commit the result
+```
+
+`npm run downport` rewrites `src/` in place: run it on a copy, or restore `src/` with git
+afterwards.
+
+CI on every pull request and push to `main`: the lints for Standard ABAP and ABAP Cloud
+(`ABAP_STANDARD`, `ABAP_CLOUD`), the rename check (`test_rename`), the transpiled unit tests
+twice (`test_unit`: as `main` ships and after the downport, linted at v702) and `sync`.
+`auto_downport` pushes the downport to the branch `702` on every push to `main`, `ABAP_702`
+lints it. Every action is pinned to a commit sha with the tag as a comment.
+
+What runs without an SAP system proves that the code parses, lints and runs under the
+transpiler - not that a system activates it. Say which checks ran.
+
+## Rules
+
+1. **Releases**: `main` is Standard ABAP from 7.50 on and ABAP Cloud; the branch `702` is
+   generated - never commit to it, never commit downported source to `main`. No statement
+   that only one of the two language versions knows.
+2. **Never `RETURNING` together with `EXPORTING` or `CHANGING`** in one method
+   (`mix_returning`): it does not compile before 7.40.
+3. **No SAP API in the classes** - everything system-specific goes through
+   `zabaputil_cl_util_docx_context` (`zip_pack`, `zip_unpack`, `zip_get`, the XML reader,
+   the conversions, the user's formats); a method it lacks goes to technical-api (see
+   "Needed in technical-api").
+4. **No dependency** - abapGit installs this repository alone. What is taken over from a
+   sibling is a renamed copy, with its notice in `LICENSES-THIRD-PARTY.txt` in the same
+   change.
+5. **What is not understood is kept.** A part, an element or an attribute of a template
+   that the classes do not know goes into the result byte for byte. Never rebuild a
+   document from what was parsed.
+6. **Test files are made for this repository** (see "The work of others").
+7. **Identifiers come from the specification** of the format (ECMA-376), not from memory:
+   namespaces, content types, relationship types. Each one is listed under "Where the
+   identifiers come from" with its source.
+8. String literals use backticks; `xsdbool( )`; `NEW #( )`.
+9. Every public method has ABAP Doc and a unit test.
+10. **One task, one change**, in the order of TODO.md, the task ticked in the same change.
+    Where a task leaves a choice open, take the simplest that meets its "Done when" and
+    write the decision under "Decisions".
+11. Do not widen the scope: what README lists under "Not in scope" stays out.
+12. No file, comment or commit names who wrote it or how; no personal names, e-mail
+    addresses or account names; sample data is made up.
+
+## Decisions
+
+Choices TODO.md left open, and what was taken.
+
+- **Placeholder of task 0.1**: the facade itself, with a constant `product` (a constant
+  called `name` does not transpile - it clashes with the `name` of a JavaScript class).
+
+## Where the identifiers come from
+
+- (none yet)
