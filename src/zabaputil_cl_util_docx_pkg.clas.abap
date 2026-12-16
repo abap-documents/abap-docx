@@ -204,6 +204,18 @@ CLASS zabaputil_cl_util_docx_pkg DEFINITION
       RAISING
         zabaputil_cx_util_docx_error.
 
+    "! The package as a ZIP.
+    "! [Content_Types].xml is its first file, the parts follow in the order
+    "! load( ) found them, the added ones behind them. A part that was not
+    "! changed holds the bytes load( ) found.
+    "! @parameter result | the bytes of the ZIP
+    "! @raising zabaputil_cx_util_docx_error | the ZIP cannot be written
+    METHODS render
+      RETURNING
+        VALUE(result) TYPE xstring
+      RAISING
+        zabaputil_cx_util_docx_error.
+
     "! The name of the part that holds the relationships of a part.
     "! @parameter name   | the name of the part; empty for the package
     "! @parameter result | word/_rels/document.xml.rels; _rels/.rels for the package
@@ -688,6 +700,31 @@ CLASS zabaputil_cl_util_docx_pkg IMPLEMENTATION.
       set_text( name = ls_entry-name
                 text = lv_xml ).
     ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD render.
+
+    DATA lt_file TYPE zabaputil_cl_util_docx_context=>ty_t_zip_file.
+
+    DATA(lv_types) = index( content_types ).
+    INSERT VALUE #( name    = mt_entry[ lv_types ]-name
+                    content = mt_entry[ lv_types ]-content ) INTO TABLE lt_file.
+    LOOP AT mt_entry INTO DATA(ls_entry).
+      IF sy-tabix <> lv_types.
+        INSERT VALUE #( name    = ls_entry-name
+                        content = ls_entry-content ) INTO TABLE lt_file.
+      ENDIF.
+    ENDLOOP.
+
+    TRY.
+        result = zabaputil_cl_util_docx_context=>zip_pack( lt_file ).
+      CATCH cx_root INTO DATA(lx_zip).
+        RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+          EXPORTING
+            val      = `DOCX_PACKAGE - the ZIP cannot be written`
+            previous = lx_zip.
+    ENDTRY.
 
   ENDMETHOD.
 

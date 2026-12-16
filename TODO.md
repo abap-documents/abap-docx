@@ -89,7 +89,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
   relationships of a part (id, type, target, external or not).
 - [x] **1.2 Changing.** `set( name content )`, `add( name content content_type )`,
   `add_rel( part type target )` returning the new id, `remove( name )` with its relationships.
-- [ ] **1.3 `render( )`** returns the ZIP: `[Content_Types].xml` first, every part that was not
+- [x] **1.3 `render( )`** returns the ZIP: `[Content_Types].xml` first, every part that was not
   changed byte for byte as it came in.
   *Done when:* a document loaded and rendered without a change is read by the tools of 2.2 as
   the same document, and a test shows an unknown part unchanged in the result.

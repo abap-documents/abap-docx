@@ -155,6 +155,13 @@ CLASS ltcl_pkg DEFINITION FINAL
       RETURNING
         VALUE(result) TYPE REF TO zabaputil_cl_util_docx_pkg.
 
+    "! Every part of expected has the same bytes in actual, and actual has no other
+    CLASS-METHODS assert_same_parts
+      IMPORTING
+        !expected TYPE REF TO zabaputil_cl_util_docx_pkg
+        !actual   TYPE REF TO zabaputil_cl_util_docx_pkg
+        !msg      TYPE string OPTIONAL.
+
     CLASS-METHODS utf8
       IMPORTING
         !val          TYPE string
@@ -184,6 +191,10 @@ CLASS ltcl_pkg DEFINITION FINAL
     METHODS remove_part FOR TESTING.
     METHODS remove_with_rels FOR TESTING.
     METHODS remove_not_allowed FOR TESTING.
+    METHODS render_unchanged FOR TESTING.
+    METHODS render_content_types_first FOR TESTING.
+    METHODS render_unknown_part FOR TESTING.
+    METHODS render_word_files FOR TESTING.
     METHODS tags FOR TESTING.
     METHODS tags_quoted FOR TESTING.
     METHODS tags_not_closed FOR TESTING.
@@ -612,6 +623,98 @@ CLASS ltcl_pkg IMPLEMENTATION.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*word/numbering.xml*` ).
     ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD assert_same_parts.
+
+    cl_abap_unit_assert=>assert_equals( exp = expected->parts( )
+                                        act = actual->parts( )
+                                        msg = msg ).
+    cl_abap_unit_assert=>assert_equals( exp = expected->get( zabaputil_cl_util_docx_pkg=>content_types )
+                                        act = actual->get( zabaputil_cl_util_docx_pkg=>content_types )
+                                        msg = msg ).
+    LOOP AT expected->parts( ) INTO DATA(ls_part).
+      cl_abap_unit_assert=>assert_equals( exp = expected->get( ls_part-name )
+                                          act = actual->get( ls_part-name )
+                                          msg = |{ msg } { ls_part-name }| ).
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD render_unchanged.
+
+    LOOP AT VALUE string_table( ( `placeholder` ) ( `split` ) ( `table-row` ) ) INTO DATA(lv_name).
+      DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ltcl_files=>docx( lv_name ) ).
+      assert_same_parts( expected = lo_pkg
+                         actual   = zabaputil_cl_util_docx_pkg=>load( lo_pkg->render( ) )
+                         msg      = lv_name ).
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD render_content_types_first.
+
+    " the test file has its parts in another order: _rels/.rels comes first
+    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( zip( VALUE #(
+        ( name = `_rels/.rels`         content = utf8( `<Relationships/>` ) )
+        ( name = `[Content_Types].xml` content = utf8( `<Types/>` ) )
+        ( name = `word/document.xml`   content = utf8( `<w:document/>` ) ) ) ) ).
+
+    DATA(lv_zip) = lo_pkg->render( ).
+
+    " the name of the first local file header, at byte 30
+    DATA(lv_first) = lv_zip+30(19).
+    cl_abap_unit_assert=>assert_equals( exp = utf8( zabaputil_cl_util_docx_pkg=>content_types )
+                                        act = lv_first ).
+    DATA(lt_file) = zabaputil_cl_util_docx_context=>zip_unpack( lv_zip ).
+    cl_abap_unit_assert=>assert_equals( exp = `_rels/.rels`
+                                        act = lt_file[ 2 ]-name ).
+    cl_abap_unit_assert=>assert_equals( exp = `word/document.xml`
+                                        act = lt_file[ 3 ]-name ).
+
+  ENDMETHOD.
+
+  METHOD render_unknown_part.
+
+    DATA(lo_pkg) = with_image( ).
+    " bytes that are no UTF-8 and no XML
+    DATA(lv_unknown) = CONV xstring( `00FFFE80C3283C3E0D0A` ).
+    lo_pkg->add( name         = `custom/unknown.bin`
+                 content      = lv_unknown
+                 content_type = `application/octet-stream` ).
+    DATA(lo_first) = zabaputil_cl_util_docx_pkg=>load( lo_pkg->render( ) ).
+
+    " a change elsewhere: the unknown part and every other one keep their bytes
+    lo_first->set_text( name = `word/document.xml`
+                        text = `<w:document><w:body/></w:document>` ).
+    lo_first->add_rel( part   = `word/document.xml`
+                       type   = `urn:t:header`
+                       target = `header1.xml` ).
+    DATA(lo_second) = zabaputil_cl_util_docx_pkg=>load( lo_first->render( ) ).
+
+    cl_abap_unit_assert=>assert_equals( exp = lv_unknown
+                                        act = lo_second->get( `custom/unknown.bin` ) ).
+    LOOP AT lo_pkg->parts( ) INTO DATA(ls_part)
+         WHERE name <> `word/document.xml` AND name <> `word/_rels/document.xml.rels`.
+      cl_abap_unit_assert=>assert_equals( exp = lo_pkg->get( ls_part-name )
+                                          act = lo_second->get( ls_part-name )
+                                          msg = ls_part-name ).
+    ENDLOOP.
+    cl_abap_unit_assert=>assert_equals( exp = `<w:document><w:body/></w:document>`
+                                        act = lo_second->get_text( `word/document.xml` ) ).
+
+  ENDMETHOD.
+
+  METHOD render_word_files.
+
+    " every document saved by Word comes back with the same parts and bytes
+    LOOP AT ltcl_files=>word_names( ) INTO DATA(lv_name).
+      DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ltcl_files=>word( lv_name ) ).
+      assert_same_parts( expected = lo_pkg
+                         actual   = zabaputil_cl_util_docx_pkg=>load( lo_pkg->render( ) )
+                         msg      = lv_name ).
+    ENDLOOP.
 
   ENDMETHOD.
 
