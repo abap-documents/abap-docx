@@ -1,0 +1,144 @@
+name: docx_validate
+
+# The documents the unit tests write, opened by other programs. The unit
+# tests check the XML the classes write; whether a document is one Word and
+# the others can open only they can say:
+#
+#   - docx-check.py: the package (content types, relationships), every part
+#     of XML against the schemas of ECMA-376, 5th edition (Part 4
+#     Transitional, Part 2 packaging) after the rules of Markup
+#     Compatibility, the ids that must be unique in a document, and the
+#     paragraphs and tables of the body read back with python-docx and
+#     compared with the text the test expects (<name>.txt) or with the text
+#     of the document it was made from (<name>.in.docx);
+#   - LibreOffice, headless: every document converted to PDF - a document it
+#     cannot open fails.
+#
+# .github/scripts/docx-validate.mjs writes the files. Every run also hands
+# the checks documents broken on purpose (.github/scripts/docx-broken.py) and
+# fails unless every one is rejected - the checks cannot pass by accident.
+# A green run proves that a file is valid and holds the text it should - not
+# how it looks on a page. The files and the PDFs are uploaded as the
+# artifact docx-validate.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docx_validate-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # ECMA-376 5th edition, Part 2 (Open Packaging Conventions, 2021) and Part 4
+  # (Transitional Migration Features, 2016): the XML schemas are in the zips
+  ECMA_PART2_URL: 'https://ecma-international.org/wp-content/uploads/ECMA-376-2_5th_edition_december_2021.zip'
+  ECMA_PART2_SHA256: '1d489dc491168ea1f9e9a59063acc8dd5f02b4ad1d21aa7ec19ba9a58d020c70'
+  ECMA_PART4_URL: 'https://ecma-international.org/wp-content/uploads/ECMA-376-4_5th_edition_december_2016.zip'
+  ECMA_PART4_SHA256: 'bd25da1109f73762356596918bf5ff8b74a1331642dba5f1c1d1dfc6bed34ecd'
+  # the schema of the XML namespace (xml:space), which the schemas import
+  XML_XSD_URL: 'https://www.w3.org/2001/xml.xsd'
+  XML_XSD_SHA256: '61960fb3131e38022caad5360e2f33a3382578ab3c80cd58bd74320ede61b20c'
+  # LibreOffice from the archive of The Document Foundation; the sha256 is
+  # the one published beside the download
+  LIBREOFFICE_VERSION: '26.2.7.3'
+  LIBREOFFICE_SHA256: '8cd04a88396a9230264ff784ec89cc090cbfd0960c192483ba2b80fa53939416'
+
+jobs:
+  docx_validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: '22'
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: '3.12'
+    - run: npm ci
+    - run: npm run auto_transpile
+
+    - name: The documents
+      run: node .github/scripts/docx-validate.mjs "$RUNNER_TEMP/docx/files"
+
+    - name: python-docx, pinned
+      run: python -m pip install --require-hashes --only-binary :all: -r .github/scripts/docx-check.requirements.txt
+
+    - name: The schemas of ECMA-376, pinned
+      run: |
+        tools="$RUNNER_TEMP/tools"
+        schemas="$tools/schemas"
+        mkdir -p "$schemas/transitional" "$schemas/opc"
+        # a download host may answer 429 or reset a connection for a while: curl tries again
+        curl() { command curl --retry 6 --retry-delay 20 --retry-all-errors "$@"; }
+        curl -sSfL -o "$tools/part2.zip" "$ECMA_PART2_URL"
+        echo "$ECMA_PART2_SHA256  $tools/part2.zip" | sha256sum -c -
+        curl -sSfL -o "$tools/part4.zip" "$ECMA_PART4_URL"
+        echo "$ECMA_PART4_SHA256  $tools/part4.zip" | sha256sum -c -
+        curl -sSfL -o "$schemas/xml.xsd" "$XML_XSD_URL"
+        echo "$XML_XSD_SHA256  $schemas/xml.xsd" | sha256sum -c -
+        unzip -p "$tools/part4.zip" OfficeOpenXML-XMLSchema-Transitional.zip > "$tools/transitional.zip"
+        unzip -q "$tools/transitional.zip" -d "$schemas/transitional"
+        unzip -p "$tools/part2.zip" OpenPackagingConventions-XMLSchema.zip > "$tools/opc.zip"
+        unzip -q "$tools/opc.zip" -d "$schemas/opc"
+        ls "$schemas/transitional/wml.xsd" "$schemas/opc/opc-relationships.xsd"
+
+    - name: LibreOffice, pinned
+      run: |
+        tools="$RUNNER_TEMP/tools"
+        curl() { command curl --retry 6 --retry-delay 20 --retry-all-errors "$@"; }
+        file="LibreOffice_${LIBREOFFICE_VERSION}_Linux_x86-64_deb.tar.gz"
+        curl -sSfL -o "$tools/$file" "https://downloadarchive.documentfoundation.org/libreoffice/old/$LIBREOFFICE_VERSION/deb/x86_64/$file"
+        echo "$LIBREOFFICE_SHA256  $tools/$file" | sha256sum -c -
+        mkdir -p "$tools/lo-debs" "$tools/lo"
+        tar -xzf "$tools/$file" -C "$tools/lo-debs"
+        # unpacked, not installed: the packages hold the program under opt/
+        for deb in "$tools"/lo-debs/*/DEBS/*.deb; do dpkg-deb -x "$deb" "$tools/lo"; done
+        soffice=$(ls "$tools"/lo/opt/libreoffice*/program/soffice)
+        echo "SOFFICE=$soffice" >> "$GITHUB_ENV"
+        "$soffice" --version
+
+    - name: Files broken on purpose
+      run: python -I .github/scripts/docx-broken.py "$RUNNER_TEMP/docx/files/pkg-placeholder.docx" "$RUNNER_TEMP/docx/broken"
+
+    - name: Package, schemas, ids and text
+      run: |
+        schemas="$RUNNER_TEMP/tools/schemas"
+        python -I .github/scripts/docx-check.py --schemas "$schemas" "$RUNNER_TEMP/docx/files"
+        # the broken files: every one rejected
+        dir="$RUNNER_TEMP/docx/broken"
+        rc=0
+        python -I .github/scripts/docx-check.py --schemas "$schemas" "$dir" > "$dir/check.log" || rc=$?
+        cat "$dir/check.log"
+        if [ "$rc" -ne 1 ]; then echo "::error::docx-check accepted a broken file (exit $rc)"; exit 1; fi
+        test "$(grep -c '^FAIL' "$dir/check.log")" -eq "$(ls "$dir"/*.docx | wc -l)"
+
+    - name: LibreOffice
+      run: |
+        profile="file://$RUNNER_TEMP/lo-profile"
+        convert() {
+          timeout 300 "$SOFFICE" "-env:UserInstallation=$profile" --headless --convert-to pdf --outdir "$2" "$1" > /dev/null 2>&1 || true
+        }
+        failed=0
+        for docx in "$RUNNER_TEMP"/docx/files/*.docx; do
+          pdf="$RUNNER_TEMP/docx/pdf/$(basename "$docx" .docx).pdf"
+          convert "$docx" "$RUNNER_TEMP/docx/pdf"
+          # LibreOffice ends with 0 when it cannot load a file: the PDF decides
+          if [ -s "$pdf" ]; then echo "ok   $(basename "$docx")"; else echo "::error::LibreOffice cannot convert $(basename "$docx")"; failed=1; fi
+        done
+        test "$failed" -eq 0
+        # the document cut off: no PDF
+        convert "$RUNNER_TEMP/docx/broken/cut.docx" "$RUNNER_TEMP/docx/broken/pdf"
+        if [ -e "$RUNNER_TEMP/docx/broken/pdf/cut.pdf" ]; then echo "::error::LibreOffice converted a broken file"; exit 1; fi
+        echo "ok   cut.docx rejected"
+
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      if: always()
+      with:
+        name: docx-validate
+        path: ${{ runner.temp }}/docx

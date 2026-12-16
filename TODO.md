@@ -98,7 +98,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
 
 - [x] **2.1 `.github/scripts/docx-validate.mjs`** writes the documents of the unit tests into a
   folder with the transpiled classes.
-- [ ] **2.2 Workflow `docx_validate.yaml`.** For every file of 2.1: validate it against the
+- [x] **2.2 Workflow `docx_validate.yaml`.** For every file of 2.1: validate it against the
   schema of the format with a validator for Office Open XML, read its paragraphs and tables
   back with a library and compare them with a file of expected text beside it, convert it with
   LibreOffice headless and fail if that fails. Each tool at a pinned version.

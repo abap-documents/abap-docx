@@ -112,6 +112,28 @@ twice (`test_unit`: as `main` ships and after the downport, linted at v702) and 
 `auto_downport` pushes the downport to the branch `702` on every push to `main`, `ABAP_702`
 lints it. Every action is pinned to a commit sha with the tag as a comment.
 
+`docx_validate` (pull request and push to `main`) writes the documents of
+`docx-validate.mjs` and checks each with `.github/scripts/docx-check.py`: the package
+(content types, relationships and their targets, a main document), every part of XML
+against the XML schemas of ECMA-376 5th edition - Part 4 (Transitional, the form Word
+writes) and Part 2 (packaging) - after the rules of Markup Compatibility (Part 3), the ids
+that must be unique in a document (drawings, bookmarks), and the paragraphs and tables of
+the body read back with python-docx and compared with `<name>.txt` or with the text of
+`<name>.in.docx`. Then LibreOffice converts every document to PDF headless; one it cannot
+convert fails. Every run also hands the checks five documents broken on purpose
+(`.github/scripts/docx-broken.py`: schema, text, ids, package, a ZIP cut off) and fails
+unless every one is rejected. Each tool is downloaded at a pinned version with its sha256:
+the zips of ECMA-376 Part 2 and Part 4 from ecma-international.org, `xml.xsd` from
+w3.org, LibreOffice 26.2.7.3 from the archive of The Document Foundation (unpacked, not
+installed), and python-docx 1.2.0 with lxml and typing-extensions from PyPI
+(`.github/scripts/docx-check.requirements.txt`, `--require-hashes`). To move a tool:
+change version, URL and sha256 together, and say so in the change. A green run proves
+that the file is valid and holds the text it should - not how it looks on a page.
+
+Locally: `python -I .github/scripts/docx-check.py --schemas <folder> <folder of documents>`
+with a folder holding `transitional/` and `opc/` (the schemas out of the two zips) and
+`xml.xsd`.
+
 What runs without an SAP system proves that the code parses, lints and runs under the
 transpiler - not that a system activates it. Say which checks ran.
 
@@ -176,6 +198,16 @@ Choices TODO.md left open, and what was taken.
   because the names are fixed and the package is the class every other one uses; it is
   not an XML parser - it does not check that the document is well-formed beyond tags
   that are not closed.
+- **The reference tools (2.2)**: the validator is the set of XML schemas of ECMA-376
+  itself, run by libxml2 through lxml, with the rules of Markup Compatibility applied in
+  `docx-check.py` - the README asks for "validated against the schema of the format", and
+  the schemas run on any runner without an SDK. A part whose root has no schema here
+  (custom XML, the core properties, whose schema imports those of Dublin Core) is reported
+  as not validated, not as an error. The schemas do not say which ids must be unique, so
+  the script checks the ids of drawings (`wp:docPr`) and bookmarks itself - a document
+  with such an id twice is one Word reports as damaged. Reading back: python-docx;
+  converting: LibreOffice to PDF, judged by the PDF it writes (it ends with 0 when it
+  cannot load a file).
 - **The documents for the tools (2.1)**: one local test class `ltcl_output` per test
   include that writes documents, so that each class keeps its own; the script takes every
   one it finds. A document only loaded and rendered carries the document it came from,

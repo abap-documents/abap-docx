@@ -1,0 +1,11 @@
+# The library .github/scripts/docx-check.py reads the documents with, and
+# what it needs - each at a pinned version with the sha256 of its wheel for
+# CPython 3.12 on Linux x86_64 (the workflow docx_validate installs with
+# pip install --require-hashes --only-binary :all:).
+python-docx==1.2.0 \
+    --hash=sha256:3fd478f3250fbbbfd3b94fe1e985955737c145627498896a8a6bf81f4baf66c7
+lxml==6.2.1 \
+    --hash=sha256:dbddc40890ba9aa021709f81f74ece3af741cdcc49c2e385822c455695ad37d8 \
+    --hash=sha256:0871dd64bfd2e230a8ed6d05edcd94add024f8449f973a19dfec53708917ffc8
+typing-extensions==4.16.0 \
+    --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8
