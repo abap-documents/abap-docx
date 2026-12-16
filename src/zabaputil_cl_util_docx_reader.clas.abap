@@ -7,6 +7,13 @@
 "! paragraph is the text of its runs, also of those in a hyperlink or a
 "! field; a tab is a tab character, a break a line feed. Deleted text of a
 "! revision is no text.
+"!
+"! tables( ) gives the tables of the body as rows of cells of text; the
+"! text of a cell is that of its paragraphs, a line feed between two. A
+"! cell merged across columns (w:gridSpan) gives its text once and an
+"! empty cell for every further column; a cell that continues a merge
+"! down the rows (w:vMerge) is empty. A table in a cell is no part of the
+"! text of the cell.
 CLASS zabaputil_cl_util_docx_reader DEFINITION
   PUBLIC
   FINAL
@@ -23,6 +30,13 @@ CLASS zabaputil_cl_util_docx_reader DEFINITION
         style TYPE string,
       END OF ty_s_paragraph,
       ty_t_paragraph TYPE STANDARD TABLE OF ty_s_paragraph WITH EMPTY KEY.
+
+    "! A row of a table: its cells
+    TYPES ty_t_row TYPE string_table.
+    "! A table: its rows
+    TYPES ty_t_table TYPE STANDARD TABLE OF ty_t_row WITH EMPTY KEY.
+    "! The tables of a document
+    TYPES ty_t_tables TYPE STANDARD TABLE OF ty_t_table WITH EMPTY KEY.
 
     "! The relationship type of the style definitions (ECMA-376 Part 4, 9.2.12)
     CONSTANTS rel_styles TYPE string VALUE `http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles`.
@@ -54,6 +68,15 @@ CLASS zabaputil_cl_util_docx_reader DEFINITION
     METHODS text
       RETURNING
         VALUE(result) TYPE string
+      RAISING
+        zabaputil_cx_util_docx_error.
+
+    "! The tables of the body in their order, as rows of cells of text.
+    "! @parameter result | every table; a merged cell gives its text once and empty cells for the rest
+    "! @raising zabaputil_cx_util_docx_error | the main document is no XML that can be read
+    METHODS tables
+      RETURNING
+        VALUE(result) TYPE ty_t_tables
       RAISING
         zabaputil_cx_util_docx_error.
 
@@ -174,6 +197,65 @@ CLASS zabaputil_cl_util_docx_reader IMPLEMENTATION.
         result = result && |\n|.
       ENDIF.
       result = result && ls_paragraph-text.
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD tables.
+
+    DATA lt_table TYPE ty_t_table.
+    DATA lt_row   TYPE ty_t_row.
+    DATA lv_text  TYPE string.
+
+    LOOP AT children( body( ) ) INTO DATA(lv_table) WHERE table_line > 0.
+      IF mt_node[ lv_table ]-name <> |{ mv_w }tbl|.
+        CONTINUE.
+      ENDIF.
+      CLEAR lt_table.
+      LOOP AT children( lv_table ) INTO DATA(lv_row).
+        IF mt_node[ lv_row ]-name <> |{ mv_w }tr|.
+          CONTINUE.
+        ENDIF.
+        CLEAR lt_row.
+        LOOP AT children( lv_row ) INTO DATA(lv_cell).
+          IF mt_node[ lv_cell ]-name <> |{ mv_w }tc|.
+            CONTINUE.
+          ENDIF.
+          CLEAR lv_text.
+          DATA(lv_first) = abap_true.
+          LOOP AT children( lv_cell ) INTO DATA(lv_paragraph).
+            IF mt_node[ lv_paragraph ]-name <> |{ mv_w }p|.
+              CONTINUE.
+            ENDIF.
+            IF lv_first = abap_false.
+              lv_text = lv_text && |\n|.
+            ENDIF.
+            lv_first = abap_false.
+            lv_text = lv_text && paragraph_text( lv_paragraph ).
+          ENDLOOP.
+          DATA(lv_properties) = child( node = lv_cell
+                                       name = `tcPr` ).
+          " the continuation of a merge down the rows: no text of its own
+          DATA(lv_merge) = child( node = lv_properties
+                                  name = `vMerge` ).
+          IF lv_merge <> 0 AND attr( node = lv_merge
+                                     name = `val` ) <> `restart`.
+            CLEAR lv_text.
+          ENDIF.
+          INSERT lv_text INTO TABLE lt_row.
+          " a merge across columns: an empty cell for every further column
+          DATA(lv_span) = attr( node = child( node = lv_properties
+                                              name = `gridSpan` )
+                                name = `val` ).
+          IF lv_span CO `0123456789` AND strlen( lv_span ) BETWEEN 1 AND 3.
+            DO lv_span - 1 TIMES.
+              INSERT `` INTO TABLE lt_row.
+            ENDDO.
+          ENDIF.
+        ENDLOOP.
+        INSERT lt_row INTO TABLE lt_table.
+      ENDLOOP.
+      INSERT lt_table INTO TABLE result.
     ENDLOOP.
 
   ENDMETHOD.

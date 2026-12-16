@@ -328,3 +328,64 @@ CLASS ltcl_paragraphs IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
+
+
+CLASS ltcl_tables DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    METHODS merged_cells FOR TESTING.
+    METHODS none FOR TESTING.
+    METHODS filled_template FOR TESTING.
+
+ENDCLASS.
+
+
+CLASS ltcl_tables IMPLEMENTATION.
+
+  METHOD merged_cells.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_docx_reader=>ty_t_tables(
+                  ( VALUE #( ( VALUE #( ( `Item and material` ) ( `` ) ( `Quantity` ) ) )
+                             ( VALUE #( ( `10` ) ( `A-100` ) ( `3` ) ) )
+                             ( VALUE #( ( `` ) ( `B-200` ) ( |7\npieces| ) ) ) ) ) )
+        act = zabaputil_cl_util_docx_reader=>load( ltcl_files=>docx( `read` ) )->tables( ) ).
+
+  ENDMETHOD.
+
+  METHOD none.
+
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_docx_reader=>load( ltcl_files=>docx( `placeholder` ) )->tables( ) ).
+
+  ENDMETHOD.
+
+  METHOD filled_template.
+
+    TYPES: BEGIN OF ty_s_item,
+             posnr TYPE string,
+             matnr TYPE string,
+             menge TYPE string,
+           END OF ty_s_item,
+           ty_t_item TYPE STANDARD TABLE OF ty_s_item WITH EMPTY KEY,
+           BEGIN OF ty_s_data,
+             number  TYPE string,
+             t_items TYPE ty_t_item,
+           END OF ty_s_data.
+
+    " what fill( ) wrote is read back as it was meant
+    DATA(lv_docx) = zabaputil_cl_util_docx=>fill(
+                        template = ltcl_files=>docx( `table-row` )
+                        data     = VALUE ty_s_data( number  = `1`
+                                                    t_items = VALUE #( ( posnr = `10` matnr = `A-100` menge = `3` ) ) ) ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_docx_reader=>ty_t_tables(
+                  ( VALUE #( ( VALUE #( ( `Item` ) ( `Material` ) ( `Quantity` ) ) )
+                             ( VALUE #( ( `10` ) ( `A-100` ) ( `3` ) ) ) ) ) )
+        act = zabaputil_cl_util_docx=>read( lv_docx )->tables( ) ).
+
+  ENDMETHOD.
+
+ENDCLASS.

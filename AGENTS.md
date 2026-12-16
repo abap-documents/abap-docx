@@ -191,6 +191,12 @@ Choices TODO.md left open, and what was taken.
   own relationships part and every internal relationship of another part whose target
   resolves to it; an external relationship with the same text as target stays.
   `[Content_Types].xml` cannot be removed. `set_text( )` writes UTF-8.
+- **Tables (5.2)**: `tables( )` takes the `w:tbl` of the body (also in a content control)
+  as a table of rows (`ty_t_table`), a row as a `string_table` of cells. The text of a cell
+  is that of its paragraphs with a line feed between two; a table inside a cell is not
+  read into it. A cell with `w:gridSpan` n gives its text and n - 1 empty cells; a cell with
+  `w:vMerge` other than `restart` is empty - the text stands once, in the cell that starts
+  the merge.
 - **Reading (5.1)**: `zabaputil_cl_util_docx=>read( )` returns the reader. A paragraph of
   the body is a `w:p` that stands in `w:body`, also inside a content control (`w:sdt`) of
   the body; paragraphs of tables, text boxes, headers and notes are not. Its text is the

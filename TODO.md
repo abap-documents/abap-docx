@@ -156,7 +156,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
 - [x] **5.1 `zabaputil_cl_util_docx=>read( xstring )`** returns the reader. `paragraphs( )`: the
   text of every paragraph of the body in order, with the name of its style. `text( )`: all of
   it as one string with line feeds.
-- [ ] **5.2 `tables( )`**: every table as rows of cells of text; merged cells give their text
+- [x] **5.2 `tables( )`**: every table as rows of cells of text; merged cells give their text
   once and empty cells for the rest.
 - [ ] **5.3 `placeholders( )`**: the names a template uses, each with its kind (value, repeat,
   condition, image) and, for one inside a repeat, the table it belongs to - after joining the
