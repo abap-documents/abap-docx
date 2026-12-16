@@ -67,7 +67,8 @@ jobs:
       run: node .github/scripts/docx-validate.mjs "$RUNNER_TEMP/docx/files"
 
     - name: python-docx, pinned
-      run: python -m pip install --require-hashes --only-binary :all: -r .github/scripts/docx-check.requirements.txt
+      run: |
+        python -m pip install --require-hashes --only-binary :all: -r .github/scripts/docx-check.requirements.txt
 
     - name: The schemas of ECMA-376, pinned
       run: |
