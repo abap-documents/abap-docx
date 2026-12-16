@@ -191,6 +191,17 @@ Choices TODO.md left open, and what was taken.
   own relationships part and every internal relationship of another part whose target
   resolves to it; an external relationship with the same text as target stays.
   `[Content_Types].xml` cannot be removed. `set_text( )` writes UTF-8.
+- **Reading (5.1)**: `zabaputil_cl_util_docx=>read( )` returns the reader. A paragraph of
+  the body is a `w:p` that stands in `w:body`, also inside a content control (`w:sdt`) of
+  the body; paragraphs of tables, text boxes, headers and notes are not. Its text is the
+  text of its `w:t` (references resolved), a `w:tab` a tab character, a `w:br` or `w:cr` a
+  line feed; text boxes inside it and deleted text (`w:delText`) are no part of it. The
+  style is the name `styles.xml` gives the `w:pStyle` (as written there: Word writes
+  `heading 1`), for a paragraph without one the name of the default paragraph style, for
+  an id `styles.xml` does not have the id. `text( )` joins the paragraphs with a line
+  feed. The tree of the tags (`xml_nodes( )`) and the prefix of a namespace
+  (`xml_prefix( )`) moved from the template class into the package class for that, and
+  both classes use them.
 - **The XML scanner (1.1)**: the classes never rebuild a document from what was parsed
   (rule 5), so they work on the text: `zabaputil_cl_util_docx_pkg=>xml_tags( )` returns
   every tag with its offset, length, name and kind (open, close, empty, other), and

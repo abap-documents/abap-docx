@@ -396,19 +396,8 @@ CLASS zabaputil_cl_util_docx_tpl DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
-    TYPES:
-      "! A tag with its place in the tree
-      BEGIN OF ty_s_node,
-        offset TYPE i,
-        length TYPE i,
-        name   TYPE string,
-        kind   TYPE string,
-        "! for an open tag the index of its close tag, for a close tag that of its open tag; 0 if none
-        match  TYPE i,
-        "! the index of the open tag of the element it stands in; 0 at the top
-        parent TYPE i,
-      END OF ty_s_node,
-      ty_t_node TYPE STANDARD TABLE OF ty_s_node WITH EMPTY KEY.
+    TYPES ty_s_node TYPE zabaputil_cl_util_docx_pkg=>ty_s_node.
+    TYPES ty_t_node TYPE zabaputil_cl_util_docx_pkg=>ty_t_node.
 
     TYPES:
       "! A run of text: an element w:r of one w:t, beside a run properties and
@@ -1920,72 +1909,15 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
 
   METHOD nodes.
 
-    DATA lt_stack TYPE STANDARD TABLE OF i WITH EMPTY KEY.
-
-    LOOP AT zabaputil_cl_util_docx_pkg=>xml_tags( xml ) INTO DATA(ls_tag).
-      DATA(lv_index) = sy-tabix.
-      DATA(ls_node) = VALUE ty_s_node( offset = ls_tag-offset
-                                       length = ls_tag-length
-                                       name   = ls_tag-name
-                                       kind   = ls_tag-kind
-                                       parent = COND #( WHEN lt_stack IS NOT INITIAL
-                                                        THEN lt_stack[ lines( lt_stack ) ] ) ).
-      CASE ls_tag-kind.
-        WHEN zabaputil_cl_util_docx_pkg=>cs_kind-open.
-          INSERT lv_index INTO TABLE lt_stack.
-        WHEN zabaputil_cl_util_docx_pkg=>cs_kind-close.
-          IF lt_stack IS NOT INITIAL AND result[ lt_stack[ lines( lt_stack ) ] ]-name = ls_tag-name.
-            DATA(lv_open) = lt_stack[ lines( lt_stack ) ].
-            DELETE lt_stack INDEX lines( lt_stack ).
-            ls_node-match = lv_open.
-            ls_node-parent = result[ lv_open ]-parent.
-            result[ lv_open ]-match = lv_index.
-          ENDIF.
-      ENDCASE.
-      INSERT ls_node INTO TABLE result.
-    ENDLOOP.
+    result = zabaputil_cl_util_docx_pkg=>xml_nodes( xml ).
 
   ENDMETHOD.
 
   METHOD prefix.
 
-    " the root, when it declares the namespace; w: for a fragment
-    result = `w:`.
-    LOOP AT zabaputil_cl_util_docx_pkg=>xml_tags( xml ) INTO DATA(ls_tag)
-         WHERE kind = zabaputil_cl_util_docx_pkg=>cs_kind-open OR kind = zabaputil_cl_util_docx_pkg=>cs_kind-empty.
-      DATA(lv_tag) = substring( val = xml
-                                off = ls_tag-offset
-                                len = ls_tag-length ).
-      IF find( val = lv_tag
-               sub = ns_main ) < 0.
-        RETURN.
-      ENDIF.
-      " xmlns:w="..." or xmlns="..."
-      DATA(lv_at) = 0.
-      DO.
-        lv_at = find( val = lv_tag
-                      sub = `xmlns`
-                      off = lv_at ).
-        IF lv_at < 0.
-          EXIT.
-        ENDIF.
-        DATA(lv_equal) = find( val = lv_tag
-                               sub = `=`
-                               off = lv_at ).
-        DATA(lv_name) = condense( substring( val = lv_tag
-                                             off = lv_at
-                                             len = lv_equal - lv_at ) ).
-        IF zabaputil_cl_util_docx_pkg=>xml_attr( tag  = lv_tag
-                                                 name = lv_name ) = ns_main.
-          result = COND #( WHEN lv_name = `xmlns` THEN ``
-                           ELSE substring( val = lv_name
-                                           off = 6 ) && `:` ).
-          RETURN.
-        ENDIF.
-        lv_at = lv_equal.
-      ENDDO.
-      RETURN.
-    ENDLOOP.
+    result = zabaputil_cl_util_docx_pkg=>xml_prefix( xml       = xml
+                                                     namespace = ns_main
+                                                     fallback  = `w:` ).
 
   ENDMETHOD.
 

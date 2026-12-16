@@ -153,7 +153,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
 
 ## 5 - Read
 
-- [ ] **5.1 `zabaputil_cl_util_docx=>read( xstring )`** returns the reader. `paragraphs( )`: the
+- [x] **5.1 `zabaputil_cl_util_docx=>read( xstring )`** returns the reader. `paragraphs( )`: the
   text of every paragraph of the body in order, with the name of its style. `text( )`: all of
   it as one string with line feeds.
 - [ ] **5.2 `tables( )`**: every table as rows of cells of text; merged cells give their text

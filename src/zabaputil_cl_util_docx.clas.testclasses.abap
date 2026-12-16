@@ -5,6 +5,7 @@ CLASS ltcl_docx DEFINITION FINAL
     METHODS product FOR TESTING.
     METHODS fill FOR TESTING.
     METHODS fill_with_log FOR TESTING.
+    METHODS read FOR TESTING.
 
     "! A template of one paragraph
     CLASS-METHODS template
@@ -31,6 +32,13 @@ CLASS ltcl_docx IMPLEMENTATION.
         ( name = `[Content_Types].xml` content = zabaputil_cl_util_docx_context=>conv_get_xstring_by_string( lv_ct ) )
         ( name = `_rels/.rels`         content = zabaputil_cl_util_docx_context=>conv_get_xstring_by_string( lv_rels ) )
         ( name = `word/document.xml`   content = zabaputil_cl_util_docx_context=>conv_get_xstring_by_string( lv_doc ) ) ) ).
+
+  ENDMETHOD.
+
+  METHOD read.
+
+    cl_abap_unit_assert=>assert_equals( exp = `Dear Example AG,`
+                                        act = zabaputil_cl_util_docx=>read( template( `Dear Example AG,` ) )->text( ) ).
 
   ENDMETHOD.
 

@@ -61,6 +61,20 @@ CLASS zabaputil_cl_util_docx_pkg DEFINITION
       END OF ty_s_tag,
       ty_t_tag TYPE STANDARD TABLE OF ty_s_tag WITH EMPTY KEY.
 
+    TYPES:
+      "! A tag with its place in the tree of the elements, found by xml_nodes( )
+      BEGIN OF ty_s_node,
+        offset TYPE i,
+        length TYPE i,
+        name   TYPE string,
+        kind   TYPE string,
+        "! for an open tag the index of its close tag, for a close tag that of its open tag; 0 if none
+        match  TYPE i,
+        "! the index of the open tag of the element it stands in; 0 at the top
+        parent TYPE i,
+      END OF ty_s_node,
+      ty_t_node TYPE STANDARD TABLE OF ty_s_node WITH EMPTY KEY.
+
     CONSTANTS:
       "! the kinds of ty_s_tag
       BEGIN OF cs_kind,
@@ -236,6 +250,37 @@ CLASS zabaputil_cl_util_docx_pkg DEFINITION
         !xml          TYPE string
       RETURNING
         VALUE(result) TYPE ty_t_tag
+      RAISING
+        zabaputil_cx_util_docx_error.
+
+    "! The tags of an XML text with their place in the tree: for every tag the
+    "! index of its counterpart (match) and of the element it stands in
+    "! (parent). A close tag without its open tag - in a piece of a document -
+    "! has no match.
+    "! @parameter xml    | the text
+    "! @parameter result | the tags of xml_tags( ) with match and parent
+    "! @raising zabaputil_cx_util_docx_error | a tag is not closed
+    CLASS-METHODS xml_nodes
+      IMPORTING
+        !xml          TYPE string
+      RETURNING
+        VALUE(result) TYPE ty_t_node
+      RAISING
+        zabaputil_cx_util_docx_error.
+
+    "! The prefix the root element binds to a namespace, with its colon.
+    "! @parameter xml       | the text
+    "! @parameter namespace | the namespace URI
+    "! @parameter fallback  | the prefix when the root does not declare the namespace (a piece of a document)
+    "! @parameter result    | w: for xmlns:w="...", empty for xmlns="...", else the fallback
+    "! @raising zabaputil_cx_util_docx_error | a tag is not closed
+    CLASS-METHODS xml_prefix
+      IMPORTING
+        !xml          TYPE string
+        !namespace    TYPE string
+        !fallback     TYPE string OPTIONAL
+      RETURNING
+        VALUE(result) TYPE string
       RAISING
         zabaputil_cx_util_docx_error.
 
@@ -1023,6 +1068,77 @@ CLASS zabaputil_cl_util_docx_pkg IMPLEMENTATION.
       ENDIF.
       lv_at = lv_at + 1.
     ENDDO.
+
+  ENDMETHOD.
+
+  METHOD xml_nodes.
+
+    DATA lt_stack TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+
+    LOOP AT xml_tags( xml ) INTO DATA(ls_tag).
+      DATA(lv_index) = sy-tabix.
+      DATA(ls_node) = VALUE ty_s_node( offset = ls_tag-offset
+                                       length = ls_tag-length
+                                       name   = ls_tag-name
+                                       kind   = ls_tag-kind
+                                       parent = COND #( WHEN lt_stack IS NOT INITIAL
+                                                        THEN lt_stack[ lines( lt_stack ) ] ) ).
+      CASE ls_tag-kind.
+        WHEN cs_kind-open.
+          INSERT lv_index INTO TABLE lt_stack.
+        WHEN cs_kind-close.
+          IF lt_stack IS NOT INITIAL AND result[ lt_stack[ lines( lt_stack ) ] ]-name = ls_tag-name.
+            DATA(lv_open) = lt_stack[ lines( lt_stack ) ].
+            DELETE lt_stack INDEX lines( lt_stack ).
+            ls_node-match = lv_open.
+            ls_node-parent = result[ lv_open ]-parent.
+            result[ lv_open ]-match = lv_index.
+          ENDIF.
+      ENDCASE.
+      INSERT ls_node INTO TABLE result.
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD xml_prefix.
+
+    " the root, when it declares the namespace; the fallback for a piece
+    result = fallback.
+    LOOP AT xml_tags( xml ) INTO DATA(ls_tag)
+         WHERE kind = cs_kind-open OR kind = cs_kind-empty.
+      DATA(lv_tag) = substring( val = xml
+                                off = ls_tag-offset
+                                len = ls_tag-length ).
+      IF find( val = lv_tag
+               sub = namespace ) < 0.
+        RETURN.
+      ENDIF.
+      " xmlns:w="..." or xmlns="..."
+      DATA(lv_at) = 0.
+      DO.
+        lv_at = find( val = lv_tag
+                      sub = `xmlns`
+                      off = lv_at ).
+        IF lv_at < 0.
+          EXIT.
+        ENDIF.
+        DATA(lv_equal) = find( val = lv_tag
+                               sub = `=`
+                               off = lv_at ).
+        DATA(lv_name) = condense( substring( val = lv_tag
+                                             off = lv_at
+                                             len = lv_equal - lv_at ) ).
+        IF xml_attr( tag  = lv_tag
+                                                 name = lv_name ) = namespace.
+          result = COND #( WHEN lv_name = `xmlns` THEN ``
+                           ELSE substring( val = lv_name
+                                           off = 6 ) && `:` ).
+          RETURN.
+        ENDIF.
+        lv_at = lv_equal.
+      ENDDO.
+      RETURN.
+    ENDLOOP.
 
   ENDMETHOD.
 

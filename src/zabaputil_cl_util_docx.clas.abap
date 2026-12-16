@@ -1,6 +1,6 @@
 "! <p class="shorttext synchronized">docx - fill, create and read Word documents</p>
-"! The facade of the DOCX classes: fill( ) fills a template; create( ) and
-"! read( ) follow.
+"! The facade of the DOCX classes: fill( ) fills a template, read( ) tells
+"! what is in a document; create( ) follows.
 CLASS zabaputil_cl_util_docx DEFINITION
   PUBLIC
   FINAL
@@ -40,10 +40,28 @@ CLASS zabaputil_cl_util_docx DEFINITION
       RAISING
         zabaputil_cx_util_docx_error.
 
+    "! Opens a document for reading - see zabaputil_cl_util_docx_reader.
+    "! @parameter val    | the DOCX
+    "! @parameter result | the reader: paragraphs( ), text( )
+    "! @raising zabaputil_cx_util_docx_error | the bytes are no package, or it has no main document
+    CLASS-METHODS read
+      IMPORTING
+        val           TYPE xstring
+      RETURNING
+        VALUE(result) TYPE REF TO zabaputil_cl_util_docx_reader
+      RAISING
+        zabaputil_cx_util_docx_error.
+
 ENDCLASS.
 
 
 CLASS zabaputil_cl_util_docx IMPLEMENTATION.
+
+  METHOD read.
+
+    result = zabaputil_cl_util_docx_reader=>load( val ).
+
+  ENDMETHOD.
 
   METHOD fill.
 
