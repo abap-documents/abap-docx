@@ -3,8 +3,12 @@
 Create, fill and read Word documents purely in ABAP – templates with placeholders, tables and
 images as DOCX.
 
-> **Status: plan.** Nothing is built yet. This file says what the project is going to be;
-> [TODO.md](TODO.md) is the list of tasks it is built by, in their order.
+> **Status: in progress.** Built: the package (read and write the ZIP with its parts,
+> relationships and content types) and filling a template - values, formats, repeated rows
+> and blocks, conditions (`zabaputil_cl_util_docx=>fill( )` and `fill_with_log( )`). Not
+> built yet: images in a template, reading a document, creating one without a template.
+> The rest of this file is the plan; [TODO.md](TODO.md) is the list of tasks it is built
+> by, in their order, with what is done ticked.
 
 ## What it is for
 
