@@ -192,6 +192,14 @@ Choices TODO.md left open, and what was taken.
   own relationships part and every internal relationship of another part whose target
   resolves to it; an external relationship with the same text as target stays.
   `[Content_Types].xml` cannot be removed. `set_text( )` writes UTF-8.
+- **Text (6.2)**: `paragraph( text alignment style )`, `heading( text level )` and
+  `page_break( )` return the document, so that calls can be chained. Alignment is `left`,
+  `center`, `right` or `justify` (written as `both`), case-insensitive; any other raises.
+  The style is a style id (`cs_style`) and is written as it is given. A level below 1 is
+  1, above 3 is 3. The markup is that of abap-pdf's forms: `<b>`, `<i>`, `<u>` and their
+  ends, nested, counted (an end without its start is ignored), `<br>`, `<br/>` and a line
+  feed for a line break (`w:br` in a run of its own); a `<` of anything else is text.
+  Every `w:t` is written with `xml:space="preserve"`.
 - **Create (6.1)**: `zabaputil_cl_util_docx=>create( )` returns a new
   `zabaputil_cl_util_docx_doc`; `render( )` writes the package from scratch with the
   context's `zip_pack`: `[Content_Types].xml`, `_rels/.rels`, `word/document.xml`, its

@@ -170,7 +170,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
   `render( )` returns a valid, empty document with the page size A4 and the styles `Normal`,
   `Heading 1` to `Heading 3`, `Title` and a table style - all defined in the document itself,
   with a font every system has a substitute for.
-- [ ] **6.2 Text.** `paragraph( text )` with optional alignment and style, `heading( text level )`,
+- [x] **6.2 Text.** `paragraph( text )` with optional alignment and style, `heading( text level )`,
   `page_break( )`. Bold, italic and underline inside a text in the markup the forms of abap-pdf
   use (`<b>`, `<i>`, `<u>`).
 - [ ] **6.3 Tables.** `table( data )` for any internal table of flat rows: one column per
