@@ -14,6 +14,10 @@
 "! empty cell for every further column; a cell that continues a merge
 "! down the rows (w:vMerge) is empty. A table in a cell is no part of the
 "! text of the cell.
+"!
+"! placeholders( ) lists what a template asks of its data: the names in its
+"! main document, headers, footers and notes, after the pieces of each are
+"! joined as zabaputil_cl_util_docx_tpl=>join( ) joins them.
 CLASS zabaputil_cl_util_docx_reader DEFINITION
   PUBLIC
   FINAL
@@ -37,6 +41,33 @@ CLASS zabaputil_cl_util_docx_reader DEFINITION
     TYPES ty_t_table TYPE STANDARD TABLE OF ty_t_row WITH EMPTY KEY.
     "! The tables of a document
     TYPES ty_t_tables TYPE STANDARD TABLE OF ty_t_table WITH EMPTY KEY.
+
+    TYPES:
+      "! A name a template uses
+      BEGIN OF ty_s_placeholder,
+        "! the name as it is written: CUSTOMER-NAME, T_ITEMS
+        name   TYPE string,
+        "! what follows the name behind a colon: amount:WAERS; empty for none
+        format TYPE string,
+        "! value, repeat, condition or image - see cs_placeholder
+        kind   TYPE string,
+        "! for a name inside a repeat: the name of the table of the innermost repeat
+        table  TYPE string,
+      END OF ty_s_placeholder,
+      ty_t_placeholder TYPE STANDARD TABLE OF ty_s_placeholder WITH EMPTY KEY.
+
+    CONSTANTS:
+      "! The kinds of a placeholder
+      BEGIN OF cs_placeholder,
+        "! {NAME}, {NAME:format}
+        value     TYPE string VALUE `value`,
+        "! {#NAME} ... {/NAME}
+        repeat    TYPE string VALUE `repeat`,
+        "! {?NAME} ... {/NAME}, {!NAME} ... {/NAME}
+        condition TYPE string VALUE `condition`,
+        "! a picture with the alternative text {NAME}
+        image     TYPE string VALUE `image`,
+      END OF cs_placeholder.
 
     "! The relationship type of the style definitions (ECMA-376 Part 4, 9.2.12)
     CONSTANTS rel_styles TYPE string VALUE `http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles`.
@@ -77,6 +108,15 @@ CLASS zabaputil_cl_util_docx_reader DEFINITION
     METHODS tables
       RETURNING
         VALUE(result) TYPE ty_t_tables
+      RAISING
+        zabaputil_cx_util_docx_error.
+
+    "! The names a template uses, each once, in the order they appear.
+    "! @parameter result | name, format, kind and, inside a repeat, the table it belongs to
+    "! @raising zabaputil_cx_util_docx_error | a part is no XML that can be read
+    METHODS placeholders
+      RETURNING
+        VALUE(result) TYPE ty_t_placeholder
       RAISING
         zabaputil_cx_util_docx_error.
 
@@ -256,6 +296,149 @@ CLASS zabaputil_cl_util_docx_reader IMPLEMENTATION.
         INSERT lt_row INTO TABLE lt_table.
       ENDLOOP.
       INSERT lt_table INTO TABLE result.
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD placeholders.
+
+    TYPES:
+      BEGIN OF ty_s_open,
+        name TYPE string,
+        kind TYPE string,
+      END OF ty_s_open.
+
+    DATA lt_open  TYPE STANDARD TABLE OF ty_s_open WITH EMPTY KEY.
+    DATA lv_table TYPE string.
+    DATA lv_kind  TYPE string.
+    DATA lv_name  TYPE string.
+    DATA lv_fmt   TYPE string.
+
+    " the main document and the parts of its text, as fill( ) takes them
+    DATA(lt_part) = VALUE string_table( ( mv_main ) ).
+    LOOP AT mo_pkg->rels( mv_main ) INTO DATA(ls_rel)
+         WHERE external = abap_false
+           AND ( type = zabaputil_cl_util_docx_tpl=>cs_rel-header OR type = zabaputil_cl_util_docx_tpl=>cs_rel-footer
+              OR type = zabaputil_cl_util_docx_tpl=>cs_rel-footnotes OR type = zabaputil_cl_util_docx_tpl=>cs_rel-endnotes ).
+      IF mo_pkg->has( ls_rel-part ) = abap_true AND NOT line_exists( lt_part[ table_line = ls_rel-part ] ).
+        INSERT ls_rel-part INTO TABLE lt_part.
+      ENDIF.
+    ENDLOOP.
+
+    LOOP AT lt_part INTO DATA(lv_part).
+      CLEAR lt_open.
+      DATA(lv_xml) = zabaputil_cl_util_docx_tpl=>join( mo_pkg->get_text( lv_part ) ).
+      DATA(lv_w) = zabaputil_cl_util_docx_pkg=>xml_prefix( xml       = lv_xml
+                                                           namespace = zabaputil_cl_util_docx_tpl=>ns_main
+                                                           fallback  = `w:` ).
+      LOOP AT zabaputil_cl_util_docx_pkg=>xml_nodes( lv_xml ) INTO DATA(ls_node)
+           WHERE kind = zabaputil_cl_util_docx_pkg=>cs_kind-open OR kind = zabaputil_cl_util_docx_pkg=>cs_kind-empty.
+        DATA(lt_found) = VALUE string_table( ).
+        DATA(lv_image) = abap_false.
+        IF ls_node-name = |{ lv_w }t| AND ls_node-match > 0.
+          DATA(lv_from) = ls_node-offset + ls_node-length.
+          DATA(lv_text) = substring( val = lv_xml
+                                     off = lv_from
+                                     len = find( val = lv_xml
+                                                 sub = |</{ lv_w }t>|
+                                                 off = lv_from ) - lv_from ).
+          DATA(lv_at) = 0.
+          DO.
+            DATA(lv_open) = find( val = lv_text
+                                  sub = `{`
+                                  off = lv_at ).
+            IF lv_open < 0.
+              EXIT.
+            ENDIF.
+            DATA(lv_close) = find( val = lv_text
+                                   sub = `}`
+                                   off = lv_open ).
+            IF lv_close < 0.
+              EXIT.
+            ENDIF.
+            DATA(lv_candidate) = substring( val = lv_text
+                                            off = lv_open
+                                            len = lv_close - lv_open + 1 ).
+            IF zabaputil_cl_util_docx_tpl=>is_placeholder( lv_candidate ) = abap_true.
+              INSERT lv_candidate INTO TABLE lt_found.
+              lv_at = lv_close + 1.
+            ELSE.
+              lv_at = lv_open + 1.
+            ENDIF.
+          ENDDO.
+        ELSEIF ls_node-name = `docPr` OR ls_node-name CP `*:docPr`.
+          DATA(lv_descr) = condense( zabaputil_cl_util_docx_pkg=>xml_attr( tag  = substring( val = lv_xml
+                                                                                             off = ls_node-offset
+                                                                                             len = ls_node-length )
+                                                                           name = `descr` ) ).
+          IF zabaputil_cl_util_docx_tpl=>is_placeholder( lv_descr ) = abap_true AND NOT lv_descr+1(1) CA `#?!/:`.
+            INSERT lv_descr INTO TABLE lt_found.
+            lv_image = abap_true.
+          ENDIF.
+        ENDIF.
+
+        LOOP AT lt_found INTO DATA(lv_placeholder).
+          DATA(lv_inner) = substring( val = lv_placeholder
+                                      off = 1
+                                      len = strlen( lv_placeholder ) - 2 ).
+          DATA(lv_mark) = lv_inner(1).
+          IF lv_mark CA `#?!/`.
+            lv_inner = substring( val = lv_inner
+                                  off = 1 ).
+          ELSE.
+            lv_mark = ``.
+          ENDIF.
+          SPLIT lv_inner AT `:` INTO lv_name lv_fmt.
+          IF lv_fmt IS NOT INITIAL.
+            lv_fmt = substring_after( val = lv_inner
+                                      sub = `:` ).
+          ENDIF.
+          " the table of the innermost repeat open here
+          CLEAR lv_table.
+          DATA(lv_index) = lines( lt_open ).
+          WHILE lv_index > 0.
+            IF lt_open[ lv_index ]-kind = cs_placeholder-repeat.
+              lv_table = lt_open[ lv_index ]-name.
+              EXIT.
+            ENDIF.
+            lv_index = lv_index - 1.
+          ENDWHILE.
+
+          CASE lv_mark.
+            WHEN `/`.
+              " the end of the innermost open block of that name
+              lv_index = lines( lt_open ).
+              WHILE lv_index > 0.
+                IF to_upper( lt_open[ lv_index ]-name ) = to_upper( lv_name ).
+                  DELETE lt_open FROM lv_index.
+                  EXIT.
+                ENDIF.
+                lv_index = lv_index - 1.
+              ENDWHILE.
+              CONTINUE.
+            WHEN `#`.
+              lv_kind = cs_placeholder-repeat.
+            WHEN `?` OR `!`.
+              lv_kind = cs_placeholder-condition.
+            WHEN OTHERS.
+              lv_kind = COND #( WHEN lv_image = abap_true THEN cs_placeholder-image ELSE cs_placeholder-value ).
+          ENDCASE.
+          DATA(ls_placeholder) = VALUE ty_s_placeholder( name   = lv_name
+                                                         format = lv_fmt
+                                                         kind   = lv_kind
+                                                         table  = lv_table ).
+          IF NOT line_exists( result[ name   = ls_placeholder-name
+                                      format = ls_placeholder-format
+                                      kind   = ls_placeholder-kind
+                                      table  = ls_placeholder-table ] ).
+            INSERT ls_placeholder INTO TABLE result.
+          ENDIF.
+          IF lv_mark = `#` OR lv_mark = `?` OR lv_mark = `!`.
+            INSERT VALUE #( name = lv_name
+                            kind = lv_kind ) INTO TABLE lt_open.
+          ENDIF.
+        ENDLOOP.
+      ENDLOOP.
     ENDLOOP.
 
   ENDMETHOD.

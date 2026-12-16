@@ -389,3 +389,95 @@ CLASS ltcl_tables IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
+
+
+CLASS ltcl_placeholders DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    METHODS split_and_formats FOR TESTING.
+    METHODS every_part FOR TESTING.
+    METHODS repeat_and_images FOR TESTING.
+    METHODS nested_and_conditions FOR TESTING.
+    METHODS none FOR TESTING.
+
+ENDCLASS.
+
+
+CLASS ltcl_placeholders IMPLEMENTATION.
+
+  METHOD split_and_formats.
+
+    " the placeholder of split.docx stands in three runs: it is found as one
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_docx_reader=>ty_t_placeholder( ( name = `NAME` kind = `value` ) )
+        act = zabaputil_cl_util_docx_reader=>load( ltcl_files=>docx( `split` ) )->placeholders( ) ).
+
+  ENDMETHOD.
+
+  METHOD every_part.
+
+    " body, footnote, header and footer; the text box is in the body
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_docx_reader=>ty_t_placeholder( ( name = `NUMBER`        kind = `value` )
+                                                                     ( name = `CUSTOMER-NAME` kind = `value` )
+                                                                     ( name = `NAME`          kind = `value` )
+                                                                     ( name = `NOTE`          kind = `value` )
+                                                                     ( name = `ADDRESS`       kind = `value` ) )
+        act = zabaputil_cl_util_docx_reader=>load( ltcl_files=>docx( `values` ) )->placeholders( ) ).
+
+  ENDMETHOD.
+
+  METHOD repeat_and_images.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_docx_reader=>ty_t_placeholder( ( name = `LOGO`    kind = `image` )
+                                                                     ( name = `T_ITEMS` kind = `repeat` )
+                                                                     ( name = `MATNR`   kind = `value` table = `T_ITEMS` )
+                                                                     ( name = `IMAGE`   kind = `image` table = `T_ITEMS` ) )
+        act = zabaputil_cl_util_docx_reader=>load( ltcl_files=>docx( `image` ) )->placeholders( ) ).
+
+  ENDMETHOD.
+
+  METHOD nested_and_conditions.
+
+    DATA(lv_ct) = `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">`
+               && `<Default Extension="xml" ContentType="application/xml"/></Types>`.
+    DATA(lv_rels) = `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">`
+                 && `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument"`
+                 && ` Target="word/document.xml"/></Relationships>`.
+    DATA(lv_doc) = `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>`
+                && `<w:p><w:r><w:t>{?NOTE}{NOTE}{/NOTE} {DATE:date}</w:t></w:r></w:p>`
+                && `<w:p><w:r><w:t>{#T_ITEMS}{MATNR} {NETWR:amount:WAERS}</w:t></w:r></w:p>`
+                && `<w:p><w:r><w:t>{!T_SERIALS}none{/T_SERIALS}{#T_SERIALS}{SERNR}{/T_SERIALS}{MATNR}{/T_ITEMS}</w:t></w:r></w:p>`
+                && `<w:p><w:r><w:t>{MATNR} {/X}</w:t></w:r></w:p>`
+                && `</w:body></w:document>`.
+    DATA(lv_docx) = zabaputil_cl_util_docx_context=>zip_pack( VALUE #(
+        ( name = `[Content_Types].xml` content = zabaputil_cl_util_docx_context=>conv_get_xstring_by_string( lv_ct ) )
+        ( name = `_rels/.rels`         content = zabaputil_cl_util_docx_context=>conv_get_xstring_by_string( lv_rels ) )
+        ( name = `word/document.xml`   content = zabaputil_cl_util_docx_context=>conv_get_xstring_by_string( lv_doc ) ) ) ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_docx_reader=>ty_t_placeholder(
+                  ( name = `NOTE`      kind = `condition` )
+                  ( name = `NOTE`      kind = `value` )
+                  ( name = `DATE`      kind = `value` format = `date` )
+                  ( name = `T_ITEMS`   kind = `repeat` )
+                  ( name = `MATNR`     kind = `value` table = `T_ITEMS` )
+                  ( name = `NETWR`     kind = `value` table = `T_ITEMS` format = `amount:WAERS` )
+                  ( name = `T_SERIALS` kind = `condition` table = `T_ITEMS` )
+                  ( name = `T_SERIALS` kind = `repeat` table = `T_ITEMS` )
+                  ( name = `SERNR`     kind = `value` table = `T_SERIALS` )
+                  ( name = `MATNR`     kind = `value` ) )
+        act = zabaputil_cl_util_docx=>read( lv_docx )->placeholders( ) ).
+
+  ENDMETHOD.
+
+  METHOD none.
+
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_docx_reader=>load( ltcl_files=>docx( `read` ) )->placeholders( ) ).
+
+  ENDMETHOD.
+
+ENDCLASS.

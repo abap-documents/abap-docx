@@ -158,7 +158,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
   it as one string with line feeds.
 - [x] **5.2 `tables( )`**: every table as rows of cells of text; merged cells give their text
   once and empty cells for the rest.
-- [ ] **5.3 `placeholders( )`**: the names a template uses, each with its kind (value, repeat,
+- [x] **5.3 `placeholders( )`**: the names a template uses, each with its kind (value, repeat,
   condition, image) and, for one inside a repeat, the table it belongs to - after joining the
   pieces as 3.1 does.
 - [ ] **5.4 `properties( )`**: title, author, created, changed - and `set_properties( )` on the

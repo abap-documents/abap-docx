@@ -191,6 +191,14 @@ Choices TODO.md left open, and what was taken.
   own relationships part and every internal relationship of another part whose target
   resolves to it; an external relationship with the same text as target stays.
   `[Content_Types].xml` cannot be removed. `set_text( )` writes UTF-8.
+- **Placeholders (5.3)**: `placeholders( )` reads the parts `fill( )` fills, each after
+  `zabaputil_cl_util_docx_tpl=>join( )`, in the order of the parts and of their text. A
+  placeholder is listed once per name, format, kind and table, with its name as written
+  (`CUSTOMER-NAME`), its format behind the first colon (`amount:WAERS`) and its kind:
+  `value`, `repeat` (`{#..}`), `condition` (`{?..}` and `{!..}`) or `image` (a picture whose
+  alternative text is `{NAME}`). `table` is the name of the innermost repeat open where it
+  stands - for a repeat inside a repeat the outer table. An end marker is no name; one
+  without its start closes nothing.
 - **Tables (5.2)**: `tables( )` takes the `w:tbl` of the body (also in a content control)
   as a table of rows (`ty_t_table`), a row as a `string_table` of cells. The text of a cell
   is that of its paragraphs with a line feed between two; a table inside a cell is not
