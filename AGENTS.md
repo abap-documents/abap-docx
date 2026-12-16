@@ -192,6 +192,18 @@ Choices TODO.md left open, and what was taken.
   own relationships part and every internal relationship of another part whose target
   resolves to it; an external relationship with the same text as target stays.
   `[Content_Types].xml` cannot be removed. `set_text( )` writes UTF-8.
+- **Tables (6.3)**: `table( data titles widths alignments )`. The columns are the
+  components of the row type (`rtti_get_t_attri_by_any`); a component that is a structure,
+  a table or a reference is left out; rows without components (a `string_table`) give one
+  column. A value is shown as `conv_get_text_by_user` shows a date, a time or a number - the
+  rule of the formats date, time and number of 3.3 without decimals given; any other value
+  as `|{ value }|`, never read as markup, a line feed a line break. Widths are millimetres
+  (`ty_mm`, one decimal), written as twips; columns without a width share the 160 mm
+  between the margins. A number is aligned right, any other value left, unless
+  `alignments` says left, center or right for the column. Titles give a bold header row
+  marked `w:tblHeader` (repeated on every page). The table has the style `TableGrid`. No
+  rows and no titles add nothing; a body that ends with a table gets an empty paragraph
+  behind it.
 - **Text (6.2)**: `paragraph( text alignment style )`, `heading( text level )` and
   `page_break( )` return the document, so that calls can be chained. Alignment is `left`,
   `center`, `right` or `justify` (written as `both`), case-insensitive; any other raises.

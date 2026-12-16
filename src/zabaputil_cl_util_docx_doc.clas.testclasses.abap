@@ -273,6 +273,204 @@ CLASS ltcl_text IMPLEMENTATION.
 ENDCLASS.
 
 
+CLASS ltcl_table DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PUBLIC SECTION.
+
+    TYPES:
+      BEGIN OF ty_s_item,
+        posnr TYPE n LENGTH 6,
+        matnr TYPE string,
+        menge TYPE p LENGTH 8 DECIMALS 3,
+        datum TYPE d,
+        price TYPE i,
+      END OF ty_s_item,
+      ty_t_item TYPE STANDARD TABLE OF ty_s_item WITH EMPTY KEY.
+
+    "! Two items
+    CLASS-METHODS items
+      RETURNING
+        VALUE(result) TYPE ty_t_item.
+
+  PRIVATE SECTION.
+
+    METHODS columns_and_rows FOR TESTING.
+    METHODS titles FOR TESTING.
+    METHODS widths FOR TESTING.
+    METHODS alignments FOR TESTING.
+    METHODS alignment_unknown FOR TESTING.
+    METHODS formats FOR TESTING.
+    METHODS no_markup_in_values FOR TESTING.
+    METHODS scalars FOR TESTING.
+    METHODS empty FOR TESTING.
+    METHODS read_back FOR TESTING.
+
+ENDCLASS.
+
+
+CLASS ltcl_table IMPLEMENTATION.
+
+  METHOD items.
+
+    result = VALUE #( ( posnr = `000010` matnr = `A-100` menge = `3.5` datum = `20270104` price = 1200 )
+                      ( posnr = `000020` matnr = `B-200` menge = `12` datum = `20270211` price = 35 ) ).
+
+  ENDMETHOD.
+
+  METHOD columns_and_rows.
+
+    DATA(lv_body) = ltcl_text=>body( zabaputil_cl_util_docx=>create( )->table( items( ) ) ).
+
+    cl_abap_unit_assert=>assert_equals( exp = 2
+                                        act = count( val = lv_body
+                                                     sub = `<w:tr>` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = 10
+                                        act = count( val = lv_body
+                                                     sub = `<w:tc>` ) ).
+    " the 160 mm between the margins, in five columns of 32 mm
+    cl_abap_unit_assert=>assert_char_cp(
+        act = lv_body
+        exp = `<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/><w:tblW w:w="9070" w:type="dxa"/>*`
+           && `<w:tblGrid><w:gridCol w:w="1814"/>*</w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w="1814" w:type="dxa"/>*` ).
+    " a paragraph behind a table that ends the body
+    cl_abap_unit_assert=>assert_char_cp( act = lv_body
+                                         exp = `*</w:tbl><w:p/>` ).
+
+  ENDMETHOD.
+
+  METHOD titles.
+
+    DATA(lv_body) = ltcl_text=>body( zabaputil_cl_util_docx=>create( )->table(
+                                         data   = items( )
+                                         titles = VALUE #( ( `Item` ) ( `Material` ) ) ) ).
+
+    " a header row, repeated on every page; titles missing at the end are empty
+    cl_abap_unit_assert=>assert_char_cp(
+        act = lv_body
+        exp = `*</w:tblGrid><w:tr><w:trPr><w:tblHeader/></w:trPr><w:tc>*<w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">Item</w:t>*`
+           && `Material</w:t></w:r></w:p></w:tc><w:tc><w:tcPr><w:tcW w:w="1814" w:type="dxa"/></w:tcPr><w:p></w:p></w:tc>*` ).
+
+  ENDMETHOD.
+
+  METHOD widths.
+
+    DATA(lv_body) = ltcl_text=>body( zabaputil_cl_util_docx=>create( )->table(
+                                         data   = items( )
+                                         widths = VALUE #( ( 15 ) ( `40.5` ) ) ) ).
+
+    " 15 mm and 40.5 mm; the others share the 160 mm as if no width were given
+    cl_abap_unit_assert=>assert_char_cp(
+        act = lv_body
+        exp = `*<w:tblGrid><w:gridCol w:w="850"/><w:gridCol w:w="2296"/><w:gridCol w:w="1814"/>*` ).
+
+  ENDMETHOD.
+
+  METHOD alignments.
+
+    DATA(lv_body) = ltcl_text=>body( zabaputil_cl_util_docx=>create( )->table(
+                                         data       = items( )
+                                         alignments = VALUE #( ( `CENTER` ) ( `` ) ( `left` ) ) ) ).
+
+    " the first centred, the quantity left as asked, the price right as a number
+    cl_abap_unit_assert=>assert_char_cp(
+        act = lv_body
+        exp = `<w:tbl>*<w:tr><w:tc><w:tcPr><w:tcW w:w="1814" w:type="dxa"/></w:tcPr><w:p><w:pPr><w:jc w:val="center"/></w:pPr>*`
+           && `A-100*3*</w:tc><w:tc>*</w:tc><w:tc><w:tcPr><w:tcW w:w="1814" w:type="dxa"/></w:tcPr><w:p><w:pPr><w:jc w:val="right"/>*` ).
+
+  ENDMETHOD.
+
+  METHOD alignment_unknown.
+
+    TRY.
+        zabaputil_cl_util_docx=>create( )->table( data       = items( )
+                                                  alignments = VALUE #( ( `justify` ) ) ).
+        cl_abap_unit_assert=>fail( `no exception for an alignment that is none` ).
+      CATCH zabaputil_cx_util_docx_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
+                                             exp = `*justify*` ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD formats.
+
+    DATA lv_date TYPE d VALUE `20270104`.
+    DATA(lt_item) = items( ).
+    DATA(ls_item) = lt_item[ 1 ].
+    DATA(lt_table) = zabaputil_cl_util_docx=>read( zabaputil_cl_util_docx=>create( )->table( items( ) )->render( ) )->tables( ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_docx_reader=>ty_t_row(
+                  ( `000010` )
+                  ( `A-100` )
+                  ( zabaputil_cl_util_docx_context=>conv_get_text_by_user( ls_item-menge ) )
+                  ( zabaputil_cl_util_docx_context=>conv_get_text_by_user( lv_date ) )
+                  ( zabaputil_cl_util_docx_context=>conv_get_text_by_user( ls_item-price ) ) )
+        act = lt_table[ 1 ][ 1 ] ).
+
+  ENDMETHOD.
+
+  METHOD no_markup_in_values.
+
+    TYPES: BEGIN OF ty_s_text,
+             text TYPE string,
+           END OF ty_s_text,
+           ty_t_text TYPE STANDARD TABLE OF ty_s_text WITH EMPTY KEY.
+
+    DATA(lv_body) = ltcl_text=>body( zabaputil_cl_util_docx=>create( )->table(
+                                         VALUE ty_t_text( ( text = |<b>not bold</b> & more\nsecond line| ) ) ) ).
+
+    cl_abap_unit_assert=>assert_char_cp(
+        act = lv_body
+        exp = `*<w:r><w:t xml:space="preserve">&lt;b&gt;not bold&lt;/b&gt; &amp; more</w:t></w:r><w:r><w:br/></w:r>`
+           && `<w:r><w:t xml:space="preserve">second line</w:t></w:r>*` ).
+
+  ENDMETHOD.
+
+  METHOD scalars.
+
+    DATA(lt_table) = zabaputil_cl_util_docx=>read( zabaputil_cl_util_docx=>create( )->table(
+                                                       VALUE string_table( ( `a` ) ( `b` ) ) )->render( ) )->tables( ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_docx_reader=>ty_t_tables( ( VALUE #( ( VALUE #( ( `a` ) ) ) ( VALUE #( ( `b` ) ) ) ) ) )
+        act = lt_table ).
+
+  ENDMETHOD.
+
+  METHOD empty.
+
+    DATA lt_item TYPE ty_t_item.
+
+    " no rows, no titles: no table
+    cl_abap_unit_assert=>assert_equals( exp = `<w:p/>`
+                                        act = ltcl_text=>body( zabaputil_cl_util_docx=>create( )->table( lt_item ) ) ).
+    " titles: the header row alone
+    cl_abap_unit_assert=>assert_equals(
+        exp = 1
+        act = count( val = ltcl_text=>body( zabaputil_cl_util_docx=>create( )->table( data   = lt_item
+                                                                                      titles = VALUE #( ( `Item` ) ) ) )
+                     sub = `<w:tr>` ) ).
+
+  ENDMETHOD.
+
+  METHOD read_back.
+
+    DATA(lt_table) = zabaputil_cl_util_docx=>read( zabaputil_cl_util_docx=>create( )->table(
+                                                       data   = items( )
+                                                       titles = VALUE #( ( `Item` ) ( `Material` ) ) )->render( ) )->tables( ).
+
+    cl_abap_unit_assert=>assert_equals( exp = 3
+                                        act = lines( lt_table[ 1 ] ) ).
+    cl_abap_unit_assert=>assert_equals( exp = VALUE zabaputil_cl_util_docx_reader=>ty_t_row( ( `Item` ) ( `Material` ) ( `` ) ( `` ) ( `` ) )
+                                        act = lt_table[ 1 ][ 1 ] ).
+
+  ENDMETHOD.
+
+ENDCLASS.
+
+
 CLASS ltcl_output IMPLEMENTATION.
 
   METHOD documents.
@@ -296,6 +494,26 @@ CLASS ltcl_output IMPLEMENTATION.
     lo_doc->page_break( ).
     lo_doc->paragraph( text      = `On the second page.`
                        alignment = `justify` ).
+    " the expected rows, each value as the user sees it
+    DATA(lt_rows) = VALUE string_table( ).
+    LOOP AT ltcl_table=>items( ) INTO DATA(ls_item).
+      DATA(lv_menge) = zabaputil_cl_util_docx_context=>conv_get_text_by_user( ls_item-menge ).
+      DATA(lv_datum) = zabaputil_cl_util_docx_context=>conv_get_text_by_user( ls_item-datum ).
+      DATA(lv_price) = zabaputil_cl_util_docx_context=>conv_get_text_by_user( ls_item-price ).
+      INSERT |\| { ls_item-posnr } \| { ls_item-matnr } \| { lv_menge } \| { lv_datum } \| { lv_price } \|| INTO TABLE lt_rows.
+    ENDLOOP.
+    DATA(lo_table) = zabaputil_cl_util_docx=>create( ).
+    lo_table->heading( `Items` ).
+    lo_table->table( data       = ltcl_table=>items( )
+                     titles     = VALUE #( ( `Item` ) ( `Material` ) ( `Quantity` ) ( `Date` ) ( `Price` ) )
+                     widths     = VALUE #( ( 20 ) ( 50 ) ( 30 ) ( 30 ) ( 30 ) )
+                     alignments = VALUE #( ( `center` ) ) ).
+    DATA(lt_text) = VALUE string_table( ( `Items` ) ( `| Item | Material | Quantity | Date | Price |` ) ).
+    INSERT LINES OF lt_rows INTO TABLE lt_text.
+    INSERT `` INTO TABLE lt_text.
+    INSERT VALUE #( name = `doc-table`
+                    docx = lo_table->render( )
+                    text = lt_text ) INTO TABLE result.
     INSERT VALUE #( name = `doc-text`
                     docx = lo_doc->render( )
                     text = VALUE #( ( `Delivery note` ) ( `ACME GmbH` ) ( `Example AG` ) ( `Items` )

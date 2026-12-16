@@ -173,7 +173,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
 - [x] **6.2 Text.** `paragraph( text )` with optional alignment and style, `heading( text level )`,
   `page_break( )`. Bold, italic and underline inside a text in the markup the forms of abap-pdf
   use (`<b>`, `<i>`, `<u>`).
-- [ ] **6.3 Tables.** `table( data )` for any internal table of flat rows: one column per
+- [x] **6.3 Tables.** `table( data )` for any internal table of flat rows: one column per
   component, a header row from optional column titles, optional widths and alignment, the
   values formatted as 3.3 does by their type.
 - [ ] **6.4 Lists.** `list( t_text )`, bulleted or numbered.

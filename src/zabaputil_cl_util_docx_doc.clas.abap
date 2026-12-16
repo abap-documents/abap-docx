@@ -13,7 +13,14 @@
 "! A text may carry the markup the forms of abap-pdf write: &lt;b&gt;, &lt;i&gt; and
 "! &lt;u&gt; with their ends for bold, italic and underlined, nested as needed,
 "! and &lt;br&gt; or &lt;br/&gt; for a line break - so does a line feed. Any other &lt;
-"! is text. The methods that add content return the document, so that
+"! is text.
+"!
+"! table( ) writes an internal table of flat rows, one column per component,
+"! its values in the user's format by their type - a date, a time and a
+"! number as fill( ) shows them with the formats date, time and number. A
+"! number is aligned right, any other value left. Widths are millimetres.
+"!
+"! The methods that add content return the document, so that
 "! calls can follow each other: lo_doc->heading( `A` )->paragraph( `B` ).
 CLASS zabaputil_cl_util_docx_doc DEFINITION
   PUBLIC
@@ -84,6 +91,30 @@ CLASS zabaputil_cl_util_docx_doc DEFINITION
       RETURNING
         VALUE(result) TYPE REF TO zabaputil_cl_util_docx_doc.
 
+    "! A length in millimetres
+    TYPES ty_mm TYPE p LENGTH 8 DECIMALS 1.
+    "! The widths of the columns of a table, in millimetres
+    TYPES ty_t_mm TYPE STANDARD TABLE OF ty_mm WITH EMPTY KEY.
+
+    "! Adds a table: one column per component of the rows, one row per row.
+    "! A table without rows and without titles adds nothing.
+    "! @parameter data       | an internal table of flat rows (or of scalars: one column)
+    "! @parameter titles     | the titles of the columns: a header row, repeated on every page
+    "! @parameter widths     | the widths of the columns in millimetres; initial: the 160 mm between the margins, shared
+    "! @parameter alignments | left, center or right per column; initial: right for a number, left for any other
+    "! @parameter result     | the document
+    "! @raising zabaputil_cx_util_docx_error | an alignment is none of left, center, right
+    METHODS table
+      IMPORTING
+        !data         TYPE ANY TABLE
+        !titles       TYPE string_table OPTIONAL
+        !widths       TYPE ty_t_mm OPTIONAL
+        !alignments   TYPE string_table OPTIONAL
+      RETURNING
+        VALUE(result) TYPE REF TO zabaputil_cl_util_docx_doc
+      RAISING
+        zabaputil_cx_util_docx_error.
+
     "! The document as DOCX.
     "! @parameter result | the bytes of the package
     "! @raising zabaputil_cx_util_docx_error | the ZIP cannot be written
@@ -116,6 +147,13 @@ CLASS zabaputil_cl_util_docx_doc DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
+    "! The runs of a text without markup: a line feed is a line break
+    CLASS-METHODS plain_runs
+      IMPORTING
+        !text         TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
     "! A run of text with its formatting
     CLASS-METHODS run
       IMPORTING
@@ -125,6 +163,36 @@ CLASS zabaputil_cl_util_docx_doc DEFINITION
         !underline    TYPE i
       RETURNING
         VALUE(result) TYPE string.
+
+    "! A value as text in the user's format, by its type
+    CLASS-METHODS cell_text
+      IMPORTING
+        !val          TYPE any
+      RETURNING
+        VALUE(result) TYPE string.
+
+    "! True for a type kind of a number
+    CLASS-METHODS is_number
+      IMPORTING
+        !kind         TYPE string
+      RETURNING
+        VALUE(result) TYPE abap_bool.
+
+    "! A cell of a table: its width in twips, its alignment, its runs
+    CLASS-METHODS cell
+      IMPORTING
+        !width        TYPE i
+        !alignment    TYPE string
+        !runs         TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
+    "! Millimetres in twentieths of a point
+    CLASS-METHODS twips
+      IMPORTING
+        !mm           TYPE ty_mm
+      RETURNING
+        VALUE(result) TYPE i.
 
     "! The part of the styles
     CLASS-METHODS styles
@@ -188,6 +256,145 @@ CLASS zabaputil_cl_util_docx_doc IMPLEMENTATION.
 
     mv_body = mv_body && `<w:p><w:r><w:br w:type="page"/></w:r></w:p>`.
     result = me.
+
+  ENDMETHOD.
+
+  METHOD table.
+
+    CONSTANTS lc_text_width TYPE ty_mm VALUE 160.
+
+    DATA lt_name   TYPE string_table.
+    DATA lt_width  TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+    DATA lt_align  TYPE string_table.
+    DATA lv_column TYPE i.
+
+    FIELD-SYMBOLS <value> TYPE any.
+
+    result = me.
+    IF data IS INITIAL AND titles IS INITIAL.
+      RETURN.
+    ENDIF.
+
+    " the columns: the components of a row, or the row itself when it has none
+    TRY.
+        LOOP AT zabaputil_cl_util_docx_context=>rtti_get_t_attri_by_any( data ) INTO DATA(ls_component).
+          INSERT CONV string( ls_component-name ) INTO TABLE lt_name.
+        ENDLOOP.
+      CATCH cx_root.
+        CLEAR lt_name.
+    ENDTRY.
+    " a component that is no flat value is no column
+    LOOP AT data ASSIGNING FIELD-SYMBOL(<first>).
+      LOOP AT lt_name INTO DATA(lv_name).
+        DATA(lv_index) = sy-tabix.
+        ASSIGN COMPONENT lv_name OF STRUCTURE <first> TO <value>.
+        DATA(lv_kind) = zabaputil_cl_util_docx_context=>rtti_get_type_kind( <value> ).
+        IF lv_kind CA `uvhrl`.
+          DELETE lt_name INDEX lv_index.
+        ENDIF.
+      ENDLOOP.
+      EXIT.
+    ENDLOOP.
+    DATA(lv_columns) = nmax( val1 = 1
+                             val2 = lines( lt_name ) ).
+
+    " widths and alignments per column
+    DO lv_columns TIMES.
+      lv_column = sy-index.
+      INSERT COND i( WHEN lv_column <= lines( widths ) THEN twips( widths[ lv_column ] )
+                     ELSE twips( lc_text_width / lv_columns ) ) INTO TABLE lt_width.
+      DATA(lv_align) = COND string( WHEN lv_column <= lines( alignments ) THEN to_lower( condense( alignments[ lv_column ] ) ) ).
+      IF lv_align IS NOT INITIAL AND lv_align <> cs_alignment-left AND lv_align <> cs_alignment-center
+         AND lv_align <> cs_alignment-right.
+        RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+          EXPORTING
+            val = |DOCX_CREATE - the alignment { lv_align } is none of left, center, right|.
+      ENDIF.
+      INSERT lv_align INTO TABLE lt_align.
+    ENDDO.
+
+    DATA(lv_grid) = ``.
+    DATA(lv_total) = 0.
+    LOOP AT lt_width INTO DATA(lv_width).
+      lv_grid = |{ lv_grid }<w:gridCol w:w="{ lv_width }"/>|.
+      lv_total = lv_total + lv_width.
+    ENDLOOP.
+    DATA(lv_xml) = |<w:tbl><w:tblPr><w:tblStyle w:val="{ cs_style-table }"/><w:tblW w:w="{ lv_total }" w:type="dxa"/>|
+                && |<w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/>|
+                && |</w:tblPr><w:tblGrid>{ lv_grid }</w:tblGrid>|.
+
+    " the header row
+    IF titles IS NOT INITIAL.
+      lv_xml = lv_xml && `<w:tr><w:trPr><w:tblHeader/></w:trPr>`.
+      DO lv_columns TIMES.
+        lv_column = sy-index.
+        lv_xml = lv_xml && cell( width     = lt_width[ lv_column ]
+                                 alignment = lt_align[ lv_column ]
+                                 runs      = COND #( WHEN lv_column <= lines( titles )
+                                                     THEN run( text      = titles[ lv_column ]
+                                                               bold      = 1
+                                                               italic    = 0
+                                                               underline = 0 ) ) ).
+      ENDDO.
+      lv_xml = lv_xml && `</w:tr>`.
+    ENDIF.
+
+    " a row per row
+    LOOP AT data ASSIGNING FIELD-SYMBOL(<row>).
+      lv_xml = lv_xml && `<w:tr>`.
+      DO lv_columns TIMES.
+        lv_column = sy-index.
+        IF lt_name IS INITIAL.
+          ASSIGN <row> TO <value>.
+        ELSE.
+          ASSIGN COMPONENT lt_name[ lv_column ] OF STRUCTURE <row> TO <value>.
+        ENDIF.
+        lv_kind = zabaputil_cl_util_docx_context=>rtti_get_type_kind( <value> ).
+        lv_align = lt_align[ lv_column ].
+        IF lv_align IS INITIAL AND is_number( lv_kind ) = abap_true.
+          lv_align = cs_alignment-right.
+        ENDIF.
+        lv_xml = lv_xml && cell( width     = lt_width[ lv_column ]
+                                 alignment = lv_align
+                                 runs      = plain_runs( cell_text( <value> ) ) ).
+      ENDDO.
+      lv_xml = lv_xml && `</w:tr>`.
+    ENDLOOP.
+    mv_body = |{ mv_body }{ lv_xml }</w:tbl>|.
+
+  ENDMETHOD.
+
+  METHOD cell.
+
+    DATA(lv_properties) = COND string( WHEN alignment IS NOT INITIAL AND alignment <> cs_alignment-left
+                                       THEN |<w:pPr><w:jc w:val="{ alignment }"/></w:pPr>| ).
+    result = |<w:tc><w:tcPr><w:tcW w:w="{ width }" w:type="dxa"/></w:tcPr><w:p>{ lv_properties }{ runs }</w:p></w:tc>|.
+
+  ENDMETHOD.
+
+  METHOD cell_text.
+
+    DATA(lv_kind) = zabaputil_cl_util_docx_context=>rtti_get_type_kind( val ).
+    IF lv_kind = `D` OR lv_kind = `T` OR is_number( lv_kind ) = abap_true.
+      result = zabaputil_cl_util_docx_context=>conv_get_text_by_user( val ).
+    ELSE.
+      result = |{ val }|.
+    ENDIF.
+
+  ENDMETHOD.
+
+  METHOD is_number.
+
+    result = xsdbool( kind = `I` OR kind = `b` OR kind = `s` OR kind = `8` OR kind = `P`
+                      OR kind = `F` OR kind = `a` OR kind = `e` ).
+
+  ENDMETHOD.
+
+  METHOD twips.
+
+    " 1440 twips are an inch of 25.4 mm
+    result = round( val = mm * 1440 / `25.4`
+                    dec = 0 ).
 
   ENDMETHOD.
 
@@ -296,6 +503,27 @@ CLASS zabaputil_cl_util_docx_doc IMPLEMENTATION.
 
   ENDMETHOD.
 
+  METHOD plain_runs.
+
+    DATA(lv_text) = replace( val  = text
+                             sub  = |\r\n|
+                             with = |\n|
+                             occ  = 0 ).
+    SPLIT lv_text AT |\n| INTO TABLE DATA(lt_line).
+    LOOP AT lt_line INTO DATA(lv_line).
+      IF sy-tabix > 1.
+        result = result && `<w:r><w:br/></w:r>`.
+      ENDIF.
+      IF lv_line IS NOT INITIAL.
+        result = result && run( text      = lv_line
+                                bold      = 0
+                                italic    = 0
+                                underline = 0 ).
+      ENDIF.
+    ENDLOOP.
+
+  ENDMETHOD.
+
   METHOD run.
 
     DATA(lv_properties) = ``.
@@ -336,6 +564,11 @@ CLASS zabaputil_cl_util_docx_doc IMPLEMENTATION.
                           && `</Relationships>`.
     " a body holds a paragraph at least, as one Word writes does
     DATA(lv_body) = COND string( WHEN mv_body IS INITIAL THEN `<w:p/>` ELSE mv_body ).
+    " a body that ends with a table gets a paragraph behind it, as one Word writes does
+    IF strlen( lv_body ) >= 8 AND substring( val = lv_body
+                                             off = strlen( lv_body ) - 8 ) = `</w:tbl>`.
+      lv_body = lv_body && `<w:p/>`.
+    ENDIF.
     DATA(lv_document) = lc_declaration
                      && |<w:document xmlns:w="{ zabaputil_cl_util_docx_tpl=>ns_main }"|
                      && ` xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">`
