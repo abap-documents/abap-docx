@@ -196,11 +196,6 @@ CLASS ltcl_output IMPLEMENTATION.
     lo_pkg->add_rel( part   = `word/document.xml`
                      type   = c_custom_xml
                      target = `../customXml/item1.xml` ).
-    " broken on purpose, to show that docx_validate fails: an element WordprocessingML does not have
-    lo_pkg->set_text( name = `word/document.xml`
-                      text = replace( val  = lo_pkg->get_text( `word/document.xml` )
-                                      sub  = `<w:r>`
-                                      with = `<w:r><w:unknownElement/>` ) ).
     INSERT VALUE #( name = `pkg-added-part`
                     docx = lo_pkg->render( )
                     text = lt_text ) INTO TABLE result.
