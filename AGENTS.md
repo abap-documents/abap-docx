@@ -192,6 +192,14 @@ Choices TODO.md left open, and what was taken.
   own relationships part and every internal relationship of another part whose target
   resolves to it; an external relationship with the same text as target stays.
   `[Content_Types].xml` cannot be removed. `set_text( )` writes UTF-8.
+- **Headers and footers (6.6)**: `header( text alignment )` and `footer( text alignment )`
+  set one default header and footer for every page (`word/header1.xml`, `word/footer1.xml`,
+  relationships `rIdHeader`, `rIdFooter`, referenced from the `w:sectPr`); a second call
+  replaces the text. `{PAGE}` and `{PAGES}` in the text become the simple fields `PAGE`
+  and `NUMPAGES` (Part 1, 17.16.5.44 and .42) with `1` as their last value; the rest is
+  text with markup. They are converted when the document is made, so that a template
+  made here can still carry placeholders for `fill( )` in its header. The alignment takes
+  the values of `paragraph( )`.
 - **Images (6.5)**: `image( content width height )` puts an inline drawing (`wp:inline`)
   into a paragraph of its own. PNG and JPEG are told by their first bytes; their size in
   pixels is read from the header chunk of a PNG and from the start of frame of a JPEG.

@@ -710,6 +710,110 @@ CLASS ltcl_image IMPLEMENTATION.
 ENDCLASS.
 
 
+CLASS ltcl_header_footer DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    METHODS header FOR TESTING.
+    METHODS footer_fields FOR TESTING.
+    METHODS parts FOR TESTING.
+    METHODS none FOR TESTING.
+    METHODS replaced FOR TESTING.
+    METHODS a_template FOR TESTING.
+
+ENDCLASS.
+
+
+CLASS ltcl_header_footer IMPLEMENTATION.
+
+  METHOD header.
+
+    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( zabaputil_cl_util_docx=>create( )->header( `ACME <b>GmbH</b>` )->render( ) ).
+
+    cl_abap_unit_assert=>assert_char_cp(
+        act = lo_pkg->get_text( `word/header1.xml` )
+        exp = `*<w:hdr *><w:p><w:r><w:t xml:space="preserve">ACME </w:t></w:r>`
+           && `<w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">GmbH</w:t></w:r></w:p></w:hdr>` ).
+    cl_abap_unit_assert=>assert_char_cp(
+        act = lo_pkg->get_text( `word/document.xml` )
+        exp = `*<w:sectPr><w:headerReference w:type="default" r:id="rIdHeader"/><w:pgSz *` ).
+
+  ENDMETHOD.
+
+  METHOD footer_fields.
+
+    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( zabaputil_cl_util_docx=>create( )->footer(
+                                                         text      = `Page {PAGE} of {PAGES}`
+                                                         alignment = `center` )->render( ) ).
+
+    cl_abap_unit_assert=>assert_char_cp(
+        act = lo_pkg->get_text( `word/footer1.xml` )
+        exp = `*<w:ftr *><w:p><w:pPr><w:jc w:val="center"/></w:pPr>`
+           && `<w:r><w:t xml:space="preserve">Page </w:t></w:r>`
+           && `<w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple>`
+           && `<w:r><w:t xml:space="preserve"> of </w:t></w:r>`
+           && `<w:fldSimple w:instr=" NUMPAGES "><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>` ).
+
+  ENDMETHOD.
+
+  METHOD parts.
+
+    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( zabaputil_cl_util_docx=>create( )->header( `a` )->footer( `b` )->render( ) ).
+
+    DATA(lt_part) = lo_pkg->parts( ).
+    cl_abap_unit_assert=>assert_equals( exp = zabaputil_cl_util_docx_doc=>cs_part-ct_header
+                                        act = lt_part[ name = `word/header1.xml` ]-content_type ).
+    cl_abap_unit_assert=>assert_equals( exp = zabaputil_cl_util_docx_doc=>cs_part-ct_footer
+                                        act = lt_part[ name = `word/footer1.xml` ]-content_type ).
+    DATA(lt_rel) = lo_pkg->rels( `word/document.xml` ).
+    cl_abap_unit_assert=>assert_equals( exp = `word/footer1.xml`
+                                        act = lt_rel[ type = zabaputil_cl_util_docx_tpl=>cs_rel-footer ]-part ).
+    cl_abap_unit_assert=>assert_char_cp(
+        act = lo_pkg->get_text( `word/document.xml` )
+        exp = `*<w:headerReference w:type="default" r:id="rIdHeader"/><w:footerReference w:type="default" r:id="rIdFooter"/>*` ).
+
+  ENDMETHOD.
+
+  METHOD none.
+
+    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( zabaputil_cl_util_docx=>create( )->render( ) ).
+
+    cl_abap_unit_assert=>assert_false( lo_pkg->has( `word/header1.xml` ) ).
+    cl_abap_unit_assert=>assert_false( lo_pkg->has( `word/footer1.xml` ) ).
+
+  ENDMETHOD.
+
+  METHOD replaced.
+
+    cl_abap_unit_assert=>assert_char_cp(
+        act = zabaputil_cl_util_docx_pkg=>load( zabaputil_cl_util_docx=>create( )->header( `first` )->header( `second` )->render( )
+                                                )->get_text( `word/header1.xml` )
+        exp = `*>second<*` ).
+
+  ENDMETHOD.
+
+  METHOD a_template.
+
+    TYPES: BEGIN OF ty_s_data,
+             name TYPE string,
+           END OF ty_s_data.
+
+    " a document made here is a template: its header is filled too
+    DATA(lv_template) = zabaputil_cl_util_docx=>create( )->header( `Order for {NAME}, page {PAGE}` )->paragraph( `Dear {NAME},` )->render( ).
+    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( zabaputil_cl_util_docx=>fill( template = lv_template
+                                                                                   data     = VALUE ty_s_data( name = `Example AG` ) ) ).
+
+    cl_abap_unit_assert=>assert_char_cp( act = lo_pkg->get_text( `word/header1.xml` )
+                                         exp = `*>Order for Example AG, page <*<w:fldSimple w:instr=" PAGE ">*` ).
+    cl_abap_unit_assert=>assert_char_cp( act = lo_pkg->get_text( `word/document.xml` )
+                                         exp = `*>Dear Example AG,<*` ).
+
+  ENDMETHOD.
+
+ENDCLASS.
+
+
 CLASS ltcl_output IMPLEMENTATION.
 
   METHOD documents.
@@ -776,6 +880,17 @@ CLASS ltcl_output IMPLEMENTATION.
     INSERT VALUE #( name = `doc-image`
                     docx = lo_image->render( )
                     text = VALUE #( ( `A PNG of 30 x 15 mm:` ) ( `` ) ( `A JPEG of 20 mm:` ) ( `` ) ) ) INTO TABLE result.
+    DATA(lo_pages) = zabaputil_cl_util_docx=>create( ).
+    lo_pages->header( text      = `ACME GmbH - <b>Delivery note</b>`
+                      alignment = `right` ).
+    lo_pages->footer( text      = `Page {PAGE} of {PAGES}`
+                      alignment = `center` ).
+    lo_pages->paragraph( `First page.` ).
+    lo_pages->page_break( ).
+    lo_pages->paragraph( `Second page.` ).
+    INSERT VALUE #( name = `doc-header-footer`
+                    docx = lo_pages->render( )
+                    text = VALUE #( ( `First page.` ) ( `` ) ( `Second page.` ) ) ) INTO TABLE result.
     INSERT VALUE #( name = `doc-text`
                     docx = lo_doc->render( )
                     text = VALUE #( ( `Delivery note` ) ( `ACME GmbH` ) ( `Example AG` ) ( `Items` )

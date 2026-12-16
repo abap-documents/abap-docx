@@ -178,7 +178,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
   values formatted as 3.3 does by their type.
 - [x] **6.4 Lists.** `list( t_text )`, bulleted or numbered.
 - [x] **6.5 Images.** `image( content width height )`, PNG and JPEG.
-- [ ] **6.6 Headers and footers.** `header( text )`, `footer( text )` with the fields page and
+- [x] **6.6 Headers and footers.** `header( text )`, `footer( text )` with the fields page and
   number of pages.
 
 *Done when (each):* the document is accepted by the validators of 2.2 and its text is what the

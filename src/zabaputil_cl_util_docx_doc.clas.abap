@@ -28,6 +28,11 @@
 "! given in millimetres; without a size the image has its size in pixels
 "! at 96 dpi, with one of the two the other keeps the proportion.
 "!
+"! header( ) and footer( ) set the text of every page's header and footer;
+"! {PAGE} in it is the field of the page number, {PAGES} that of the number
+"! of pages (ECMA-376 Part 1, 17.16.5.44 and 17.16.5.42) - fields Word and
+"! LibreOffice show with the numbers of the page they are on.
+"!
 "! The methods that add content return the document, so that
 "! calls can follow each other: lo_doc->heading( `A` )->paragraph( `B` ).
 CLASS zabaputil_cl_util_docx_doc DEFINITION
@@ -56,6 +61,8 @@ CLASS zabaputil_cl_util_docx_doc DEFINITION
         ct_styles    TYPE string VALUE `application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml`,
         rel_styles   TYPE string VALUE `http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles`,
         rel_image     TYPE string VALUE `http://schemas.openxmlformats.org/officeDocument/2006/relationships/image`,
+        ct_header     TYPE string VALUE `application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml`,
+        ct_footer     TYPE string VALUE `application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml`,
         ct_numbering  TYPE string VALUE `application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml`,
         rel_numbering TYPE string VALUE `http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering`,
       END OF cs_part.
@@ -153,6 +160,34 @@ CLASS zabaputil_cl_util_docx_doc DEFINITION
       RAISING
         zabaputil_cx_util_docx_error.
 
+    "! Sets the header of every page.
+    "! @parameter text      | the text, with the markup of paragraph( ); {PAGE} and {PAGES} are fields
+    "! @parameter alignment | left (initial), center, right or justify
+    "! @parameter result    | the document
+    "! @raising zabaputil_cx_util_docx_error | the alignment is none of cs_alignment
+    METHODS header
+      IMPORTING
+        !text         TYPE clike
+        !alignment    TYPE clike OPTIONAL
+      RETURNING
+        VALUE(result) TYPE REF TO zabaputil_cl_util_docx_doc
+      RAISING
+        zabaputil_cx_util_docx_error.
+
+    "! Sets the footer of every page.
+    "! @parameter text      | the text, with the markup of paragraph( ); {PAGE} and {PAGES} are fields
+    "! @parameter alignment | left (initial), center, right or justify
+    "! @parameter result    | the document
+    "! @raising zabaputil_cx_util_docx_error | the alignment is none of cs_alignment
+    METHODS footer
+      IMPORTING
+        !text         TYPE clike
+        !alignment    TYPE clike OPTIONAL
+      RETURNING
+        VALUE(result) TYPE REF TO zabaputil_cl_util_docx_doc
+      RAISING
+        zabaputil_cx_util_docx_error.
+
     "! The document as DOCX.
     "! @parameter result | the bytes of the package
     "! @raising zabaputil_cx_util_docx_error | the ZIP cannot be written
@@ -193,6 +228,29 @@ CLASS zabaputil_cl_util_docx_doc DEFINITION
         !length       TYPE i
       RETURNING
         VALUE(result) TYPE i.
+
+    "! the paragraphs of the header and of the footer; empty when there is none
+    DATA mv_header TYPE string.
+    DATA mv_footer TYPE string.
+
+    "! The paragraph of a header or a footer: the runs of its text, the fields in it
+    CLASS-METHODS header_footer
+      IMPORTING
+        !text         TYPE string
+        !alignment    TYPE clike
+      RETURNING
+        VALUE(result) TYPE string
+      RAISING
+        zabaputil_cx_util_docx_error.
+
+    "! The value of w:jc for an alignment of cs_alignment; empty for left
+    CLASS-METHODS jc
+      IMPORTING
+        !alignment    TYPE clike
+      RETURNING
+        VALUE(result) TYPE string
+      RAISING
+        zabaputil_cx_util_docx_error.
 
     "! the lists, in their order: numbered or not; the index is the numId
     DATA mt_list TYPE STANDARD TABLE OF abap_bool WITH EMPTY KEY.
@@ -289,26 +347,84 @@ CLASS zabaputil_cl_util_docx_doc IMPLEMENTATION.
 
   METHOD paragraph.
 
-    DATA lv_jc TYPE string.
+    mv_body = mv_body && p( runs      = runs( |{ text }| )
+                            style     = condense( style )
+                            alignment = jc( alignment ) ).
+    result = me.
+
+  ENDMETHOD.
+
+  METHOD jc.
 
     CASE to_lower( condense( alignment ) ).
       WHEN `` OR cs_alignment-left.
-        lv_jc = ``.
+        result = ``.
       WHEN cs_alignment-center.
-        lv_jc = `center`.
+        result = `center`.
       WHEN cs_alignment-right.
-        lv_jc = `right`.
+        result = `right`.
       WHEN cs_alignment-justify.
-        lv_jc = `both`.
+        result = `both`.
       WHEN OTHERS.
         RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
           EXPORTING
             val = |DOCX_CREATE - the alignment { alignment } is none of left, center, right, justify|.
     ENDCASE.
-    mv_body = mv_body && p( runs      = runs( |{ text }| )
-                            style     = condense( style )
-                            alignment = lv_jc ).
+
+  ENDMETHOD.
+
+  METHOD header.
+
+    mv_header = header_footer( text      = |{ text }|
+                               alignment = alignment ).
     result = me.
+
+  ENDMETHOD.
+
+  METHOD footer.
+
+    mv_footer = header_footer( text      = |{ text }|
+                               alignment = alignment ).
+    result = me.
+
+  ENDMETHOD.
+
+  METHOD header_footer.
+
+    DATA lv_runs TYPE string.
+    DATA lv_from TYPE i.
+
+    " the text between the fields as runs, a field as w:fldSimple with its last value
+    DATA(lv_at) = 0.
+    DO.
+      DATA(lv_page) = find( val = text
+                            sub = `{PAGE}`
+                            off = lv_at ).
+      DATA(lv_pages) = find( val = text
+                             sub = `{PAGES}`
+                             off = lv_at ).
+      IF lv_page < 0 AND lv_pages < 0.
+        EXIT.
+      ENDIF.
+      DATA(lv_is_pages) = xsdbool( lv_page < 0 OR ( lv_pages >= 0 AND lv_pages < lv_page ) ).
+      DATA(lv_field) = COND i( WHEN lv_is_pages = abap_true THEN lv_pages ELSE lv_page ).
+      IF lv_field > lv_from.
+        lv_runs = lv_runs && runs( substring( val = text
+                                              off = lv_from
+                                              len = lv_field - lv_from ) ).
+      ENDIF.
+      lv_runs = lv_runs && COND string( WHEN lv_is_pages = abap_true
+                                        THEN `<w:fldSimple w:instr=" NUMPAGES "><w:r><w:t>1</w:t></w:r></w:fldSimple>`
+                                        ELSE `<w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple>` ).
+      lv_from = lv_field + COND i( WHEN lv_is_pages = abap_true THEN 7 ELSE 6 ).
+      lv_at = lv_from.
+    ENDDO.
+    IF lv_from < strlen( text ).
+      lv_runs = lv_runs && runs( substring( val = text
+                                            off = lv_from ) ).
+    ENDIF.
+    result = p( runs      = lv_runs
+                alignment = jc( alignment ) ).
 
   ENDMETHOD.
 
@@ -787,6 +903,10 @@ CLASS zabaputil_cl_util_docx_doc IMPLEMENTATION.
                                   THEN `<Default Extension="png" ContentType="image/png"/>` )
                   && COND string( WHEN line_exists( mt_image[ extension = `jpeg` ] )
                                   THEN `<Default Extension="jpeg" ContentType="image/jpeg"/>` )
+                  && COND string( WHEN mv_header IS NOT INITIAL
+                                  THEN |<Override PartName="/word/header1.xml" ContentType="{ cs_part-ct_header }"/>| )
+                  && COND string( WHEN mv_footer IS NOT INITIAL
+                                  THEN |<Override PartName="/word/footer1.xml" ContentType="{ cs_part-ct_footer }"/>| )
                   && `</Types>`.
     DATA(lv_rels) = lc_declaration
                  && |<Relationships xmlns="{ zabaputil_cl_util_docx_pkg=>ns_relationships }">|
@@ -802,6 +922,14 @@ CLASS zabaputil_cl_util_docx_doc IMPLEMENTATION.
                       && |<Relationship Id="rIdImage{ sy-tabix }" Type="{ cs_part-rel_image }"|
                       && | Target="media/image{ sy-tabix }.{ ls_image-extension }"/>|.
     ENDLOOP.
+    IF mv_header IS NOT INITIAL.
+      lv_document_rels = |{ lv_document_rels }<Relationship Id="rIdHeader" Type="{ zabaputil_cl_util_docx_tpl=>cs_rel-header }"|
+                      && | Target="header1.xml"/>|.
+    ENDIF.
+    IF mv_footer IS NOT INITIAL.
+      lv_document_rels = |{ lv_document_rels }<Relationship Id="rIdFooter" Type="{ zabaputil_cl_util_docx_tpl=>cs_rel-footer }"|
+                      && | Target="footer1.xml"/>|.
+    ENDIF.
     lv_document_rels = lv_document_rels && `</Relationships>`.
     " a body holds a paragraph at least, as one Word writes does
     DATA(lv_body) = COND string( WHEN mv_body IS INITIAL THEN `<w:p/>` ELSE mv_body ).
@@ -824,6 +952,16 @@ CLASS zabaputil_cl_util_docx_doc IMPLEMENTATION.
             ( name = `word/document.xml`            content = utf8( lv_document ) )
             ( name = `word/_rels/document.xml.rels` content = utf8( lv_document_rels ) )
             ( name = `word/styles.xml`              content = utf8( lc_declaration && styles( ) ) ) ).
+    DATA(lv_namespaces) = |xmlns:w="{ zabaputil_cl_util_docx_tpl=>ns_main }"|
+                       && ` xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"`.
+    IF mv_header IS NOT INITIAL.
+      INSERT VALUE #( name    = `word/header1.xml`
+                      content = utf8( |{ lc_declaration }<w:hdr { lv_namespaces }>{ mv_header }</w:hdr>| ) ) INTO TABLE lt_file.
+    ENDIF.
+    IF mv_footer IS NOT INITIAL.
+      INSERT VALUE #( name    = `word/footer1.xml`
+                      content = utf8( |{ lc_declaration }<w:ftr { lv_namespaces }>{ mv_footer }</w:ftr>| ) ) INTO TABLE lt_file.
+    ENDIF.
     LOOP AT mt_image INTO ls_image.
       INSERT VALUE #( name    = |word/media/image{ sy-tabix }.{ ls_image-extension }|
                       content = ls_image-content ) INTO TABLE lt_file.
@@ -848,6 +986,8 @@ CLASS zabaputil_cl_util_docx_doc IMPLEMENTATION.
 
     " A4: 210 x 297 mm in twentieths of a point; margins of 2.5 cm
     result = `<w:sectPr>`
+          && COND string( WHEN mv_header IS NOT INITIAL THEN `<w:headerReference w:type="default" r:id="rIdHeader"/>` )
+          && COND string( WHEN mv_footer IS NOT INITIAL THEN `<w:footerReference w:type="default" r:id="rIdFooter"/>` )
           && `<w:pgSz w:w="11906" w:h="16838"/>`
           && `<w:pgMar w:top="1417" w:right="1417" w:bottom="1417" w:left="1417" w:header="709" w:footer="709" w:gutter="0"/>`
           && `</w:sectPr>`.
