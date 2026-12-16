@@ -74,7 +74,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
 - [x] **0.5 `AGENTS.md` and `CLAUDE.md`.** `AGENTS.md` is the single source of truth: what the
   repository is, the classes, the rules above, build and validation, the decisions taken.
   `CLAUDE.md` only points to it.
-- [ ] **0.6 Test files.** `test/` holds the templates and documents the tests read, with a list
+- [x] **0.6 Test files.** `test/` holds the templates and documents the tests read, with a list
   of what each is for. Start with files written by hand as XML and zipped by a script: a
   paragraph with one placeholder, the same placeholder split into three pieces with different
   formatting attributes, a table with a row to repeat.

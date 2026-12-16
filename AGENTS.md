@@ -79,9 +79,20 @@ npm run lint:cloud            # ABAP Cloud
 npm run rename                # the prefix swap: zabaputil_<type>_util_ -> znamespace_<type>_, 0 issues
 npm run auto_transpile        # ABAP -> JS
 npm run unit                  # the unit tests in Node.js
-npm test                      # all of the above
+npm test                      # all of the above, and the test files in step
+npm run test-files            # test/files/*/ into test/*.docx and into the test classes
 npm run downport              # rewrites src/ to 7.02 syntax - never commit the result
 ```
+
+**Test files.** The documents the unit tests read are under `test/` (see `test/README.md`):
+written by hand as XML parts in `test/files/<name>/` and zipped by `npm run test-files`
+(`.github/scripts/test-files.mjs`) into `test/<name>.docx`; the documents saved by Word go
+to `test/word/`. An ABAP unit test cannot read a file of the repository (abapGit installs
+`src/` only), so the script writes every document, base64 encoded, into each test class
+that holds the lines `" BEGIN GENERATED` and `" END GENERATED` (`files=word` behind BEGIN
+GENERATED takes those of `test/word/`). `npm test` fails when a `.docx` does not hold its
+folder or a test class differs. Never change a `.docx` of `test/` or a generated block by
+hand.
 
 `npm run downport` rewrites `src/` in place: run it on a copy, or restore `src/` with git
 afterwards.
@@ -129,9 +140,30 @@ transpiler - not that a system activates it. Say which checks ran.
 
 Choices TODO.md left open, and what was taken.
 
+- **Test files (0.6)**: each hand-written document is a folder of XML parts, so a change
+  is a readable diff; the `.docx` beside it is committed too, so that a person can open
+  it. The script zips with deflate and a fixed time stamp; `--check` compares the
+  inflated entries with the folder, not the bytes, so another zlib does not fail it. The
+  documents reach the tests base64 encoded (`conv_decode_x_base64` of the context class).
 - **Placeholder of task 0.1**: the facade itself, with a constant `product` (a constant
   called `name` does not transpile - it clashes with the `name` of a JavaScript class).
 
 ## Where the identifiers come from
 
-- (none yet)
+ECMA-376, 5th edition: Part 1 (2016), Part 2 (Open Packaging Conventions, 2021), Part 4
+(Transitional Migration Features, 2016), as published by Ecma International. Word writes
+the Transitional form; Part 1 names the Strict identifiers, Part 4 those of Transitional.
+
+- **Content types stream** namespace `http://schemas.openxmlformats.org/package/2006/content-types`:
+  Part 2, `opc-contentTypes.xsd`.
+- **Relationships** namespace `http://schemas.openxmlformats.org/package/2006/relationships`
+  and the content type `application/vnd.openxmlformats-package.relationships+xml`: Part 2,
+  6.5.2.1.
+- **Main document**: the content type
+  `application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml` - Part
+  1, 11.3.10; the namespace `http://schemas.openxmlformats.org/wordprocessingml/2006/main`
+  and the relationship type
+  `http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument` -
+  Part 4, 9.2.10 (Transitional).
+- **Page size A4** of the test files (`w:pgSz w:w="11906" w:h="16838"`): 210 x 297 mm in
+  twentieths of a point (Part 1, 17.6.13).
