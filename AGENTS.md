@@ -192,6 +192,16 @@ Choices TODO.md left open, and what was taken.
   own relationships part and every internal relationship of another part whose target
   resolves to it; an external relationship with the same text as target stays.
   `[Content_Types].xml` cannot be removed. `set_text( )` writes UTF-8.
+- **Create (6.1)**: `zabaputil_cl_util_docx=>create( )` returns a new
+  `zabaputil_cl_util_docx_doc`; `render( )` writes the package from scratch with the
+  context's `zip_pack`: `[Content_Types].xml`, `_rels/.rels`, `word/document.xml`, its
+  relationships and `word/styles.xml` - the parts a later task needs (numbering, headers,
+  images) only when they are used. The page is A4 with margins of 2.5 cm (1417 twips). The
+  styles have the ids `Normal`, `Title`, `Heading1` to `Heading3`, `ListParagraph` and
+  `TableGrid` (with `TableNormal`, `DefaultParagraphFont`) and the names Word gives them
+  (`heading 1`, `Table Grid`); the font is Arial at 11 pt, named in the document defaults -
+  a font every system that shows a document has a substitute for. No font is embedded. An
+  empty body gets one empty paragraph, as a document Word writes has.
 - **Properties (5.4)**: `properties( )` of the reader reads `dc:title`, `dc:creator`,
   `dcterms:created` and `dcterms:modified` of the core properties part the package
   relationship `core-properties` names (Part 2, 8.2), by their local names; the dates go

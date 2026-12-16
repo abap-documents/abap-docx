@@ -166,7 +166,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
 
 ## 6 - Create
 
-- [ ] **6.1 `zabaputil_cl_util_docx=>create( )`** returns `zabaputil_cl_util_docx_doc`; its
+- [x] **6.1 `zabaputil_cl_util_docx=>create( )`** returns `zabaputil_cl_util_docx_doc`; its
   `render( )` returns a valid, empty document with the page size A4 and the styles `Normal`,
   `Heading 1` to `Heading 3`, `Title` and a table style - all defined in the document itself,
   with a font every system has a substitute for.

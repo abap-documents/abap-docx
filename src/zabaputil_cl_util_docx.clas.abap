@@ -1,7 +1,7 @@
 "! <p class="shorttext synchronized">docx - fill, create and read Word documents</p>
 "! The facade of the DOCX classes: fill( ) fills a template, read( ) tells
-"! what is in a document, set_properties( ) sets its core properties;
-"! create( ) follows.
+"! what is in a document, set_properties( ) sets its core properties,
+"! create( ) starts a new document without a template.
 CLASS zabaputil_cl_util_docx DEFINITION
   PUBLIC
   FINAL
@@ -40,6 +40,12 @@ CLASS zabaputil_cl_util_docx DEFINITION
         VALUE(result) TYPE REF TO zabaputil_cl_util_docx_tpl
       RAISING
         zabaputil_cx_util_docx_error.
+
+    "! A new document without a template - see zabaputil_cl_util_docx_doc.
+    "! @parameter result | the document: add its content, then render( )
+    CLASS-METHODS create
+      RETURNING
+        VALUE(result) TYPE REF TO zabaputil_cl_util_docx_doc.
 
     "! Opens a document for reading - see zabaputil_cl_util_docx_reader.
     "! @parameter val    | the DOCX
@@ -219,6 +225,12 @@ CLASS zabaputil_cl_util_docx IMPLEMENTATION.
             && substring( val = xml
                           off = ls_close-offset ).
     ENDIF.
+
+  ENDMETHOD.
+
+  METHOD create.
+
+    result = NEW #( ).
 
   ENDMETHOD.
 
