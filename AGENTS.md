@@ -15,6 +15,7 @@ code, comments, commit messages, documentation.
 | Template | `zabaputil_cl_util_docx_tpl` | Placeholders, repeating, conditions |
 | Document | `zabaputil_cl_util_docx_doc` | A new document |
 | Reader | `zabaputil_cl_util_docx_reader` | Text, tables, placeholders, properties |
+| Sample | `zabaputil_cl_util_docx_demo` | A template built by the classes, its data, the filled document |
 | Context | `zabaputil_cl_util_docx_context` | Copy of the context class of abap-util/technical-api |
 | Exception | `zabaputil_cx_util_docx_error` | Copy of the exception of abap-util/technical-api |
 
@@ -120,8 +121,9 @@ writes) and Part 2 (packaging) - after the rules of Markup Compatibility (Part 3
 that must be unique in a document (drawings, bookmarks), and the paragraphs and tables of
 the body read back with python-docx and compared with `<name>.txt` or with the text of
 `<name>.in.docx`. Then LibreOffice converts every document to PDF headless; one it cannot
-convert fails. Every run also hands the checks five documents broken on purpose
-(`.github/scripts/docx-broken.py`: schema, text, ids, package, a ZIP cut off) and fails
+convert fails. Every run also hands the checks six documents broken on purpose
+(`.github/scripts/docx-broken.py`: schema, text, ids, package, properties, a ZIP cut
+off) and fails
 unless every one is rejected. Each tool is downloaded at a pinned version with its sha256:
 the zips of ECMA-376 Part 2 and Part 4 from ecma-international.org, `xml.xsd` from
 w3.org, LibreOffice 26.2.7.3 from the archive of The Document Foundation (unpacked, not
@@ -191,6 +193,102 @@ Choices TODO.md left open, and what was taken.
   own relationships part and every internal relationship of another part whose target
   resolves to it; an external relationship with the same text as target stays.
   `[Content_Types].xml` cannot be removed. `set_text( )` writes UTF-8.
+- **The sample (7.2)**: `zabaputil_cl_util_docx_demo` has three static methods -
+  `template( )` (a delivery note built with `create( )`: header, footer with the page
+  fields, an address with line breaks, a date, a title, a table of one row of placeholders
+  that `{#T_ITEMS}` ... `{/T_ITEMS}` repeat, a condition), `data( )` (made-up data, `ACME
+  GmbH` to `Example AG`) and `document( )` (the one filled with the other). It implements
+  no interface of the system to be run from a development tool - that would be an SAP API
+  in a class; a caller saves the bytes.
+- **Headers and footers (6.6)**: `header( text alignment )` and `footer( text alignment )`
+  set one default header and footer for every page (`word/header1.xml`, `word/footer1.xml`,
+  relationships `rIdHeader`, `rIdFooter`, referenced from the `w:sectPr`); a second call
+  replaces the text. `{PAGE}` and `{PAGES}` in the text become the simple fields `PAGE`
+  and `NUMPAGES` (Part 1, 17.16.5.44 and .42) with `1` as their last value; the rest is
+  text with markup. They are converted when the document is made, so that a template
+  made here can still carry placeholders for `fill( )` in its header. The alignment takes
+  the values of `paragraph( )`.
+- **Images (6.5)**: `image( content width height )` puts an inline drawing (`wp:inline`)
+  into a paragraph of its own. PNG and JPEG are told by their first bytes; their size in
+  pixels is read from the header chunk of a PNG and from the start of frame of a JPEG.
+  Width and height are millimetres (`ty_mm`), written as EMU (36000 a millimetre); without
+  either the image has its pixels at 96 dpi (9525 EMU a pixel), with one of them the other
+  keeps the proportion. The image goes to `word/media/image<n>.png` (or `.jpeg`) with the
+  relationship `rIdImage<n>` and `wp:docPr id` n; the content types come as Defaults of the
+  extensions. Other bytes raise.
+- **Lists (6.4)**: `list( t_text numbered )` writes a paragraph per text with the style
+  `ListParagraph` and a `w:numPr`. `word/numbering.xml` (with its content type and
+  relationship) is written only when the document has a list: two abstract definitions of
+  one level - a bullet (U+2022, written as the character reference `&#8226;`, so that the
+  source holds ASCII only) and decimal `%1.` - and a `w:num` per list; a numbered list has
+  a `w:startOverride` of 1, so that every numbered list starts at 1. An empty list adds
+  nothing.
+- **Tables (6.3)**: `table( data titles widths alignments )`. The columns are the
+  components of the row type (`rtti_get_t_attri_by_any`); a component that is a structure,
+  a table or a reference is left out; rows without components (a `string_table`) give one
+  column. A value is shown as `conv_get_text_by_user` shows a date, a time or a number - the
+  rule of the formats date, time and number of 3.3 without decimals given; any other value
+  as `|{ value }|`, never read as markup, a line feed a line break. Widths are millimetres
+  (`ty_mm`, one decimal), written as twips; columns without a width share the 160 mm
+  between the margins. A number is aligned right, any other value left, unless
+  `alignments` says left, center or right for the column. Titles give a bold header row
+  marked `w:tblHeader` (repeated on every page). The table has the style `TableGrid`. No
+  rows and no titles add nothing; a body that ends with a table gets an empty paragraph
+  behind it.
+- **Text (6.2)**: `paragraph( text alignment style )`, `heading( text level )` and
+  `page_break( )` return the document, so that calls can be chained. Alignment is `left`,
+  `center`, `right` or `justify` (written as `both`), case-insensitive; any other raises.
+  The style is a style id (`cs_style`) and is written as it is given. A level below 1 is
+  1, above 3 is 3. The markup is that of abap-pdf's forms: `<b>`, `<i>`, `<u>` and their
+  ends, nested, counted (an end without its start is ignored), `<br>`, `<br/>` and a line
+  feed for a line break (`w:br` in a run of its own); a `<` of anything else is text.
+  Every `w:t` is written with `xml:space="preserve"`.
+- **Create (6.1)**: `zabaputil_cl_util_docx=>create( )` returns a new
+  `zabaputil_cl_util_docx_doc`; `render( )` writes the package from scratch with the
+  context's `zip_pack`: `[Content_Types].xml`, `_rels/.rels`, `word/document.xml`, its
+  relationships and `word/styles.xml` - the parts a later task needs (numbering, headers,
+  images) only when they are used. The page is A4 with margins of 2.5 cm (1417 twips). The
+  styles have the ids `Normal`, `Title`, `Heading1` to `Heading3`, `ListParagraph` and
+  `TableGrid` (with `TableNormal`, `DefaultParagraphFont`) and the names Word gives them
+  (`heading 1`, `Table Grid`); the font is Arial at 11 pt, named in the document defaults -
+  a font every system that shows a document has a substitute for. No font is embedded. An
+  empty body gets one empty paragraph, as a document Word writes has.
+- **Properties (5.4)**: `properties( )` of the reader reads `dc:title`, `dc:creator`,
+  `dcterms:created` and `dcterms:modified` of the core properties part the package
+  relationship `core-properties` names (Part 2, 8.2), by their local names; the dates go
+  through `time_get_stampl_by_iso` into a `timestamp` (UTC) and stay initial when they
+  cannot be read. `zabaputil_cl_util_docx=>set_properties( docx properties )` writes the
+  fields that are not initial: an element there gets the new text, a missing one is put in
+  before the end of the root with its namespace declared on it (`xsi:type="dcterms:W3CDTF"`
+  for the dates, written by `time_get_iso_by_stamp`); a package without the part gets
+  `docProps/core.xml` with its content type and relationship. The type is
+  `zabaputil_cl_util_docx_reader=>ty_s_properties`. The workflow compares title and author
+  with python-docx where a test names them (`<name>.props`).
+- **Placeholders (5.3)**: `placeholders( )` reads the parts `fill( )` fills, each after
+  `zabaputil_cl_util_docx_tpl=>join( )`, in the order of the parts and of their text. A
+  placeholder is listed once per name, format, kind and table, with its name as written
+  (`CUSTOMER-NAME`), its format behind the first colon (`amount:WAERS`) and its kind:
+  `value`, `repeat` (`{#..}`), `condition` (`{?..}` and `{!..}`) or `image` (a picture whose
+  alternative text is `{NAME}`). `table` is the name of the innermost repeat open where it
+  stands - for a repeat inside a repeat the outer table. An end marker is no name; one
+  without its start closes nothing.
+- **Tables (5.2)**: `tables( )` takes the `w:tbl` of the body (also in a content control)
+  as a table of rows (`ty_t_table`), a row as a `string_table` of cells. The text of a cell
+  is that of its paragraphs with a line feed between two; a table inside a cell is not
+  read into it. A cell with `w:gridSpan` n gives its text and n - 1 empty cells; a cell with
+  `w:vMerge` other than `restart` is empty - the text stands once, in the cell that starts
+  the merge.
+- **Reading (5.1)**: `zabaputil_cl_util_docx=>read( )` returns the reader. A paragraph of
+  the body is a `w:p` that stands in `w:body`, also inside a content control (`w:sdt`) of
+  the body; paragraphs of tables, text boxes, headers and notes are not. Its text is the
+  text of its `w:t` (references resolved), a `w:tab` a tab character, a `w:br` or `w:cr` a
+  line feed; text boxes inside it and deleted text (`w:delText`) are no part of it. The
+  style is the name `styles.xml` gives the `w:pStyle` (as written there: Word writes
+  `heading 1`), for a paragraph without one the name of the default paragraph style, for
+  an id `styles.xml` does not have the id. `text( )` joins the paragraphs with a line
+  feed. The tree of the tags (`xml_nodes( )`) and the prefix of a namespace
+  (`xml_prefix( )`) moved from the template class into the package class for that, and
+  both classes use them.
 - **The XML scanner (1.1)**: the classes never rebuild a document from what was parsed
   (rule 5), so they work on the text: `zabaputil_cl_util_docx_pkg=>xml_tags( )` returns
   every tag with its offset, length, name and kind (open, close, empty, other), and
@@ -198,6 +296,20 @@ Choices TODO.md left open, and what was taken.
   because the names are fixed and the package is the class every other one uses; it is
   not an XML parser - it does not check that the document is well-formed beyond tags
   that are not closed.
+- **Images (4.1)**: a picture is a `w:drawing` whose `wp:docPr` has the alternative text
+  (`descr`) `{NAME}`; the value must be an `xstring`. PNG and JPEG are told by their first
+  bytes (`89 50 4E 47 0D 0A 1A 0A`, `FF D8 FF`); any other value, a value that is no
+  `xstring` and a name without a component leave the picture and list `{NAME}` in
+  `missing( )`. The image goes into `media/image_filled<n>.png` (or `.jpeg`) beside the part
+  being filled, with a relationship of the type `image` of that part; every `r:embed` of
+  the drawing points to it, `wp:extent` and the rest of the drawing stay as they are, and
+  `descr` is emptied. An initial value removes the `w:drawing`, and its run when the run
+  held nothing else. The image of the template and its relationship stay. VML pictures
+  (`v:imagedata`) are not filled.
+- **Images in a repeat (4.2)**: no code of its own - the pictures of a block are filled
+  with the rest of a copy, with the row as the innermost data, so every row gets a part of
+  its own (also when two rows hold the same bytes); the drawing ids of the copies are made
+  unique by 3.8.
 - **Unique ids (3.8)**: after all parts are filled, the parts are read in order, and a
   drawing id (`wp:docPr/@id`, Part 1 20.4.2.5) or a bookmark id (`w:bookmarkStart/@w:id`,
   17.13.6.2) seen before gets the highest id in use plus one; the `w:bookmarkEnd` that
@@ -236,8 +348,8 @@ Choices TODO.md left open, and what was taken.
   `zabaputil_cl_util_docx_tpl=>fill( )`: `document( )` is the filled document, `missing( )`
   every placeholder that stays because the data has no value for it - no component, a
   value that does not fit its format, a format the class does not know - once, as it is
-  written with its braces (`{UNKNOWN}`, `{TEXT:date}`), in the order of the parts and of
-  their text. `fill( )` returns `fill_with_log( )->document( )` and raises nothing for a
+  written with its braces (`{UNKNOWN}`, `{TEXT:date}`), in the order the filling meets
+  them: part by part, and in a part the content of a block before the text around it. `fill( )` returns `fill_with_log( )->document( )` and raises nothing for a
   missing name.
 - **Formats (3.3)**: `date`, `time`, `number[:decimals]`, `amount:currency` and
   `quantity:unit` - the formats the forms of abap-pdf know, with their rules, through

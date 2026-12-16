@@ -10,7 +10,8 @@ name: docx_validate
 #     Compatibility, the ids that must be unique in a document, and the
 #     paragraphs and tables of the body read back with python-docx and
 #     compared with the text the test expects (<name>.txt) or with the text
-#     of the document it was made from (<name>.in.docx);
+#     of the document it was made from (<name>.in.docx), and title and
+#     author of the core properties where the test names them (<name>.props);
 #   - LibreOffice, headless: every document converted to PDF - a document it
 #     cannot open fails.
 #

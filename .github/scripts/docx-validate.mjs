@@ -16,6 +16,8 @@
  *                    paragraph of the body, a table row as | cell | cell |
  *   <name>.in.docx   the document it was made from, when the tools must
  *                    read the same text in both (load and render alone)
+ *   <name>.props     the core properties the tools must read, a line each:
+ *                    title=..., author=... (where the class gives them)
  *
  *   node .github/scripts/docx-validate.mjs <folder>
  *
@@ -55,6 +57,8 @@ for (const file of fs.readdirSync(project).filter((f) => f.endsWith('.testclasse
     fs.writeFileSync(path.join(folder, `${name}.docx`), Buffer.from(doc.docx.get(), 'hex'));
     const text = doc.text.array().map((line) => line.get());
     if (text.length) fs.writeFileSync(path.join(folder, `${name}.txt`), `${text.join('\n')}\n`);
+    const props = doc.properties ? doc.properties.array().map((line) => line.get()) : [];
+    if (props.length) fs.writeFileSync(path.join(folder, `${name}.props`), `${props.join('\n')}\n`);
     if (doc.original.get()) fs.writeFileSync(path.join(folder, `${name}.in.docx`), Buffer.from(doc.original.get(), 'hex'));
     count++;
     console.log(`docx-validate: ${name}.docx (${file.replace('.testclasses.mjs', '')})`);

@@ -20,6 +20,8 @@ run `npm run test-files` - never change a `.docx` by hand.
 | `table-row.docx` | `Delivery note {NUMBER}`; a table of three columns with a header row and the row `{#T_ITEMS}{POSNR}` / `{MATNR}` / `{MENGE}{/T_ITEMS}` | A table row to repeat (3.5) |
 | `values.docx` | `{NUMBER}`, `{CUSTOMER-NAME}`, `{NAME}`, `{NOTE}` (bold) and `{ADDRESS}` in the body; `{NAME}` in a header, `{NUMBER}` in a footer, `{NAME}` in a footnote and in a text box (VML) | Values everywhere (3.2, 3.4) |
 | `picture-bookmark.docx` | A bookmark `top`; then `{#T_ITEMS}` / a paragraph with the bookmark `item` around `{MATNR}` and an inline picture (`word/media/image1.png`, a 4 x 4 PNG made for this repository) / `{/T_ITEMS}` | Ids that must stay unique in a repeat (3.8) |
+| `image.docx` | `Logo: ` and a picture with the alternative text `{LOGO}`; `{#T_ITEMS}` / `{MATNR} ` and a picture with the alternative text `{IMAGE}` / `{/T_ITEMS}`; the picture of both is the PNG of `picture-bookmark.docx` | Images in a template (4.1, 4.2) |
+| `read.docx` | A title (style `Title`), a heading of two runs, a paragraph with a tab and a break, a paragraph with a hyperlink and a text box; a table of 3 x 3 whose first row merges two cells (`gridSpan`) and whose first column merges two rows (`vMerge`); a paragraph in a content control (`w:sdt`); `styles.xml`; `docProps/core.xml` with title, author, created and changed | Reading (5.1 - 5.4) |
 
 Every hand-written document has the parts a document needs and nothing more:
 `[Content_Types].xml`, `_rels/.rels` and `word/document.xml` with the page size A4, and

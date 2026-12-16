@@ -11,6 +11,8 @@ its text beside it) it writes into <folder>:
   ids.docx       two bookmarks with the same id and name
   package.docx   a relationship to a part the package does not have
   cut.docx       the ZIP cut off after 400 bytes - LibreOffice cannot open it
+  properties.docx  the document as it is, with a .props that names a title it
+                 does not have
 
   python -I .github/scripts/docx-broken.py <document> <folder>
 """
@@ -51,11 +53,14 @@ def main(source, folder):
             lambda t: t.replace('</Relationships>',
                                 '<Relationship Id="rIdMissing" Type="urn:example:missing" Target="missing.xml"/>'
                                 '</Relationships>'))
+    shutil.copy(source, os.path.join(folder, 'properties.docx'))
+    with open(os.path.join(folder, 'properties.props'), 'w', encoding='utf-8') as f:
+        f.write('title=A title the document does not have\n')
     with open(source, 'rb') as f:
         data = f.read()
     with open(os.path.join(folder, 'cut.docx'), 'wb') as f:
         f.write(data[:400])
-    print(f'docx-broken: 5 documents in {folder}')
+    print(f'docx-broken: 6 documents in {folder}')
 
 
 if __name__ == '__main__':

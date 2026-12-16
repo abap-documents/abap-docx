@@ -201,6 +201,24 @@ CLASS zabaputil_cl_util_docx_context DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
+    "! Current UTC timestamp, long form
+    "! @parameter result | the current moment in UTC, as YYYYMMDDhhmmss with seven decimals
+    CLASS-METHODS time_get_timestampl
+      RETURNING
+        VALUE(result) TYPE timestampl.
+
+    "! Subtracts seconds from a timestamp.
+    "! Raises for a time stamp that is no valid point in time.
+    "! @parameter time    | the time stamp to go back from, e.g. of time_get_timestampl
+    "! @parameter seconds | the number of whole seconds to go back
+    "! @parameter result  | the time stamp that many seconds earlier
+    CLASS-METHODS time_subtract_seconds
+      IMPORTING
+        !time         TYPE timestampl
+        !seconds      TYPE i
+      RETURNING
+        VALUE(result) TYPE timestampl.
+
     "! Removes leading and trailing blanks and tabs - line breaks stay
     "! @parameter val    | the text, or any value that converts to a string; a string keeps its trailing blanks until here
     "! @parameter result | val without the blanks and tabs at both ends; the ones inside stay, a line break stays too
@@ -260,6 +278,44 @@ CLASS zabaputil_cl_util_docx_context DEFINITION
     CLASS-METHODS rtti_check_typekind_number
       IMPORTING
         val           TYPE clike
+      RETURNING
+        VALUE(result) TYPE abap_bool.
+
+    "! Adds seconds to a timestamp.
+    "! Raises for a time stamp that is no valid point in time.
+    "! @parameter time    | the time stamp to start from, e.g. of time_get_timestampl
+    "! @parameter seconds | the number of whole seconds to add
+    "! @parameter result  | the time stamp that many seconds later
+    CLASS-METHODS time_add_seconds
+      IMPORTING
+        !time         TYPE timestampl
+        !seconds      TYPE i
+      RETURNING
+        VALUE(result) TYPE timestampl.
+
+    "! Parses a date given as text in the format named (default YYYY-MM-DD).
+    "! Never raises. The result is not checked for a date that exists:
+    "! day 31 of month 02 comes back as it was written.
+    "! @parameter val    | the date as text; with separators it is read part by part (5.3.2024), a time behind it is ignored
+    "! @parameter format | the letters Y, M and D in upper case give the order and the lengths (YYYY, MM or M, DD or D - one letter reads one or two digits of a part); every other character is ignored
+    "! @parameter result | initial when the text has fewer digits than the format or a part longer than the format allows, and for a format without a year of four digits, a month and a day
+    CLASS-METHODS conv_string_to_date
+      IMPORTING
+        val           TYPE clike
+        format        TYPE clike DEFAULT `YYYY-MM-DD`
+      RETURNING
+        VALUE(result) TYPE d.
+
+    "! True if the text is a date of the calendar in the format named.
+    "! Never raises: whatever cannot be read as a date in this format is
+    "! abap_false.
+    "! @parameter val    | the date as text; with separators a day or a month may have one digit (`5.3.2024`), digits in one run are as many as the format has letters
+    "! @parameter format | the pattern of Y, M and D in upper case, e.g. `DD.MM.YYYY` or `YYYYMMDD`; any other character is a separator
+    "! @parameter result | abap_false for a day or a month the calendar does not have (30 February), for the year 0 and for a text that is no date
+    CLASS-METHODS check_is_date_valid
+      IMPORTING
+        val           TYPE clike
+        format        TYPE clike DEFAULT `YYYY-MM-DD`
       RETURNING
         VALUE(result) TYPE abap_bool.
 
@@ -564,6 +620,22 @@ CLASS zabaputil_cl_util_docx_context DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
+    "! A UTC time stamp as an ISO 8601 instant, `YYYY-MM-DDTHH:MM:SSZ` -
+    "! `0000-00-00T00:00:00Z` for an initial one and for one that is no
+    "! valid point in time. Statement for statement what
+    "! z2ui5_cl_ajson's lcl_abap_to_json=>format_timestamp does, because a
+    "! caller writes it into a document next to what ajson wrote
+    "! (z2ui5_cl_ui5_srv_model=>json_row): the two must not differ in a
+    "! single character, whatever the platform makes of an odd value.
+    "! Never raises: the return code of the conversion is not checked.
+    "! @parameter val    | the UTC time stamp in whole seconds, YYYYMMDDhhmmss
+    "! @parameter result | always 20 characters, e.g. 2026-11-23T14:05:09Z
+    CLASS-METHODS time_get_iso_by_stamp
+      IMPORTING
+        val           TYPE timestamp
+      RETURNING
+        VALUE(result) TYPE string.
+
     "! The decimals of a currency: TCURX on premise, I_Currency on ABAP
     "! Cloud - 2 for one the system does not list (SAP's rule: a currency
     "! without an entry has two).
@@ -589,6 +661,19 @@ CLASS zabaputil_cl_util_docx_context DEFINITION
         unit          TYPE clike
       RETURNING
         VALUE(result) TYPE i.
+
+    "! The UTC time stamp of a point in time in RFC 3339 / ISO 8601 form:
+    "! 2026-03-29T14:05:09Z, 2026-03-29T16:05:09.25+02:00.
+    "! Raises for a text of another form, for a date or time that does not
+    "! exist and for a text without zone - Z or an offset - because the
+    "! point in time is not known without one.
+    "! @parameter val    | the text; T or a blank between date and time, z for Z, an offset as +hh:mm, +hhmm or +hh, a fraction of up to seven digits (more are cut)
+    "! @parameter result | the time stamp in UTC, the fraction kept
+    CLASS-METHODS time_get_stampl_by_iso
+      IMPORTING
+        val           TYPE clike
+      RETURNING
+        VALUE(result) TYPE timestampl.
 
   PROTECTED SECTION.
 
@@ -1115,6 +1200,24 @@ CLASS zabaputil_cl_util_docx_context IMPLEMENTATION.
 
   ENDMETHOD.
 
+  METHOD time_get_timestampl.
+    GET TIME STAMP FIELD result.
+  ENDMETHOD.
+
+  METHOD time_subtract_seconds.
+
+    TRY.
+        result = cl_abap_tstmp=>subtractsecs( tstmp = time
+                                              secs  = seconds ).
+      CATCH cx_root INTO DATA(lx_root).
+        " what the class raises for a time stamp that is none
+        RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+          EXPORTING
+            previous = lx_root.
+    ENDTRY.
+
+  ENDMETHOD.
+
   METHOD unassign_data.
 
     FIELD-SYMBOLS <unassign> TYPE any.
@@ -1306,6 +1409,159 @@ CLASS zabaputil_cl_util_docx_context IMPLEMENTATION.
           OR `8`.
         result = abap_true.
     ENDCASE.
+
+  ENDMETHOD.
+
+  METHOD time_add_seconds.
+
+    TRY.
+        result = cl_abap_tstmp=>add( tstmp = time
+                                     secs  = seconds ).
+      CATCH cx_root INTO DATA(lx_root).
+        " what the class raises for a time stamp that is none
+        RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+          EXPORTING
+            previous = lx_root.
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD conv_string_to_date.
+
+    DATA lt_val_groups TYPE string_table.
+    DATA lt_fmt_groups TYPE string_table.
+    DATA lv_group      TYPE string.
+    DATA lv_index      TYPE i.
+
+    DATA(lv_val) = CONV string( val ).
+    DATA(lv_fmt) = CONV string( format ).
+
+    " the digits of the value, all of them and in their runs
+    DATA(lv_clean) = ``.
+    DATA(lv_i) = 0.
+    WHILE lv_i < strlen( lv_val ).
+      DATA(lv_c) = lv_val+lv_i(1).
+      IF lv_c >= `0` AND lv_c <= `9`.
+        lv_clean = lv_clean && lv_c.
+        lv_group = lv_group && lv_c.
+      ELSEIF lv_group IS NOT INITIAL.
+        INSERT lv_group INTO TABLE lt_val_groups.
+        CLEAR lv_group.
+      ENDIF.
+      lv_i = lv_i + 1.
+    ENDWHILE.
+    IF lv_group IS NOT INITIAL.
+      INSERT lv_group INTO TABLE lt_val_groups.
+      CLEAR lv_group.
+    ENDIF.
+
+    " the letters of the format, all of them and in runs of one letter
+    DATA(lv_fmt_clean) = ``.
+    lv_i = 0.
+    WHILE lv_i < strlen( lv_fmt ).
+      lv_c = lv_fmt+lv_i(1).
+      IF lv_c = `Y` OR lv_c = `M` OR lv_c = `D`.
+        lv_fmt_clean = lv_fmt_clean && lv_c.
+        IF lv_group IS NOT INITIAL AND lv_group(1) <> lv_c.
+          INSERT lv_group INTO TABLE lt_fmt_groups.
+          CLEAR lv_group.
+        ENDIF.
+        lv_group = lv_group && lv_c.
+      ELSEIF lv_group IS NOT INITIAL.
+        INSERT lv_group INTO TABLE lt_fmt_groups.
+        CLEAR lv_group.
+      ENDIF.
+      lv_i = lv_i + 1.
+    ENDWHILE.
+    IF lv_group IS NOT INITIAL.
+      INSERT lv_group INTO TABLE lt_fmt_groups.
+    ENDIF.
+
+    DATA(lv_year)  = ``.
+    DATA(lv_month) = ``.
+    DATA(lv_day)   = ``.
+
+    " a value written with separators is read by its parts, in the order
+    " the format names them: `5.3.2024` is the 5th of March, and a time
+    " behind the date (`5.3.2024 10:30`) is left out. Read digit by digit,
+    " the first value came out as an initial date and the second as the
+    " year 2410. A day or a month may have one digit, a year its full
+    " length; a part longer than the format allows is no date
+    IF lines( lt_val_groups ) > 1 AND lines( lt_val_groups ) >= lines( lt_fmt_groups ).
+      LOOP AT lt_fmt_groups REFERENCE INTO DATA(lr_fmt).
+        lv_index = lv_index + 1.
+        lv_group = lt_val_groups[ lv_index ].
+        DATA(lv_len) = strlen( lr_fmt->* ).
+        " one letter for the day or the month (`D.M.YYYY`, `M/D/YYYY`) is
+        " the format without leading zeros: its part has one or two digits,
+        " else the 15th and the months from October on were no date
+        DATA(lv_len_max) = lv_len.
+        IF lr_fmt->*(1) <> `Y` AND lv_len_max < 2.
+          lv_len_max = 2.
+        ENDIF.
+        IF strlen( lv_group ) > lv_len_max OR ( lr_fmt->*(1) = `Y` AND strlen( lv_group ) < lv_len ).
+          RETURN.
+        ENDIF.
+        WHILE strlen( lv_group ) < lv_len.
+          lv_group = `0` && lv_group.
+        ENDWHILE.
+        " a letter the format names twice (`DD.MM.YYYY HH:MM`) counts once
+        CASE lr_fmt->*(1).
+          WHEN `Y`.
+            IF lv_year IS INITIAL.
+              lv_year = lv_group.
+            ENDIF.
+          WHEN `M`.
+            IF lv_month IS INITIAL.
+              lv_month = lv_group.
+            ENDIF.
+          WHEN `D`.
+            IF lv_day IS INITIAL.
+              lv_day = lv_group.
+            ENDIF.
+        ENDCASE.
+      ENDLOOP.
+    ELSE.
+
+      " fewer digits than the format asks for: no date, instead of reading
+      " behind the end of the value
+      IF strlen( lv_clean ) < strlen( lv_fmt_clean ).
+        RETURN.
+      ENDIF.
+
+      DATA(lv_pos) = 0.
+      lv_i = 0.
+      WHILE lv_i < strlen( lv_fmt_clean ).
+        lv_c = lv_fmt_clean+lv_i(1).
+        CASE lv_c.
+          WHEN `Y`.
+            lv_year = lv_year && lv_clean+lv_pos(1).
+          WHEN `M`.
+            lv_month = lv_month && lv_clean+lv_pos(1).
+          WHEN `D`.
+            lv_day = lv_day && lv_clean+lv_pos(1).
+        ENDCASE.
+        lv_pos = lv_pos + 1.
+        lv_i = lv_i + 1.
+      ENDWHILE.
+
+    ENDIF.
+
+    " the date field is year, month and day at fixed places: a month or a
+    " day of one digit (format `D.M.YYYY`) gets its zero, and a format
+    " without all three, or with a year of two digits, gives no date -
+    " joined as read, `5.3.2024` came out as the field `202435  `
+    IF strlen( lv_month ) = 1.
+      lv_month = `0` && lv_month.
+    ENDIF.
+    IF strlen( lv_day ) = 1.
+      lv_day = `0` && lv_day.
+    ENDIF.
+    IF strlen( lv_year ) <> 4 OR strlen( lv_month ) <> 2 OR strlen( lv_day ) <> 2.
+      RETURN.
+    ENDIF.
+
+    result = lv_year && lv_month && lv_day.
 
   ENDMETHOD.
 
@@ -1762,6 +2018,70 @@ CLASS zabaputil_cl_util_docx_context IMPLEMENTATION.
   " ========== Itab Extras ==========
 
   " ========== Validation Helpers ==========
+
+  METHOD check_is_date_valid.
+    DATA lv_date  TYPE d.
+    DATA lv_str   TYPE string.
+    DATA lv_year  TYPE i.
+    DATA lv_month TYPE i.
+    DATA lv_day   TYPE i.
+    DATA lv_max   TYPE i.
+    DATA lv_fmt   TYPE string.
+
+    " digits written in one run are the date and nothing else: one digit
+    " more than the format has letters (`202403151` for YYYYMMDD) is no
+    " date. conv_string_to_date reads the first eight and drops the rest,
+    " as it does with a time behind a date
+    lv_str = condense( CONV string( val ) ).
+    IF lv_str IS NOT INITIAL AND lv_str CO `0123456789`.
+      lv_fmt = format.
+      lv_max = count( val = lv_fmt
+                      sub = `Y` )
+             + count( val = lv_fmt
+                      sub = `M` )
+             + count( val = lv_fmt
+                      sub = `D` ).
+      IF strlen( lv_str ) > lv_max.
+        RETURN.
+      ENDIF.
+    ENDIF.
+
+    TRY.
+        lv_date = conv_string_to_date( val    = val
+                                       format = format ).
+      CATCH cx_root.
+        RETURN.
+    ENDTRY.
+
+    " a date field takes any eight characters - `20240230` is as welcome as
+    " `20240229`, nothing checks the calendar on assignment. So the month
+    " and the day are checked here
+    lv_str = lv_date.
+    IF strlen( lv_str ) <> 8 OR lv_str CN `0123456789`.
+      RETURN.
+    ENDIF.
+    lv_year  = lv_str(4).
+    lv_month = lv_str+4(2).
+    lv_day   = lv_str+6(2).
+    IF lv_year < 1 OR lv_month < 1 OR lv_month > 12 OR lv_day < 1.
+      RETURN.
+    ENDIF.
+
+    CASE lv_month.
+      WHEN 4 OR 6 OR 9 OR 11.
+        lv_max = 30.
+      WHEN 2.
+        IF ( lv_year MOD 4 = 0 AND lv_year MOD 100 <> 0 ) OR lv_year MOD 400 = 0.
+          lv_max = 29.
+        ELSE.
+          lv_max = 28.
+        ENDIF.
+      WHEN OTHERS.
+        lv_max = 31.
+    ENDCASE.
+
+    result = xsdbool( lv_day <= lv_max ).
+  ENDMETHOD.
 
   " ========== Deep Comparison ==========
 
@@ -3264,6 +3584,23 @@ CLASS zabaputil_cl_util_docx_context IMPLEMENTATION.
 
   ENDMETHOD.
 
+  METHOD time_get_iso_by_stamp.
+
+    " the statements of ajson's format_timestamp, unchanged - the zone as
+    " a C(6) constant, the date and the time initial before the
+    " conversion, which leaves them alone for a time stamp it refuses
+    CONSTANTS lc_utc TYPE c LENGTH 6 VALUE 'UTC'.
+
+    DATA lv_date TYPE d.
+    DATA lv_time TYPE t.
+
+    CONVERT TIME STAMP val TIME ZONE lc_utc
+      INTO DATE lv_date TIME lv_time.
+
+    result = |{ lv_date+0(4) }-{ lv_date+4(2) }-{ lv_date+6(2) }T{ lv_time+0(2) }:{ lv_time+2(2) }:{ lv_time+4(2) }Z|.
+
+  ENDMETHOD.
+
   METHOD msg_get_rap_cause_value.
 
     " the name of an IF_ABAP_BEHV=>T_FAIL_CAUSE value to its base value;
@@ -3409,6 +3746,140 @@ CLASS zabaputil_cl_util_docx_context IMPLEMENTATION.
       ENDIF.
     ENDWHILE.
     result = lv_hex.
+
+  ENDMETHOD.
+
+  METHOD time_get_stampl_by_iso.
+
+    DATA lv_date     TYPE d.
+    DATA lv_time     TYPE t.
+    DATA lv_fraction TYPE string.
+    DATA lv_offset   TYPE i.
+    DATA lv_pos      TYPE i VALUE 19.
+
+    DATA(lv_val) = c_trim( val ).
+    DATA(lv_len) = strlen( lv_val ).
+    DATA(lv_error) = |TIME_GET_STAMPL_BY_ISO: { lv_val } is no point in time of the form YYYY-MM-DDThh:mm:ssZ|.
+
+    IF lv_len < 20.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+        EXPORTING
+          val = lv_error.
+    ENDIF.
+    DATA(lv_sep) = substring( val = lv_val
+                              off = 10
+                              len = 1 ).
+    DATA(lv_digits_date) = substring( val = lv_val
+                                      len = 4 ) && substring( val = lv_val
+                                                              off = 5
+                                                              len = 2 ) && substring( val = lv_val
+                                                                                      off = 8
+                                                                                      len = 2 ).
+    DATA(lv_digits_time) = substring( val = lv_val
+                                      off = 11
+                                      len = 2 ) && substring( val = lv_val
+                                                              off = 14
+                                                              len = 2 ) && substring( val = lv_val
+                                                                                      off = 17
+                                                                                      len = 2 ).
+    IF substring( val = lv_val off = 4 len = 1 ) <> `-`
+        OR substring( val = lv_val off = 7 len = 1 ) <> `-`
+        OR substring( val = lv_val off = 13 len = 1 ) <> `:`
+        OR substring( val = lv_val off = 16 len = 1 ) <> `:`
+        OR ( lv_sep <> `T` AND lv_sep <> `t` AND lv_sep <> ` ` )
+        OR lv_digits_date CN `0123456789`
+        OR lv_digits_time CN `0123456789`
+        OR check_is_date_valid( substring( val = lv_val
+                                           len = 10 ) ) = abap_false
+        OR lv_digits_time(2) > `23`
+        OR lv_digits_time+2(2) > `59`
+        OR lv_digits_time+4(2) > `59`.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+        EXPORTING
+          val = lv_error.
+    ENDIF.
+    lv_date = lv_digits_date.
+    lv_time = lv_digits_time.
+
+    " the fraction: a dot or a comma and digits
+    DATA(lv_char) = substring( val = lv_val
+                               off = lv_pos
+                               len = 1 ).
+    IF lv_char = `.` OR lv_char = `,`.
+      lv_pos = lv_pos + 1.
+      DO.
+        IF lv_pos >= lv_len.
+          EXIT.
+        ENDIF.
+        lv_char = substring( val = lv_val
+                             off = lv_pos
+                             len = 1 ).
+        IF lv_char CN `0123456789`.
+          EXIT.
+        ENDIF.
+        lv_fraction = lv_fraction && lv_char.
+        lv_pos = lv_pos + 1.
+      ENDDO.
+      IF lv_fraction IS INITIAL.
+        RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+          EXPORTING
+            val = lv_error.
+      ENDIF.
+    ENDIF.
+
+    " the zone: Z, or an offset +hh:mm, +hhmm, +hh
+    DATA(lv_zone) = substring( val = lv_val
+                               off = lv_pos ).
+    IF lv_zone = `Z` OR lv_zone = `z`.
+      lv_offset = 0.
+    ELSEIF lv_zone IS INITIAL.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+        EXPORTING
+          val = |TIME_GET_STAMPL_BY_ISO: { lv_val } has no time zone - Z or an offset|.
+    ELSE.
+      DATA(lv_sign) = substring( val = lv_zone
+                                 len = 1 ).
+      DATA(lv_digits_zone) = replace( val  = substring( val = lv_zone
+                                                        off = 1 )
+                                      sub  = `:`
+                                      with = ``
+                                      occ  = 0 ).
+      IF ( lv_sign <> `+` AND lv_sign <> `-` )
+          OR lv_digits_zone CN `0123456789`
+          OR ( strlen( lv_digits_zone ) <> 2 AND strlen( lv_digits_zone ) <> 4 ).
+        RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+          EXPORTING
+            val = lv_error.
+      ENDIF.
+      IF strlen( lv_digits_zone ) = 2.
+        lv_digits_zone = lv_digits_zone && `00`.
+      ENDIF.
+      IF lv_digits_zone(2) > `23` OR lv_digits_zone+2(2) > `59`.
+        RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+          EXPORTING
+            val = lv_error.
+      ENDIF.
+      lv_offset = CONV i( lv_digits_zone(2) ) * 3600 + CONV i( lv_digits_zone+2(2) ) * 60.
+      IF lv_sign = `-`.
+        lv_offset = 0 - lv_offset.
+      ENDIF.
+    ENDIF.
+
+    result = |{ lv_date }{ lv_time }|.
+    IF lv_fraction IS NOT INITIAL.
+      result = result + CONV timestampl( |0.{ substring( val = lv_fraction
+                                                         len = nmin( val1 = 7
+                                                                     val2 = strlen( lv_fraction ) ) ) }| ).
+    ENDIF.
+
+    " local time = UTC + offset
+    IF lv_offset > 0.
+      result = time_subtract_seconds( time    = result
+                                      seconds = lv_offset ).
+    ELSEIF lv_offset < 0.
+      result = time_add_seconds( time    = result
+                                 seconds = 0 - lv_offset ).
+    ENDIF.
 
   ENDMETHOD.
 

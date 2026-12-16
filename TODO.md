@@ -145,40 +145,40 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
 
 ## 4 - Images in a template
 
-- [ ] **4.1 A picture with the alternative text `{NAME}`** is replaced by the image in the
+- [x] **4.1 A picture with the alternative text `{NAME}`** is replaced by the image in the
   component `NAME` (an `xstring`): the bytes go in as a new part with its relationship, the
   size of the picture in the template is kept, the alternative text is emptied. PNG and JPEG;
   the type is read from the first bytes. An initial value removes the picture.
-- [ ] **4.2 In a repeat**: every row gets its own image.
+- [x] **4.2 In a repeat**: every row gets its own image.
 
 ## 5 - Read
 
-- [ ] **5.1 `zabaputil_cl_util_docx=>read( xstring )`** returns the reader. `paragraphs( )`: the
+- [x] **5.1 `zabaputil_cl_util_docx=>read( xstring )`** returns the reader. `paragraphs( )`: the
   text of every paragraph of the body in order, with the name of its style. `text( )`: all of
   it as one string with line feeds.
-- [ ] **5.2 `tables( )`**: every table as rows of cells of text; merged cells give their text
+- [x] **5.2 `tables( )`**: every table as rows of cells of text; merged cells give their text
   once and empty cells for the rest.
-- [ ] **5.3 `placeholders( )`**: the names a template uses, each with its kind (value, repeat,
+- [x] **5.3 `placeholders( )`**: the names a template uses, each with its kind (value, repeat,
   condition, image) and, for one inside a repeat, the table it belongs to - after joining the
   pieces as 3.1 does.
-- [ ] **5.4 `properties( )`**: title, author, created, changed - and `set_properties( )` on the
+- [x] **5.4 `properties( )`**: title, author, created, changed - and `set_properties( )` on the
   facade for a document that is written.
 
 ## 6 - Create
 
-- [ ] **6.1 `zabaputil_cl_util_docx=>create( )`** returns `zabaputil_cl_util_docx_doc`; its
+- [x] **6.1 `zabaputil_cl_util_docx=>create( )`** returns `zabaputil_cl_util_docx_doc`; its
   `render( )` returns a valid, empty document with the page size A4 and the styles `Normal`,
   `Heading 1` to `Heading 3`, `Title` and a table style - all defined in the document itself,
   with a font every system has a substitute for.
-- [ ] **6.2 Text.** `paragraph( text )` with optional alignment and style, `heading( text level )`,
+- [x] **6.2 Text.** `paragraph( text )` with optional alignment and style, `heading( text level )`,
   `page_break( )`. Bold, italic and underline inside a text in the markup the forms of abap-pdf
   use (`<b>`, `<i>`, `<u>`).
-- [ ] **6.3 Tables.** `table( data )` for any internal table of flat rows: one column per
+- [x] **6.3 Tables.** `table( data )` for any internal table of flat rows: one column per
   component, a header row from optional column titles, optional widths and alignment, the
   values formatted as 3.3 does by their type.
-- [ ] **6.4 Lists.** `list( t_text )`, bulleted or numbered.
-- [ ] **6.5 Images.** `image( content width height )`, PNG and JPEG.
-- [ ] **6.6 Headers and footers.** `header( text )`, `footer( text )` with the fields page and
+- [x] **6.4 Lists.** `list( t_text )`, bulleted or numbered.
+- [x] **6.5 Images.** `image( content width height )`, PNG and JPEG.
+- [x] **6.6 Headers and footers.** `header( text )`, `footer( text )` with the fields page and
   number of pages.
 
 *Done when (each):* the document is accepted by the validators of 2.2 and its text is what the
@@ -186,7 +186,7 @@ test expects.
 
 ## 7 - Documentation
 
-- [ ] **7.1 README.** Replace the plan by the documentation of what exists: fill, create, read,
+- [x] **7.1 README.** Replace the plan by the documentation of what exists: fill, create, read,
   the placeholders, what is kept and what is not supported.
-- [ ] **7.2 A sample.** `zabaputil_cl_util_docx_demo`: a template built by the classes
+- [x] **7.2 A sample.** `zabaputil_cl_util_docx_demo`: a template built by the classes
   themselves, its data, and the filled document - to try the library without a file.

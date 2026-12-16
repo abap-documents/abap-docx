@@ -24,6 +24,9 @@ For every <name>.docx of a folder (written by .github/scripts/docx-validate.mjs)
             | cell | cell |; a line break in a paragraph or a cell is \\n, a tab
             \\t) - or, where <name>.in.docx is there, the lines of that
             document read the same way
+  properties  where <name>.props is there: the title and the author of the core
+            properties, read with python-docx, are those it names (title=...,
+            author=...)
 
   python -I .github/scripts/docx-check.py --schemas <folder> <folder of documents>
 
@@ -327,6 +330,14 @@ def check(path, schema, known):
                 want = expected[i] if i < len(expected) else '(none)'
                 mark = '  ' if have == want else '! '
                 errors.append(f'  {mark}line {i + 1}: read {have!r}, expected {want!r}')
+    if not errors and main and os.path.exists(path[:-5] + '.props'):
+        with open(path[:-5] + '.props', encoding='utf-8') as f:
+            want = dict(line.split('=', 1) for line in f.read().splitlines() if '=' in line)
+        core = Document(path).core_properties
+        have = {'title': core.title or '', 'author': core.author or ''}
+        for key, value in want.items():
+            if have.get(key) != value:
+                errors.append(f'the property {key} is {have.get(key)!r}, expected {value!r}')
     note = f'{validated} parts valid against the schemas' + (f', not validated (no schema): {", ".join(skipped)}' if skipped else '')
     return errors, note
 
