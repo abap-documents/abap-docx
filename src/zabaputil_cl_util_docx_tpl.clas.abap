@@ -16,6 +16,19 @@
 "! CUSTOMER. A value is escaped for XML; a line break in it becomes a line
 "! break of the document.
 "!
+"! After a colon a placeholder says how its value is shown to the user -
+"! with the rules and the method of the context class the forms of
+"! abap-pdf use (conv_get_text_by_user):
+"!   {BSTDK:date}  {UZEIT:time}  {RATE:number}  {RATE:number:2}
+"!   {NETWR:amount:WAERS}    the amount with the decimals and the code of
+"!                           the currency in the component WAERS
+"!   {MENGE:quantity:MEINS}  the quantity with the decimals and the unit
+"!                           in the component MEINS
+"! Instead of a component the currency or the unit may be written as it
+"! is: {NETWR:amount:EUR}. A placeholder with a format this class does not
+"! know, or with a value that is no date or time for date and time, stays
+"! as it is written.
+"!
 "! The class works on the text of the XML: it changes the document where a
 "! placeholder is and keeps everything else as it came in - an element or an
 "! attribute it does not know goes into the result unchanged.
@@ -136,6 +149,23 @@ CLASS zabaputil_cl_util_docx_tpl DEFINITION
       EXPORTING
         !text     TYPE string
         !found    TYPE abap_bool.
+
+    "! The value of the option of a format: the text of the component it
+    "! names (WAERS), else the option as it is written (EUR)
+    METHODS option_value
+      IMPORTING
+        !option       TYPE string
+        !contexts     TYPE ty_t_context
+      RETURNING
+        VALUE(result) TYPE string.
+
+    "! True when the value is a number of exactly len digits
+    CLASS-METHODS is_digits
+      IMPORTING
+        !val          TYPE any
+        !len          TYPE i
+      RETURNING
+        VALUE(result) TYPE abap_bool.
 
     "! The component at a path of the data: CUSTOMER-NAME; not bound when there is none
     CLASS-METHODS component
@@ -430,14 +460,93 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
       RETURN.
     ENDIF.
 
+    lv_option = condense( lv_option ).
     CASE to_lower( condense( lv_format ) ).
+
       WHEN ``.
         text = |{ <node> }|.
+
+      WHEN `date`.
+        " a date in a text or a number field is a date all the same, if it is
+        " one: eight digits
+        DATA lv_date TYPE d.
+        IF lv_kind <> `D` AND <node> IS NOT INITIAL AND is_digits( val = <node>
+                                                                   len = 8 ) = abap_false.
+          RETURN.
+        ENDIF.
+        lv_date = <node>.
+        text = zabaputil_cl_util_docx_context=>conv_get_text_by_user( lv_date ).
+
+      WHEN `time`.
+        DATA lv_time TYPE t.
+        IF lv_kind <> `T` AND is_digits( val = <node>
+                                         len = 6 ) = abap_false.
+          RETURN.
+        ENDIF.
+        lv_time = <node>.
+        text = zabaputil_cl_util_docx_context=>conv_get_text_by_user( lv_time ).
+
+      WHEN `number`.
+        DATA lv_decimals TYPE i.
+        lv_decimals = -1.
+        IF lv_option IS NOT INITIAL.
+          IF NOT lv_option CO `0123456789` OR strlen( lv_option ) > 2.
+            RETURN.
+          ENDIF.
+          lv_decimals = lv_option.
+        ENDIF.
+        text = zabaputil_cl_util_docx_context=>conv_get_text_by_user( val      = <node>
+                                                                     decimals = lv_decimals ).
+
+      WHEN `amount`.
+        DATA(lv_currency) = option_value( option   = lv_option
+                                          contexts = contexts ).
+        text = zabaputil_cl_util_docx_context=>conv_get_text_by_user( val      = <node>
+                                                                     currency = lv_currency ).
+        IF lv_currency IS NOT INITIAL AND text IS NOT INITIAL.
+          text = |{ text } { lv_currency }|.
+        ENDIF.
+
+      WHEN `quantity`.
+        DATA(lv_unit) = option_value( option   = lv_option
+                                      contexts = contexts ).
+        text = zabaputil_cl_util_docx_context=>conv_get_text_by_user( val  = <node>
+                                                                     unit = lv_unit ).
+        IF lv_unit IS NOT INITIAL AND text IS NOT INITIAL.
+          text = |{ text } { lv_unit }|.
+        ENDIF.
+
       WHEN OTHERS.
         " a format this class does not know: the placeholder stays
         RETURN.
+
     ENDCASE.
     found = abap_true.
+
+  ENDMETHOD.
+
+  METHOD option_value.
+
+    DATA lv_found TYPE abap_bool.
+
+    IF option IS INITIAL.
+      RETURN.
+    ENDIF.
+    value( EXPORTING name     = option
+                     contexts = contexts
+           IMPORTING text     = result
+                     found    = lv_found ).
+    IF lv_found = abap_false.
+      result = option.
+    ENDIF.
+    result = condense( result ).
+
+  ENDMETHOD.
+
+  METHOD is_digits.
+
+    DATA(lv_text) = condense( |{ val }| ).
+    result = xsdbool( strlen( lv_text ) = len AND lv_text CO `0123456789` ).
 
   ENDMETHOD.
 

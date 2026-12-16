@@ -118,7 +118,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
   replaced by the value of the component, escaped for XML. A line break in the value becomes a
   line break of the document. A name with a dash reaches a component of a nested structure
   (`{CUSTOMER-NAME}`).
-- [ ] **3.3 Formats.** `{NAME:date}`, `{NAME:time}`, `{NAME:amount:WAERS}`,
+- [x] **3.3 Formats.** `{NAME:date}`, `{NAME:time}`, `{NAME:amount:WAERS}`,
   `{NAME:quantity:MEINS}` and the others the forms of abap-pdf know, with the same rules -
   through the context method those forms use.
 - [ ] **3.4 Missing names.** A placeholder without a component stays as it is.

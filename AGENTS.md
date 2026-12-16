@@ -198,6 +198,15 @@ Choices TODO.md left open, and what was taken.
   because the names are fixed and the package is the class every other one uses; it is
   not an XML parser - it does not check that the document is well-formed beyond tags
   that are not closed.
+- **Formats (3.3)**: `date`, `time`, `number[:decimals]`, `amount:currency` and
+  `quantity:unit` - the formats the forms of abap-pdf know, with their rules, through
+  `conv_get_text_by_user` of the context class: a date in a text or number field is taken
+  when it is eight digits, a time when it is six; the currency or unit of the option is the
+  value of the component it names (innermost data first), else the option as written; an
+  amount or a quantity gets its code behind a blank. A value that is no date or time for
+  these formats, a `number` option that is no number of two digits at most, and a format
+  this class does not know leave the placeholder as it is. The tests compare with what
+  `conv_get_text_by_user` itself returns, so they hold for any user format.
 - **Values (3.2)**: `zabaputil_cl_util_docx_tpl=>fill( template data )` returns the
   filled template as an object (`document( )` is the DOCX) - the object `fill_with_log( )`
   of 3.4 returns; the facade's `fill( )` returns the DOCX. The parts filled: the main

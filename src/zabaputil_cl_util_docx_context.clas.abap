@@ -263,6 +263,13 @@ CLASS zabaputil_cl_util_docx_context DEFINITION
       RETURNING
         VALUE(result) TYPE abap_bool.
 
+    "! True if the system is ABAP Cloud - decided once by whether the classic DDIC can be described.
+    "! Never raises.
+    "! @parameter result | abap_true on ABAP Cloud, abap_false on a system with the classic DDIC
+    CLASS-METHODS check_abap_cloud
+      RETURNING
+        VALUE(result) TYPE abap_bool.
+
     " the system fields sy_get hands out, in the types SYST gives them
     TYPES:
       BEGIN OF ty_s_sy,
@@ -487,6 +494,101 @@ CLASS zabaputil_cl_util_docx_context DEFINITION
         val           TYPE clike
       RETURNING
         VALUE(result) TYPE string.
+
+    "! Rounds a number to a number of decimals (half up by default).
+    "! Never raises. UP rounds away from zero and DOWN toward zero;
+    "! HALF_UP and HALF_DOWN decide the tie by the absolute value, so
+    "! -2.5 gives -3 and -2.
+    "! @parameter val      | the number to round
+    "! @parameter decimals | the decimals to keep; 0 and any negative value round to a whole number
+    "! @parameter mode     | one of HALF_UP, HALF_DOWN, HALF_EVEN, UP, DOWN, CEILING, FLOOR, upper or lower case; any other name rounds half up
+    "! @parameter result   | the rounded number; 0 without a sign when it rounds to zero
+    CLASS-METHODS num_round
+      IMPORTING
+        val           TYPE decfloat34
+        decimals      TYPE i DEFAULT 0
+        mode          TYPE clike DEFAULT `HALF_UP`
+      RETURNING
+        VALUE(result) TYPE decfloat34.
+
+    "! Number of decimals of a currency.
+    "! Never raises: 2 for a currency without an entry and for an empty
+    "! key. The answer of currency_get_decimals - where the table cannot
+    "! be read, the decimals of its built-in ISO 4217 list.
+    "! @parameter val    | the currency key, upper or lower case
+    "! @parameter result | the decimals of TCURX, of I_Currency on ABAP Cloud; 2 when the currency has no entry
+    CLASS-METHODS cur_get_decimals
+      IMPORTING
+        val           TYPE clike
+      RETURNING
+        VALUE(result) TYPE i.
+
+    "! Converts an amount from the internal two-decimal form to the decimals of its currency.
+    "! Never raises: a currency the system does not list counts as two
+    "! decimals and leaves the amount unchanged.
+    "! @parameter val      | the amount as the database keeps it, with two decimals
+    "! @parameter currency | the currency key; read for its decimals only when decimals is negative; empty counts as two decimals
+    "! @parameter decimals | the decimals of the currency when the caller knows them; negative (default -1) reads them with cur_get_decimals
+    "! @parameter result   | val times 10 to the power of (2 - decimals); val unchanged for a currency with two decimals
+    CLASS-METHODS cur_amount_to_external
+      IMPORTING
+        val           TYPE decfloat34
+        currency      TYPE clike OPTIONAL
+        decimals      TYPE i DEFAULT -1
+      RETURNING
+        VALUE(result) TYPE decfloat34.
+
+    "! A value as the current user reads it: a date or a time in the
+    "! user's format (DATE = USER, TIME = USER), a number with the user's
+    "! separators (NUMBER = USER). With a currency the value is an amount
+    "! as the database keeps it (two decimals, cur_amount_to_external) and
+    "! is shown with the currency's decimals; with a unit a quantity is
+    "! shown with the unit's decimals, or without the zeros at its end
+    "! when the unit is not known. decimals overrides both. A text, or a
+    "! number of a type that is no number, comes back as it is, and so
+    "! does a number of more than 31 digits with its decimals.
+    "! Never raises. With a currency or a unit it reads their decimals
+    "! from the database (TCURX, else I_CURRENCY; T006, or
+    "! I_UNITOFMEASURE on ABAP Cloud).
+    "! @parameter val      | a date, a time, a number or a text holding a number; an initial date, an empty text or a text of blanks gives an empty result
+    "! @parameter currency | the currency key, upper or lower case; a currency the system does not list counts as two decimals
+    "! @parameter unit     | the unit of measure, upper or lower case; only used when no currency is given
+    "! @parameter decimals | the decimals to show, at most 14; negative (default -1): by the currency, by the unit, else as the value has
+    "! @parameter result   | the text; empty for an initial date, for an empty text and for a text of blanks
+    CLASS-METHODS conv_get_text_by_user
+      IMPORTING
+        val           TYPE any
+        currency      TYPE clike OPTIONAL
+        unit          TYPE clike OPTIONAL
+        decimals      TYPE i DEFAULT -1
+      RETURNING
+        VALUE(result) TYPE string.
+
+    "! The decimals of a currency: TCURX on premise, I_Currency on ABAP
+    "! Cloud - 2 for one the system does not list (SAP's rule: a currency
+    "! without an entry has two).
+    "! Never raises. Where the table cannot be read the decimals come
+    "! from a built-in ISO 4217 list: 0 for JPY, KRW and the like, 3 for
+    "! BHD, KWD and the like, else 2.
+    "! @parameter currency | the currency key, upper or lower case; an empty key gives 2
+    "! @parameter result   | the decimals; 2 when the currency has no entry
+    CLASS-METHODS currency_get_decimals
+      IMPORTING
+        currency      TYPE clike
+      RETURNING
+        VALUE(result) TYPE i.
+
+    "! The decimals a unit of measure is shown with: T006-DECAN on premise,
+    "! I_UnitOfMeasure on ABAP Cloud - -1 for a unit the system does not
+    "! list, or that cannot be read.
+    "! Never raises.
+    "! @parameter unit   | the internal unit key, upper or lower case; an empty key gives -1
+    "! @parameter result | the decimals for display; -1 when the unit is not known
+    CLASS-METHODS unit_get_decimals
+      IMPORTING
+        unit          TYPE clike
+      RETURNING
+        VALUE(result) TYPE i.
 
   PROTECTED SECTION.
 
@@ -739,6 +841,9 @@ CLASS zabaputil_cl_util_docx_context DEFINITION
 
     CLASS-DATA mt_attri_cache TYPE HASHED TABLE OF ty_s_attri_cache WITH UNIQUE KEY absolute_name.
 
+    CLASS-DATA gv_check_cloud TYPE abap_bool.
+    CLASS-DATA gv_check_cloud_cached TYPE abap_bool.
+
     " Guards uuid_get_c32 against re-entering itself through the exception it
     " raises (zabaputil_cx_util_docx_error reads a uuid for its full report).
     CLASS-DATA gv_uuid_failed TYPE abap_bool.
@@ -764,6 +869,14 @@ CLASS zabaputil_cl_util_docx_context DEFINITION
         it_tab        TYPE ANY TABLE
       RETURNING
         VALUE(result) TYPE ty_t_msg.
+
+    " the decimals of a currency by ISO 4217 - for a system whose currency
+    " table cannot be read
+    CLASS-METHODS currency_iso_decimals
+      IMPORTING
+        currency      TYPE string
+      RETURNING
+        VALUE(result) TYPE i.
 
     " codepage: the IANA name CL_ABAP_CONV_CODEPAGE takes; encoding: the
     " name or SAP code page number CL_ABAP_CONV_IN_CE takes. invalid is set
@@ -1673,6 +1786,24 @@ CLASS zabaputil_cl_util_docx_context IMPLEMENTATION.
   " ========== Background Job ==========
 
   " ========== Email ==========
+
+  METHOD check_abap_cloud.
+
+    IF gv_check_cloud_cached = abap_true.
+      result = gv_check_cloud.
+      RETURN.
+    ENDIF.
+
+    TRY.
+        cl_abap_typedescr=>describe_by_name( `T100` ).
+        gv_check_cloud = abap_false.
+      CATCH cx_root.
+        gv_check_cloud = abap_true.
+    ENDTRY.
+    gv_check_cloud_cached = abap_true.
+    result = gv_check_cloud.
+
+  ENDMETHOD.
 
   METHOD sy_get.
 
@@ -2769,6 +2900,305 @@ CLASS zabaputil_cl_util_docx_context IMPLEMENTATION.
         lv_off = lv_off + 1.
       ENDWHILE.
     ENDIF.
+
+  ENDMETHOD.
+
+  METHOD num_round.
+
+    DATA lv_factor TYPE decfloat34 VALUE 1.
+
+    DO decimals TIMES.
+      lv_factor = lv_factor * 10.
+    ENDDO.
+
+    DATA lv_sign TYPE decfloat34 VALUE 1.
+    IF val < 0.
+      lv_sign = -1.
+    ENDIF.
+
+    DATA(lv_abs) = val * lv_sign * lv_factor.
+    DATA lv_rounded TYPE decfloat34.
+    DATA lv_half TYPE decfloat34 VALUE '0.5'.
+    DATA(lv_mode) = to_upper( CONV string( mode ) ).
+
+    lv_rounded = trunc( lv_abs ).
+
+    DATA(lv_frac) = frac( lv_abs ).
+
+    CASE lv_mode.
+      WHEN `UP`.
+        IF lv_frac > 0.
+          lv_rounded = lv_rounded + 1.
+        ENDIF.
+      WHEN `DOWN`.
+        " truncation is already rounding toward zero
+      WHEN `CEILING`.
+        " toward plus infinity: away from zero for a positive value only
+        IF lv_frac > 0 AND lv_sign > 0.
+          lv_rounded = lv_rounded + 1.
+        ENDIF.
+      WHEN `FLOOR`.
+        " toward minus infinity: away from zero for a negative value only
+        IF lv_frac > 0 AND lv_sign < 0.
+          lv_rounded = lv_rounded + 1.
+        ENDIF.
+      WHEN `HALF_DOWN`.
+        IF lv_frac > lv_half.
+          lv_rounded = lv_rounded + 1.
+        ENDIF.
+      WHEN `HALF_EVEN`.
+        " the tie goes to the even neighbour
+        IF lv_frac > lv_half
+            OR ( lv_frac = lv_half AND frac( lv_rounded / 2 ) <> 0 ).
+          lv_rounded = lv_rounded + 1.
+        ENDIF.
+      WHEN OTHERS.
+        IF lv_frac >= lv_half.
+          lv_rounded = lv_rounded + 1.
+        ENDIF.
+    ENDCASE.
+
+    " no minus sign on a result that rounded to zero
+    IF lv_rounded = 0.
+      result = 0.
+      RETURN.
+    ENDIF.
+
+    result = lv_rounded * lv_sign / lv_factor.
+
+  ENDMETHOD.
+
+  METHOD cur_get_decimals.
+
+    " one answer to one question: this method had a read of its own that
+    " said two for every currency where the table cannot be read, while
+    " currency_get_decimals answers from ISO 4217 there (JPY 0, KWD 3)
+    result = currency_get_decimals( val ).
+
+  ENDMETHOD.
+
+  METHOD cur_amount_to_external.
+
+    DATA(lv_dec) = decimals.
+    IF lv_dec < 0.
+      lv_dec = cur_get_decimals( currency ).
+    ENDIF.
+
+    DATA lv_factor TYPE decfloat34 VALUE 1.
+
+    IF lv_dec < 2.
+      DO 2 - lv_dec TIMES.
+        lv_factor = lv_factor * 10.
+      ENDDO.
+      result = val * lv_factor.
+    ELSEIF lv_dec > 2.
+      DO lv_dec - 2 TIMES.
+        lv_factor = lv_factor * 10.
+      ENDDO.
+      result = val / lv_factor.
+    ELSE.
+      result = val * lv_factor.
+    ENDIF.
+
+  ENDMETHOD.
+
+  METHOD conv_get_text_by_user.
+
+    DATA lv_value    TYPE decfloat34.
+    DATA lv_rounded  TYPE decfloat34.
+    DATA lv_decimals TYPE i.
+    DATA lv_text     TYPE string.
+    DATA lr_number   TYPE REF TO data.
+
+    " typed numeric: the format NUMBER = is checked statically, not for TYPE any
+    FIELD-SYMBOLS <number> TYPE p.
+
+    DATA(lv_kind) = rtti_get_type_kind( val ).
+
+    IF lv_kind = cv_typedescr_typekind_date.
+      DATA lv_date TYPE d.
+      lv_date = val.
+      IF lv_date IS NOT INITIAL.
+        result = |{ lv_date DATE = USER }|.
+      ENDIF.
+      RETURN.
+    ENDIF.
+
+    IF lv_kind = cv_typedescr_typekind_time.
+      DATA lv_time TYPE t.
+      lv_time = val.
+      result = |{ lv_time TIME = USER }|.
+      RETURN.
+    ENDIF.
+
+    " a number, or a text that is one: what is no number stays as it is.
+    " A string of blanks is as empty as a text field of blanks - converted,
+    " it is the number 0 and was shown as `0`
+    IF lv_kind = cv_typedescr_typekind_char OR lv_kind = cv_typedescr_typekind_string.
+      lv_text = val.
+      IF lv_text CO ` `.
+        RETURN.
+      ENDIF.
+    ENDIF.
+    TRY.
+        lv_value = val.
+      CATCH cx_root.
+        result = |{ val }|.
+        RETURN.
+    ENDTRY.
+
+    lv_decimals = decimals.
+    IF currency IS NOT INITIAL.
+      lv_value = cur_amount_to_external( val      = lv_value
+                                         currency = currency ).
+      IF lv_decimals < 0.
+        lv_decimals = cur_get_decimals( currency ).
+      ENDIF.
+    ELSEIF unit IS NOT INITIAL AND lv_decimals < 0.
+      lv_decimals = unit_get_decimals( unit ).
+    ENDIF.
+
+    IF lv_decimals < 0.
+      " as many decimals as the value has, without the zeros at its end
+      lv_text = |{ lv_value }|.
+      DATA(lv_dot) = find( val = lv_text
+                           sub = `.` ).
+      lv_decimals = 0.
+      IF lv_dot >= 0 AND find( val = lv_text
+                               sub = `E` ) < 0.
+        lv_decimals = strlen( lv_text ) - lv_dot - 1.
+      ENDIF.
+    ENDIF.
+    IF lv_decimals > 14.
+      lv_decimals = 14.
+    ENDIF.
+
+    " a packed number of that many decimals: NUMBER = USER shows all of
+    " them, with the separators of the user. It has 31 digits: a number
+    " with more of them (20 digits and 14 decimals) does not fit and comes
+    " back as it is, instead of leaving as an overflow. Rounded into a
+    " variable of the same type first: an overflow while a RETURNING value
+    " is handed over to its target is a runtime error no CATCH reaches
+    CREATE DATA lr_number TYPE p LENGTH 16 DECIMALS lv_decimals.
+    ASSIGN lr_number->* TO <number>.
+    TRY.
+        lv_rounded = num_round( val      = lv_value
+                                decimals = lv_decimals ).
+        <number> = lv_rounded.
+        result = |{ <number> NUMBER = USER }|.
+      CATCH cx_root.
+        result = |{ lv_value }|.
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD currency_get_decimals.
+
+    DATA lr_row TYPE REF TO data.
+    FIELD-SYMBOLS <row>  TYPE any.
+    FIELD-SYMBOLS <comp> TYPE any.
+
+    result = 2.
+    DATA(lv_key) = to_upper( c_trim( currency ) ).
+    IF lv_key IS INITIAL.
+      RETURN.
+    ENDIF.
+
+    TRY.
+        IF check_abap_cloud( ) = abap_true.
+          DATA(lv_tab) = `I_CURRENCY`.
+        ELSE.
+          lv_tab = `TCURX`.
+        ENDIF.
+        CREATE DATA lr_row TYPE (lv_tab).
+        ASSIGN lr_row->* TO <row>.
+        IF check_abap_cloud( ) = abap_true.
+          SELECT SINGLE *
+            FROM (lv_tab)
+            WHERE currency = @lv_key
+            INTO CORRESPONDING FIELDS OF @<row>.
+        ELSE.
+          SELECT SINGLE *
+            FROM (lv_tab)
+            WHERE currkey = @lv_key
+            INTO CORRESPONDING FIELDS OF @<row>.
+        ENDIF.
+        IF sy-subrc <> 0.
+          RETURN.
+        ENDIF.
+        ASSIGN COMPONENT `DECIMALS` OF STRUCTURE <row> TO <comp>.
+        IF <comp> IS NOT ASSIGNED.
+          ASSIGN COMPONENT `CURRDEC` OF STRUCTURE <row> TO <comp>.
+        ENDIF.
+        IF <comp> IS ASSIGNED.
+          result = <comp>.
+        ENDIF.
+      CATCH cx_root.
+        " no table to read (not released, not there): ISO 4217
+        result = currency_iso_decimals( lv_key ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD currency_iso_decimals.
+
+    CASE currency.
+      WHEN `BIF` OR `CLP` OR `DJF` OR `GNF` OR `ISK` OR `JPY` OR `KMF` OR `KRW` OR `PYG`
+          OR `RWF` OR `UGX` OR `UYI` OR `VND` OR `VUV` OR `XAF` OR `XOF` OR `XPF`.
+        result = 0.
+      WHEN `BHD` OR `IQD` OR `JOD` OR `KWD` OR `LYD` OR `OMR` OR `TND`.
+        result = 3.
+      WHEN OTHERS.
+        result = 2.
+    ENDCASE.
+
+  ENDMETHOD.
+
+  METHOD unit_get_decimals.
+
+    DATA lr_row TYPE REF TO data.
+    FIELD-SYMBOLS <row>  TYPE any.
+    FIELD-SYMBOLS <comp> TYPE any.
+
+    result = -1.
+    DATA(lv_key) = to_upper( c_trim( unit ) ).
+    IF lv_key IS INITIAL.
+      RETURN.
+    ENDIF.
+
+    TRY.
+        IF check_abap_cloud( ) = abap_true.
+          DATA(lv_tab) = `I_UNITOFMEASURE`.
+        ELSE.
+          lv_tab = `T006`.
+        ENDIF.
+        CREATE DATA lr_row TYPE (lv_tab).
+        ASSIGN lr_row->* TO <row>.
+        IF check_abap_cloud( ) = abap_true.
+          SELECT SINGLE *
+            FROM (lv_tab)
+            WHERE unitofmeasure = @lv_key
+            INTO CORRESPONDING FIELDS OF @<row>.
+        ELSE.
+          SELECT SINGLE *
+            FROM (lv_tab)
+            WHERE msehi = @lv_key
+            INTO CORRESPONDING FIELDS OF @<row>.
+        ENDIF.
+        IF sy-subrc <> 0.
+          RETURN.
+        ENDIF.
+        " the decimals for display - the view names them one way, T006 another
+        ASSIGN COMPONENT `UNITOFMEASUREDSPNMBROFDCMLS` OF STRUCTURE <row> TO <comp>.
+        IF <comp> IS NOT ASSIGNED.
+          ASSIGN COMPONENT `DECAN` OF STRUCTURE <row> TO <comp>.
+        ENDIF.
+        IF <comp> IS ASSIGNED.
+          result = <comp>.
+        ENDIF.
+      CATCH cx_root ##NO_HANDLER.
+        " no table to read - unknown
+    ENDTRY.
 
   ENDMETHOD.
 

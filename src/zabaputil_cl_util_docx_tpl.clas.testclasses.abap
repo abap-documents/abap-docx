@@ -181,15 +181,100 @@ CLASS ltcl_data DEFINITION FINAL
         customer TYPE ty_s_customer,
       END OF ty_s_values.
 
+    TYPES:
+      BEGIN OF ty_s_formats,
+        date     TYPE d,
+        time     TYPE t,
+        text     TYPE string,
+        datum    TYPE c LENGTH 8,
+        netwr    TYPE p LENGTH 15 DECIMALS 2,
+        waers    TYPE c LENGTH 5,
+        menge    TYPE p LENGTH 13 DECIMALS 3,
+        meins    TYPE c LENGTH 3,
+        rate     TYPE p LENGTH 8 DECIMALS 4,
+      END OF ty_s_formats.
+
     "! The data of values.docx
     CLASS-METHODS values
       RETURNING
         VALUE(result) TYPE ty_s_values.
 
+    "! Data with a value of every kind a format takes
+    CLASS-METHODS formats
+      RETURNING
+        VALUE(result) TYPE ty_s_formats.
+
+    "! A template of one part: the body given, the page size A4
+    CLASS-METHODS template
+      IMPORTING
+        !body         TYPE string
+      RETURNING
+        VALUE(result) TYPE xstring.
+
+    "! The body of the main document of a filled template, between w:body and w:sectPr
+    CLASS-METHODS body
+      IMPORTING
+        !docx         TYPE xstring
+      RETURNING
+        VALUE(result) TYPE string.
+
 ENDCLASS.
 
 
 CLASS ltcl_data IMPLEMENTATION.
+
+  METHOD formats.
+
+    result = VALUE #( date  = `20261216`
+                      time  = `143005`
+                      text  = `no date`
+                      datum = `20270101`
+                      netwr = `1234.50`
+                      waers = `EUR`
+                      menge = `12.5`
+                      meins = `KG`
+                      rate  = `19.5` ).
+
+  ENDMETHOD.
+
+  METHOD template.
+
+    DATA(lv_types) = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`
+                  && `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">`
+                  && `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>`
+                  && `<Default Extension="xml" ContentType="application/xml"/>`
+                  && `<Override PartName="/word/document.xml"`
+                  && ` ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>`
+                  && `</Types>`.
+    DATA(lv_rels) = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`
+                 && `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">`
+                 && `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument"`
+                 && ` Target="word/document.xml"/></Relationships>`.
+    DATA(lv_document) = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`
+                     && `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"`
+                     && ` xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"`
+                     && ` xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"`
+                     && ` xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"`
+                     && ` xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>`
+                     && body
+                     && `<w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr></w:body></w:document>`.
+    result = zabaputil_cl_util_docx_context=>zip_pack( VALUE #(
+        ( name    = `[Content_Types].xml`
+          content = zabaputil_cl_util_docx_context=>conv_get_xstring_by_string( lv_types ) )
+        ( name    = `_rels/.rels`
+          content = zabaputil_cl_util_docx_context=>conv_get_xstring_by_string( lv_rels ) )
+        ( name    = `word/document.xml`
+          content = zabaputil_cl_util_docx_context=>conv_get_xstring_by_string( lv_document ) ) ) ).
+
+  ENDMETHOD.
+
+  METHOD body.
+
+    result = substring_before( val = substring_after( val = zabaputil_cl_util_docx_pkg=>load( docx )->get_text( `word/document.xml` )
+                                                      sub = `<w:body>` )
+                               sub = `<w:sectPr>` ).
+
+  ENDMETHOD.
 
   METHOD values.
 
@@ -273,6 +358,25 @@ CLASS ltcl_output IMPLEMENTATION.
                                     ( `Dear ACME GmbH, Terms & conditions <apply>` )
                                     ( `Main Street 1\nExample Town` )
                                     ( `` ) ) ) INTO TABLE result.
+    " the expected text in pieces: the downport writes an expression on one line
+    DATA(ls_formats) = ltcl_data=>formats( ).
+    DATA(lv_date) = zabaputil_cl_util_docx_context=>conv_get_text_by_user( ls_formats-date ).
+    DATA(lv_time) = zabaputil_cl_util_docx_context=>conv_get_text_by_user( ls_formats-time ).
+    DATA(lv_amount) = zabaputil_cl_util_docx_context=>conv_get_text_by_user( val      = ls_formats-netwr
+                                                                            currency = `EUR` ).
+    DATA(lv_quantity) = zabaputil_cl_util_docx_context=>conv_get_text_by_user( val  = ls_formats-menge
+                                                                              unit = `KG` ).
+    DATA(lv_rate) = zabaputil_cl_util_docx_context=>conv_get_text_by_user( val      = ls_formats-rate
+                                                                          decimals = 2 ).
+    DATA(lv_template) = ltcl_data=>template( `<w:p><w:r><w:t>{DATE:date} {TIME:time}</w:t></w:r></w:p>`
+                                          && `<w:p><w:r><w:t>{NETWR:amount:WAERS} {MENGE:quantity:MEINS}</w:t></w:r></w:p>`
+                                          && `<w:p><w:r><w:t>{RATE:number:2}</w:t></w:r></w:p>` ).
+    INSERT VALUE #( name = `tpl-formats`
+                    docx = zabaputil_cl_util_docx_tpl=>fill( template = lv_template
+                                                             data     = ls_formats )->document( )
+                    text = VALUE #( ( |{ lv_date } { lv_time }| )
+                                    ( |{ lv_amount } EUR { lv_quantity } KG| )
+                                    ( lv_rate ) ) ) INTO TABLE result.
     INSERT VALUE #( name = `tpl-split`
                     docx = zabaputil_cl_util_docx_tpl=>fill( template = ltcl_files=>docx( `split` )
                                                              data     = ltcl_data=>values( ) )->document( )
@@ -439,6 +543,133 @@ CLASS ltcl_values IMPLEMENTATION.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*main document*` ).
     ENDTRY.
+
+  ENDMETHOD.
+
+ENDCLASS.
+
+
+CLASS ltcl_formats DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    "! The text a placeholder in a paragraph of its own is filled with
+    CLASS-METHODS filled
+      IMPORTING
+        !placeholder  TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
+    METHODS date FOR TESTING.
+    METHODS date_in_text FOR TESTING.
+    METHODS no_date FOR TESTING.
+    METHODS time FOR TESTING.
+    METHODS number FOR TESTING.
+    METHODS amount FOR TESTING.
+    METHODS amount_literal FOR TESTING.
+    METHODS quantity FOR TESTING.
+    METHODS unknown_format FOR TESTING.
+
+ENDCLASS.
+
+
+CLASS ltcl_formats IMPLEMENTATION.
+
+  METHOD filled.
+
+    DATA(lv_body) = ltcl_data=>body( zabaputil_cl_util_docx_tpl=>fill(
+                                         template = ltcl_data=>template( |<w:p><w:r><w:t>{ placeholder }</w:t></w:r></w:p>| )
+                                         data     = ltcl_data=>formats( ) )->document( ) ).
+    result = substring_before( val = substring_after( val = lv_body
+                                                      sub = `<w:t` )
+                               sub = `</w:t>` ).
+    result = substring_after( val = result
+                              sub = `>` ).
+
+  ENDMETHOD.
+
+  METHOD date.
+
+    DATA lv_date TYPE d VALUE `20261216`.
+    DATA(lv_text) = filled( `{DATE:date}` ).
+    cl_abap_unit_assert=>assert_equals( exp = zabaputil_cl_util_docx_context=>conv_get_text_by_user( lv_date )
+                                        act = lv_text ).
+    cl_abap_unit_assert=>assert_char_cp( act = lv_text
+                                         exp = `*2026*` ).
+
+  ENDMETHOD.
+
+  METHOD date_in_text.
+
+    DATA lv_date TYPE d VALUE `20270101`.
+    cl_abap_unit_assert=>assert_equals( exp = zabaputil_cl_util_docx_context=>conv_get_text_by_user( lv_date )
+                                        act = filled( `{DATUM:date}` ) ).
+
+  ENDMETHOD.
+
+  METHOD no_date.
+
+    cl_abap_unit_assert=>assert_equals( exp = `{TEXT:date}`
+                                        act = filled( `{TEXT:date}` ) ).
+
+  ENDMETHOD.
+
+  METHOD time.
+
+    DATA lv_time TYPE t VALUE `143005`.
+    cl_abap_unit_assert=>assert_equals( exp = zabaputil_cl_util_docx_context=>conv_get_text_by_user( lv_time )
+                                        act = filled( `{TIME:time}` ) ).
+
+  ENDMETHOD.
+
+  METHOD number.
+
+    DATA(ls_data) = ltcl_data=>formats( ).
+    cl_abap_unit_assert=>assert_equals( exp = zabaputil_cl_util_docx_context=>conv_get_text_by_user( val      = ls_data-rate
+                                                                                                    decimals = 2 )
+                                        act = filled( `{RATE:number:2}` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = zabaputil_cl_util_docx_context=>conv_get_text_by_user( ls_data-rate )
+                                        act = filled( `{RATE:number}` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `{RATE:number:x}`
+                                        act = filled( `{RATE:number:x}` ) ).
+
+  ENDMETHOD.
+
+  METHOD amount.
+
+    DATA(ls_data) = ltcl_data=>formats( ).
+    DATA(lv_text) = filled( `{NETWR:amount:WAERS}` ).
+    cl_abap_unit_assert=>assert_equals( exp = zabaputil_cl_util_docx_context=>conv_get_text_by_user( val      = ls_data-netwr
+                                                                                                    currency = `EUR` ) && ` EUR`
+                                        act = lv_text ).
+    cl_abap_unit_assert=>assert_char_cp( act = lv_text
+                                         exp = `*234*50 EUR` ).
+
+  ENDMETHOD.
+
+  METHOD amount_literal.
+
+    DATA(ls_data) = ltcl_data=>formats( ).
+    cl_abap_unit_assert=>assert_equals( exp = zabaputil_cl_util_docx_context=>conv_get_text_by_user( val      = ls_data-netwr
+                                                                                                    currency = `USD` ) && ` USD`
+                                        act = filled( `{NETWR:amount:USD}` ) ).
+
+  ENDMETHOD.
+
+  METHOD quantity.
+
+    DATA(ls_data) = ltcl_data=>formats( ).
+    cl_abap_unit_assert=>assert_equals( exp = zabaputil_cl_util_docx_context=>conv_get_text_by_user( val  = ls_data-menge
+                                                                                                    unit = `KG` ) && ` KG`
+                                        act = filled( `{MENGE:quantity:MEINS}` ) ).
+
+  ENDMETHOD.
+
+  METHOD unknown_format.
+
+    cl_abap_unit_assert=>assert_equals( exp = `{TEXT:upper}`
+                                        act = filled( `{TEXT:upper}` ) ).
 
   ENDMETHOD.
 
