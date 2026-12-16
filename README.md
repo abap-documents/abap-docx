@@ -35,6 +35,10 @@ DATA(lt_table)       = lo_reader->tables( ).       " every table as rows of cell
 DATA(lt_placeholder) = lo_reader->placeholders( ). " the names a template asks for
 ```
 
+To try it without a file, call the class `zabaputil_cl_util_docx_demo`: `template( )` builds a
+delivery note with `create( )`, `data( )` gives made-up data for it, `document( )` fills the one
+with the other. Save the bytes as a `.docx` and open them in Word or LibreOffice.
+
 ## Fill a template
 
 `zabaputil_cl_util_docx=>fill( template data )` returns the filled document;
@@ -113,6 +117,7 @@ repeat belongs to) and `properties( )` (title, author, created, changed).
 | `zabaputil_cl_util_docx_tpl` | Fills a template |
 | `zabaputil_cl_util_docx_doc` | A new document |
 | `zabaputil_cl_util_docx_reader` | Text, tables, placeholders and properties of a document |
+| `zabaputil_cl_util_docx_demo` | The sample: a delivery note built, filled and read without a file |
 | `zabaputil_cl_util_docx_context`, `zabaputil_cx_util_docx_error` | Copies of the context class and the exception of [abap-util/technical-api](https://github.com/abap-util/technical-api), trimmed to what is needed: everything system-specific (the ZIP, UTF-8, the user's formats) goes through them |
 
 [AGENTS.md](AGENTS.md) holds the rules and the decisions, [TODO.md](TODO.md) the tasks the

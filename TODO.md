@@ -188,5 +188,5 @@ test expects.
 
 - [x] **7.1 README.** Replace the plan by the documentation of what exists: fill, create, read,
   the placeholders, what is kept and what is not supported.
-- [ ] **7.2 A sample.** `zabaputil_cl_util_docx_demo`: a template built by the classes
+- [x] **7.2 A sample.** `zabaputil_cl_util_docx_demo`: a template built by the classes
   themselves, its data, and the filled document - to try the library without a file.

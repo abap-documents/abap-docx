@@ -15,6 +15,7 @@ code, comments, commit messages, documentation.
 | Template | `zabaputil_cl_util_docx_tpl` | Placeholders, repeating, conditions |
 | Document | `zabaputil_cl_util_docx_doc` | A new document |
 | Reader | `zabaputil_cl_util_docx_reader` | Text, tables, placeholders, properties |
+| Sample | `zabaputil_cl_util_docx_demo` | A template built by the classes, its data, the filled document |
 | Context | `zabaputil_cl_util_docx_context` | Copy of the context class of abap-util/technical-api |
 | Exception | `zabaputil_cx_util_docx_error` | Copy of the exception of abap-util/technical-api |
 
@@ -192,6 +193,13 @@ Choices TODO.md left open, and what was taken.
   own relationships part and every internal relationship of another part whose target
   resolves to it; an external relationship with the same text as target stays.
   `[Content_Types].xml` cannot be removed. `set_text( )` writes UTF-8.
+- **The sample (7.2)**: `zabaputil_cl_util_docx_demo` has three static methods -
+  `template( )` (a delivery note built with `create( )`: header, footer with the page
+  fields, an address with line breaks, a date, a title, a table of one row of placeholders
+  that `{#T_ITEMS}` ... `{/T_ITEMS}` repeat, a condition), `data( )` (made-up data, `ACME
+  GmbH` to `Example AG`) and `document( )` (the one filled with the other). It implements
+  no interface of the system to be run from a development tool - that would be an SAP API
+  in a class; a caller saves the bytes.
 - **Headers and footers (6.6)**: `header( text alignment )` and `footer( text alignment )`
   set one default header and footer for every page (`word/header1.xml`, `word/footer1.xml`,
   relationships `rIdHeader`, `rIdFooter`, referenced from the `w:sectPr`); a second call
