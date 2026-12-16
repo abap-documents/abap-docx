@@ -140,6 +140,23 @@ transpiler - not that a system activates it. Say which checks ran.
 
 Choices TODO.md left open, and what was taken.
 
+- **The package (1.1)**: a part is named as in the ZIP, without a leading slash
+  (`word/document.xml`); a leading slash is taken too, and names are compared without
+  regard to case (ECMA-376 Part 2 compares part names that way). The empty name stands
+  for the package: `rels( )` returns the relationships of `_rels/.rels`. A relationship
+  carries, beside id, type, target and `external`, the name of its target part resolved
+  against its source (`part`), so that a caller does not resolve `../` itself.
+  `parts( )` leaves out `[Content_Types].xml` (it is no part) and the folders of the ZIP;
+  a part without an Override and without a Default for its extension has an empty
+  content type. `has( )` and `get_text( )` (the part read as UTF-8) were added for the
+  callers. The ZIP is unpacked at once with `zip_unpack`.
+- **The XML scanner (1.1)**: the classes never rebuild a document from what was parsed
+  (rule 5), so they work on the text: `zabaputil_cl_util_docx_pkg=>xml_tags( )` returns
+  every tag with its offset, length, name and kind (open, close, empty, other), and
+  `xml_attr( )` the value of an attribute of one tag. It lives in the package class
+  because the names are fixed and the package is the class every other one uses; it is
+  not an XML parser - it does not check that the document is well-formed beyond tags
+  that are not closed.
 - **Test files (0.6)**: each hand-written document is a folder of XML parts, so a change
   is a readable diff; the `.docx` beside it is committed too, so that a person can open
   it. The script zips with deflate and a fixed time stamp; `--check` compares the

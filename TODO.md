@@ -84,7 +84,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
 
 ## 1 - The package
 
-- [ ] **1.1 `zabaputil_cl_util_docx_pkg=>load( xstring )`** opens the ZIP: `parts( )` lists the
+- [x] **1.1 `zabaputil_cl_util_docx_pkg=>load( xstring )`** opens the ZIP: `parts( )` lists the
   parts with their content type, `get( name )` returns the bytes of one, `rels( name )` the
   relationships of a part (id, type, target, external or not).
 - [ ] **1.2 Changing.** `set( name content )`, `add( name content content_type )`,

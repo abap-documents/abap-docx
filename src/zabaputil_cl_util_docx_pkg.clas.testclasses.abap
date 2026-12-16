@@ -1,0 +1,421 @@
+"! The documents of test/, as npm run test-files writes them into this class
+CLASS ltcl_files DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PUBLIC SECTION.
+
+    "! A document of test/ (written by hand, zipped by the script)
+    CLASS-METHODS docx
+      IMPORTING
+        !name         TYPE string
+      RETURNING
+        VALUE(result) TYPE xstring.
+
+    "! The names of the documents of test/word/ (saved by Word) - none until they are there
+    CLASS-METHODS word_names
+      RETURNING
+        VALUE(result) TYPE string_table.
+
+    "! A document of test/word/
+    CLASS-METHODS word
+      IMPORTING
+        !name         TYPE string
+      RETURNING
+        VALUE(result) TYPE xstring.
+
+  PRIVATE SECTION.
+
+    CLASS-METHODS docx_base64
+      IMPORTING
+        !name         TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
+    CLASS-METHODS word_base64
+      IMPORTING
+        !name         TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
+ENDCLASS.
+
+
+CLASS ltcl_files IMPLEMENTATION.
+
+  METHOD docx.
+
+    DATA(lv_base64) = docx_base64( name ).
+    cl_abap_unit_assert=>assert_not_initial( act = lv_base64
+                                             msg = |no document { name } in test/| ).
+    result = zabaputil_cl_util_docx_context=>conv_decode_x_base64( lv_base64 ).
+
+  ENDMETHOD.
+
+  METHOD word_names.
+
+    DATA(lv_names) = word_base64( `*` ).
+    IF lv_names IS NOT INITIAL.
+      SPLIT lv_names AT ` ` INTO TABLE result.
+    ENDIF.
+
+  ENDMETHOD.
+
+  METHOD word.
+
+    result = zabaputil_cl_util_docx_context=>conv_decode_x_base64( word_base64( name ) ).
+
+  ENDMETHOD.
+
+  METHOD docx_base64.
+
+    " BEGIN GENERATED files=docx - npm run test-files writes this from test/*.docx
+    CASE name.
+      WHEN `*`.
+        result = `placeholder split table-row`.
+      WHEN `placeholder`.
+        result = `UEsDBBQAAAgIAAAAIQDIZt/Q7wAAAK8BAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbH2QvU7DMBSF9z6F5RXFDgwIoTod+BmBoTyAZd8kVu17LV83pG+P0pYO`.
+        result = result && `qDCfn+/orDdzimKCwoHQyFvVSgHoyAccjPzcvjYPUnC16G0kBCMPwHLTrdbbQwYWc4rIRo615ket2Y2QLCvKgHOKPZVkKysqg87W7ewA+q5t77UjrIC1qUuH`.
+        result = result && `7NbP0Nt9rOJlroCnIQUiS/F0Mi4sI23OMThbA6Ge0P+iNGeCKhCPHh5D5ps5RamvEhblb8A59z5BKcGD+LClvtkERuovKl57cvsEWNX/NVd2Ut8HB5f80pYL`.
+        result = result && `OWAOOKSoLkqyAX/26+Pd3eobUEsDBBQAAAgIAAAAIQA6SRuAtAAAACsBAAALAAAAX3JlbHMvLnJlbHONz7GOwjAQBNCer7C2vzhQIITi0CAk2lP4AMveJBb2`.
+        result = result && `ruX1HeHvaSgAXXHtaPRG0x2WFNUvFglMBtZNCwrJsQ80GbgMp68dKKmWvI1MaOCOAod+1X1jtDUwyRyyqCVFEgNzrXmvtbgZk5WGM9KS4sgl2SoNl0ln6652`.
+        result = result && `Qr1p260urwb0b6Y6ewPl7NeghnvG/9g8jsHhkd1PQqp/THw0QA22TFgN3Lh47Z9xs6QIuu/028V+9QBQSwMEFAAACAgAAAAhAN6CxvojAQAAywEAABEAAAB3`.
+        result = result && `b3JkL2RvY3VtZW50LnhtbG2R3UoDMRCF732KkGvd7NrS1rDZIqh3FcH6AOnu7A9uMmGSNq3iu0tWpEW8OcNHzpyZJOX6aEZ2APIDWsWLLOcMbI3NYDvF37ZP`.
+        result = result && `NyvOfNC20SNaUPwEnq+rqzLKBuu9ARvY0YzWy6h4H4KTQvi6B6N9hg7s0YwtktHBZ0idiEiNI6zB+8F2ZhS3eb4QRg+WV2WUO2xOqboklGRKl97pGhR3BB7o`.
+        result = result && `ALx6AE3s8/l+8/h1XYooQ5WUJnV/Eqptr+07O+GetUipEkNqgLJ/Oz3U4WXqdN3rB4vpYkVxly84i7JXvFisZisufgwbTSzKgE7xYl4sk4WGrg9n3GEIaFLE`.
+        result = result && `bJ54hPbitAfdACm+zFcJW8Rwgd0+TJinceK8mvh9KXH+herqG1BLAQIUABQAAAgIAAAAIQDIZt/Q7wAAAK8BAAATAAAAAAAAAAAAAAAAAAAAAABbQ29udGVu`.
+        result = result && `dF9UeXBlc10ueG1sUEsBAhQAFAAACAgAAAAhADpJG4C0AAAAKwEAAAsAAAAAAAAAAAAAAAAAIAEAAF9yZWxzLy5yZWxzUEsBAhQAFAAACAgAAAAhAN6Cxvoj`.
+        result = result && `AQAAywEAABEAAAAAAAAAAAAAAAAA/QEAAHdvcmQvZG9jdW1lbnQueG1sUEsFBgAAAAADAAMAuQAAAE8DAAAAAA==`.
+      WHEN `split`.
+        result = `UEsDBBQAAAgIAAAAIQDIZt/Q7wAAAK8BAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbH2QvU7DMBSF9z6F5RXFDgwIoTod+BmBoTyAZd8kVu17LV83pG+P0pYO`.
+        result = result && `qDCfn+/orDdzimKCwoHQyFvVSgHoyAccjPzcvjYPUnC16G0kBCMPwHLTrdbbQwYWc4rIRo615ket2Y2QLCvKgHOKPZVkKysqg87W7ewA+q5t77UjrIC1qUuH`.
+        result = result && `7NbP0Nt9rOJlroCnIQUiS/F0Mi4sI23OMThbA6Ge0P+iNGeCKhCPHh5D5ps5RamvEhblb8A59z5BKcGD+LClvtkERuovKl57cvsEWNX/NVd2Ut8HB5f80pYL`.
+        result = result && `OWAOOKSoLkqyAX/26+Pd3eobUEsDBBQAAAgIAAAAIQA6SRuAtAAAACsBAAALAAAAX3JlbHMvLnJlbHONz7GOwjAQBNCer7C2vzhQIITi0CAk2lP4AMveJBb2`.
+        result = result && `ruX1HeHvaSgAXXHtaPRG0x2WFNUvFglMBtZNCwrJsQ80GbgMp68dKKmWvI1MaOCOAod+1X1jtDUwyRyyqCVFEgNzrXmvtbgZk5WGM9KS4sgl2SoNl0ln6652`.
+        result = result && `Qr1p260urwb0b6Y6ewPl7NeghnvG/9g8jsHhkd1PQqp/THw0QA22TFgN3Lh47Z9xs6QIuu/028V+9QBQSwMEFAAACAgAAAAhANl9GYBrAQAA2QIAABEAAAB3`.
+        result = result && `b3JkL2RvY3VtZW50LnhtbI1Sy24bMQy85ysEnRtrtwkcV7A2CBDnliJA0g+QV9wHKokCJVt2g/x7obXzbArkQmJAaoYacnm5c5ZtgeKIXvF6VnEGvkUz+l7x`.
+        result = result && `Xw83pwvOYtLeaIseFN9D5JfNyTJLg+3GgU9s56yPMis+pBSkELEdwOk4wwB+52yH5HSKM6ReZCQTCFuIcfS9s+J7Vc2F06PnzTLLNZp9yaEEmsLdlNaiWYoX`.
+        result = result && `NEnKGHQLigeCCLQF3lyDJvZY+tKhe6IixG5FxLJM+wCKxwDW3idNiYvPZLK02vcsy622ihs4vV7x9+rNz6sviay8+Z+Ex7vy5APv7erp2ztmcbTiHz/Gr/jx`.
+        result = result && `MGj/m+1xwz6Me5TrkEqVGJIBmn2qHKFNB5HQ3/9huay5rn9Uc86yHBSv54uzxeGXob/VkwMYFK/P64vSQmM/pFe4xpTQFYqz84ItdG+qA2gDpPhFtSiwQ0xv`.
+        result = result && `YL9JE6yO63geTTzfjXi9yebkL1BLAQIUABQAAAgIAAAAIQDIZt/Q7wAAAK8BAAATAAAAAAAAAAAAAAAAAAAAAABbQ29udGVudF9UeXBlc10ueG1sUEsBAhQA`.
+        result = result && `FAAACAgAAAAhADpJG4C0AAAAKwEAAAsAAAAAAAAAAAAAAAAAIAEAAF9yZWxzLy5yZWxzUEsBAhQAFAAACAgAAAAhANl9GYBrAQAA2QIAABEAAAAAAAAAAAAA`.
+        result = result && `AAAA/QEAAHdvcmQvZG9jdW1lbnQueG1sUEsFBgAAAAADAAMAuQAAAJcDAAAAAA==`.
+      WHEN `table-row`.
+        result = `UEsDBBQAAAgIAAAAIQDIZt/Q7wAAAK8BAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbH2QvU7DMBSF9z6F5RXFDgwIoTod+BmBoTyAZd8kVu17LV83pG+P0pYO`.
+        result = result && `qDCfn+/orDdzimKCwoHQyFvVSgHoyAccjPzcvjYPUnC16G0kBCMPwHLTrdbbQwYWc4rIRo615ket2Y2QLCvKgHOKPZVkKysqg87W7ewA+q5t77UjrIC1qUuH`.
+        result = result && `7NbP0Nt9rOJlroCnIQUiS/F0Mi4sI23OMThbA6Ge0P+iNGeCKhCPHh5D5ps5RamvEhblb8A59z5BKcGD+LClvtkERuovKl57cvsEWNX/NVd2Ut8HB5f80pYL`.
+        result = result && `OWAOOKSoLkqyAX/26+Pd3eobUEsDBBQAAAgIAAAAIQA6SRuAtAAAACsBAAALAAAAX3JlbHMvLnJlbHONz7GOwjAQBNCer7C2vzhQIITi0CAk2lP4AMveJBb2`.
+        result = result && `ruX1HeHvaSgAXXHtaPRG0x2WFNUvFglMBtZNCwrJsQ80GbgMp68dKKmWvI1MaOCOAod+1X1jtDUwyRyyqCVFEgNzrXmvtbgZk5WGM9KS4sgl2SoNl0ln6652`.
+        result = result && `Qr1p260urwb0b6Y6ewPl7NeghnvG/9g8jsHhkd1PQqp/THw0QA22TFgN3Lh47Z9xs6QIuu/028V+9QBQSwMEFAAACAgAAAAhAAcGdcqoAQAA4AQAABEAAAB3`.
+        result = result && `b3JkL2RvY3VtZW50LnhtbL1UTW/bMAy991cI2nmR3RRpasQp2s7LenDWLSl6HBRLsQXow5CYOp6R/z4odhoPyDAMbXeh9CSS75EQNbneKomeuXXC6BiHgwAj`.
+        result = result && `rjPDhM5j/Lj8/HGMkQOqGZVG8xjX3OHr6dmkipjJNoprQFsltYuqGBcAZUSIywquqBuYkuutkmtjFQU3MDYnlbGstCbjzgmdK0nOg2BEFBUaTydVtDKs9mvp`.
+        result = result && `jfUGpp+4FM/c1kgb4KiZP6a3yffdhPg7b+3e7iNgJbvlwXabJ1R5ZVdBEGBURVCXPMZsSzHZh/VdZ1Ywv82tYHdGtoFDH0j+9Zj8lhBahqy1HV/21As5paxz`.
+        result = result && `7LfiHrg6UTg5Jn81RUqBW0HlO9N821ANAuo/05CXvr1V95oPyx/3yyRd7JqHr4v5yTf0ljU26c3yf7Ak81mya8ihuL+2lLwMSj/PzV2aoJlafTk5WY5n0HHn`.
+        result = result && `i5+tyjC8CkZeZhHjcDQejtuBKPOUWi/elDEOL8JL72JFXsARrgyAUT7F8MJjyde924JTxm2ML4Oxh2tjoAfzDezhYdAO0sjh+yDHr2l69gtQSwECFAAUAAAI`.
+        result = result && `CAAAACEAyGbf0O8AAACvAQAAEwAAAAAAAAAAAAAAAAAAAAAAW0NvbnRlbnRfVHlwZXNdLnhtbFBLAQIUABQAAAgIAAAAIQA6SRuAtAAAACsBAAALAAAAAAAA`.
+        result = result && `AAAAAAAAACABAABfcmVscy8ucmVsc1BLAQIUABQAAAgIAAAAIQAHBnXKqAEAAOAEAAARAAAAAAAAAAAAAAAAAP0BAAB3b3JkL2RvY3VtZW50LnhtbFBLBQYA`.
+        result = result && `AAAAAwADALkAAADUAwAAAAA=`.
+    ENDCASE.
+    " END GENERATED
+
+  ENDMETHOD.
+
+  METHOD word_base64.
+
+    " BEGIN GENERATED files=word - npm run test-files writes this from test/word/*.docx
+    CASE name.
+      WHEN `*`.
+        result = ``.
+    ENDCASE.
+    " END GENERATED
+
+  ENDMETHOD.
+
+ENDCLASS.
+
+
+CLASS ltcl_pkg DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    CONSTANTS:
+      c_main   TYPE string VALUE `application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml`,
+      c_rels   TYPE string VALUE `application/vnd.openxmlformats-package.relationships+xml`,
+      c_office TYPE string VALUE `http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument`.
+
+    "! A package of the given files, zipped here
+    CLASS-METHODS zip
+      IMPORTING
+        !files        TYPE zabaputil_cl_util_docx_context=>ty_t_zip_file
+      RETURNING
+        VALUE(result) TYPE xstring.
+
+    CLASS-METHODS utf8
+      IMPORTING
+        !val          TYPE string
+      RETURNING
+        VALUE(result) TYPE xstring.
+
+    METHODS load_parts FOR TESTING.
+    METHODS load_no_zip FOR TESTING.
+    METHODS load_no_content_types FOR TESTING.
+    METHODS get_part FOR TESTING.
+    METHODS get_any_case FOR TESTING.
+    METHODS get_missing FOR TESTING.
+    METHODS rels_package FOR TESTING.
+    METHODS rels_resolved FOR TESTING.
+    METHODS rels_none FOR TESTING.
+    METHODS rels_name FOR TESTING.
+    METHODS content_type_default FOR TESTING.
+    METHODS word_files FOR TESTING.
+    METHODS tags FOR TESTING.
+    METHODS tags_quoted FOR TESTING.
+    METHODS tags_not_closed FOR TESTING.
+    METHODS attr FOR TESTING.
+
+ENDCLASS.
+
+
+CLASS ltcl_pkg IMPLEMENTATION.
+
+  METHOD zip.
+
+    result = zabaputil_cl_util_docx_context=>zip_pack( files ).
+
+  ENDMETHOD.
+
+  METHOD utf8.
+
+    result = zabaputil_cl_util_docx_context=>conv_get_xstring_by_string( val ).
+
+  ENDMETHOD.
+
+  METHOD load_parts.
+
+    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_docx_pkg=>ty_t_part( ( name = `_rels/.rels`        content_type = c_rels )
+                                                           ( name = `word/document.xml` content_type = c_main ) )
+        act = lo_pkg->parts( ) ).
+
+  ENDMETHOD.
+
+  METHOD load_no_zip.
+
+    TRY.
+        zabaputil_cl_util_docx_pkg=>load( utf8( `<w:document/>` ) ).
+        cl_abap_unit_assert=>fail( `no exception for bytes that are no ZIP` ).
+      CATCH zabaputil_cx_util_docx_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
+                                             exp = `*no ZIP*` ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD load_no_content_types.
+
+    TRY.
+        zabaputil_cl_util_docx_pkg=>load( zip( VALUE #( ( name = `a.xml` content = utf8( `<a/>` ) ) ) ) ).
+        cl_abap_unit_assert=>fail( `no exception for a ZIP without [Content_Types].xml` ).
+      CATCH zabaputil_cx_util_docx_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
+                                             exp = `*[Content_Types].xml*` ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD get_part.
+
+    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+
+    DATA(lv_xml) = lo_pkg->get_text( `word/document.xml` ).
+    cl_abap_unit_assert=>assert_char_cp( act = lv_xml
+                                         exp = `*<w:t xml:space="preserve">Dear {NAME},</w:t>*` ).
+    cl_abap_unit_assert=>assert_equals( act = lo_pkg->get( `word/document.xml` )
+                                        exp = utf8( lv_xml ) ).
+    cl_abap_unit_assert=>assert_char_cp(
+        act = lo_pkg->get_text( zabaputil_cl_util_docx_pkg=>content_types )
+        exp = `*<Types *` ).
+
+  ENDMETHOD.
+
+  METHOD get_any_case.
+
+    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+
+    cl_abap_unit_assert=>assert_equals( act = lo_pkg->get( `/WORD/Document.xml` )
+                                        exp = lo_pkg->get( `word/document.xml` ) ).
+    cl_abap_unit_assert=>assert_true( lo_pkg->has( `Word/document.XML` ) ).
+    cl_abap_unit_assert=>assert_false( lo_pkg->has( `word/styles.xml` ) ).
+
+  ENDMETHOD.
+
+  METHOD get_missing.
+
+    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+
+    TRY.
+        lo_pkg->get( `word/styles.xml` ).
+        cl_abap_unit_assert=>fail( `no exception for a part the package does not have` ).
+      CATCH zabaputil_cx_util_docx_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
+                                             exp = `*word/styles.xml*` ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD rels_package.
+
+    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_docx_pkg=>ty_t_rel( ( id       = `rId1`
+                                                            type     = c_office
+                                                            target   = `word/document.xml`
+                                                            external = abap_false
+                                                            part     = `word/document.xml` ) )
+        act = lo_pkg->rels( ) ).
+
+  ENDMETHOD.
+
+  METHOD rels_resolved.
+
+    DATA(lv_rels) = `<?xml version="1.0" encoding="UTF-8"?>`
+                 && `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">`
+                 && `<Relationship Id="rId2" Type="urn:t:image" Target="media/a.png"/>`
+                 && `<Relationship Target="../customXml/item1.xml" Type="urn:t:xml" Id="rId1"></Relationship>`
+                 && `<Relationship Id="rId3" Type="urn:t:link" Target="https://example.com/?a=1&amp;b=2" TargetMode="External"/>`
+                 && `<Relationship Id='rId4' Type='urn:t:abs' Target='/word/./theme/theme1.xml'/>`
+                 && `</Relationships>`.
+    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( zip( VALUE #(
+        ( name = `[Content_Types].xml` content = utf8( `<Types/>` ) )
+        ( name = `word/document.xml`   content = utf8( `<w:document/>` ) )
+        ( name = `word/_rels/document.xml.rels` content = utf8( lv_rels ) ) ) ) ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_docx_pkg=>ty_t_rel(
+                  ( id = `rId2` type = `urn:t:image` target = `media/a.png` part = `word/media/a.png` )
+                  ( id = `rId1` type = `urn:t:xml` target = `../customXml/item1.xml` part = `customXml/item1.xml` )
+                  ( id = `rId3` type = `urn:t:link` target = `https://example.com/?a=1&b=2` external = abap_true )
+                  ( id = `rId4` type = `urn:t:abs` target = `/word/./theme/theme1.xml` part = `word/theme/theme1.xml` ) )
+        act = lo_pkg->rels( `word/document.xml` ) ).
+
+  ENDMETHOD.
+
+  METHOD rels_none.
+
+    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+
+    cl_abap_unit_assert=>assert_initial( lo_pkg->rels( `word/document.xml` ) ).
+
+  ENDMETHOD.
+
+  METHOD rels_name.
+
+    cl_abap_unit_assert=>assert_equals( exp = `_rels/.rels`
+                                        act = zabaputil_cl_util_docx_pkg=>rels_name( `` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `word/_rels/document.xml.rels`
+                                        act = zabaputil_cl_util_docx_pkg=>rels_name( `word/document.xml` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `_rels/a.xml.rels`
+                                        act = zabaputil_cl_util_docx_pkg=>rels_name( `a.xml` ) ).
+
+  ENDMETHOD.
+
+  METHOD content_type_default.
+
+    DATA(lv_types) = `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">`
+                  && `<Default Extension="PNG" ContentType="image/png"/>`
+                  && `<Default Extension="xml" ContentType="application/xml"/>`
+                  && `<Override PartName="/Word/Document.xml" ContentType="urn:main"/>`
+                  && `</Types>`.
+    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( zip( VALUE #(
+        ( name = `[Content_Types].xml` content = utf8( lv_types ) )
+        ( name = `word/document.xml`   content = utf8( `<w:document/>` ) )
+        ( name = `word/media/`         content = VALUE #( ) )
+        ( name = `word/media/a.png`    content = utf8( `png` ) )
+        ( name = `word/settings.xml`   content = utf8( `<w:settings/>` ) )
+        ( name = `word/media/b.emf`    content = utf8( `emf` ) ) ) ) ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_docx_pkg=>ty_t_part( ( name = `word/document.xml` content_type = `urn:main` )
+                                                           ( name = `word/media/a.png`  content_type = `image/png` )
+                                                           ( name = `word/settings.xml` content_type = `application/xml` )
+                                                           ( name = `word/media/b.emf`  content_type = `` ) )
+        act = lo_pkg->parts( ) ).
+
+  ENDMETHOD.
+
+  METHOD word_files.
+
+    " every document saved by Word (test/README.md) is opened - none until they are there
+    LOOP AT ltcl_files=>word_names( ) INTO DATA(lv_name).
+      DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ltcl_files=>word( lv_name ) ).
+      DATA(lt_rel) = lo_pkg->rels( ).
+      cl_abap_unit_assert=>assert_equals( exp = abap_true
+                                          act = xsdbool( line_exists( lt_rel[ type = c_office ] ) )
+                                          msg = |{ lv_name }: no main document| ).
+      cl_abap_unit_assert=>assert_true( act = lo_pkg->has( lt_rel[ type = c_office ]-part )
+                                        msg = |{ lv_name }: the main document is not in the package| ).
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD tags.
+
+    DATA(lv_xml) = `<?xml version="1.0"?><!-- a <b> --><a x="1"><b/>text<![CDATA[<c>]]></a>`.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_docx_pkg=>ty_t_tag( ( offset = 0  length = 21 kind = `other` )
+                                                          ( offset = 21 length = 14 kind = `other` )
+                                                          ( offset = 35 length = 9  kind = `open`  name = `a` )
+                                                          ( offset = 44 length = 4  kind = `empty` name = `b` )
+                                                          ( offset = 52 length = 15 kind = `other` )
+                                                          ( offset = 67 length = 4  kind = `close` name = `a` ) )
+        act = zabaputil_cl_util_docx_pkg=>xml_tags( lv_xml ) ).
+
+  ENDMETHOD.
+
+  METHOD tags_quoted.
+
+    DATA(lv_xml) = |<w:p a=">" b='/>'\n c="x"><w:r\t/></w:p >|.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_docx_pkg=>ty_t_tag( ( offset = 0  length = 25 kind = `open`  name = `w:p` )
+                                                          ( offset = 25 length = 7  kind = `empty` name = `w:r` )
+                                                          ( offset = 32 length = 7  kind = `close` name = `w:p` ) )
+        act = zabaputil_cl_util_docx_pkg=>xml_tags( lv_xml ) ).
+
+  ENDMETHOD.
+
+  METHOD tags_not_closed.
+
+    TRY.
+        zabaputil_cl_util_docx_pkg=>xml_tags( `<a><b x="1"` ).
+        cl_abap_unit_assert=>fail( `no exception for a tag that is not closed` ).
+      CATCH zabaputil_cx_util_docx_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
+                                             exp = `*not closed*` ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD attr.
+
+    DATA(lv_tag) = |<w:t xml:space = "preserve" w:val='a &amp; "b"'\nId="x&lt;y"/>|.
+
+    cl_abap_unit_assert=>assert_equals( exp = `preserve`
+                                        act = zabaputil_cl_util_docx_pkg=>xml_attr( tag  = lv_tag
+                                                                                    name = `xml:space` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `a & "b"`
+                                        act = zabaputil_cl_util_docx_pkg=>xml_attr( tag  = lv_tag
+                                                                                    name = `w:val` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `x<y`
+                                        act = zabaputil_cl_util_docx_pkg=>xml_attr( tag  = lv_tag
+                                                                                    name = `Id` ) ).
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_docx_pkg=>xml_attr( tag  = lv_tag
+                                                                               name = `val` ) ).
+
+  ENDMETHOD.
+
+ENDCLASS.

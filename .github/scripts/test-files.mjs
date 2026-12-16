@@ -15,7 +15,8 @@
  * encoded, into each test class that holds the lines `" BEGIN GENERATED`
  * and `" END GENERATED` (inside a method with the parameter `name` and the
  * string `result`): `files=docx` behind BEGIN GENERATED takes the documents
- * of test/, `files=word` those of test/word/.
+ * of test/, `files=word` those of test/word/. The name `*` returns the names
+ * of the documents, separated by a blank.
  *
  *   node .github/scripts/test-files.mjs           write the files and the blocks
  *   node .github/scripts/test-files.mjs --check   exit 1 when a ZIP does not hold
@@ -167,6 +168,8 @@ for (const file of fs.existsSync(WORD) ? fs.readdirSync(WORD).filter((f) => f.en
 function block(indent, header, files) {
   const pad = ' '.repeat(indent);
   const out = [`${pad}" BEGIN GENERATED${header}`, `${pad}CASE name.`];
+  // the names of the documents, for a test that takes each of them
+  out.push(`${pad}  WHEN \`*\`.`, `${pad}    result = \`${Object.keys(files).join(' ')}\`.`);
   for (const [name, bytes] of Object.entries(files)) {
     out.push(`${pad}  WHEN \`${name}\`.`);
     const pieces = bytes.toString('base64').match(/.{1,120}/g) ?? [''];
