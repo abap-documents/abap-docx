@@ -92,7 +92,9 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
 - [x] **1.3 `render( )`** returns the ZIP: `[Content_Types].xml` first, every part that was not
   changed byte for byte as it came in.
   *Done when:* a document loaded and rendered without a change is read by the tools of 2.2 as
-  the same document, and a test shows an unknown part unchanged in the result.
+  the same document, and a test shows an unknown part unchanged in the result. (The tools
+  come with 2.2: until then the unit tests show the same parts and bytes, and the documents
+  of 2.1 carry the original beside them for the comparison of the text.)
 
 ## 2 - The reference tools in a workflow
 
@@ -125,10 +127,12 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
   `fill( )` raises nothing for it; a second method `fill_with_log( )` returns an object with the
   document and the list of what was not replaced.
 - [x] **3.5 Repeat.** `{#T_ITEMS}` ... `{/T_ITEMS}`: what is between them is repeated for every
-  row of the table, with `{FIELD}` a component of the row. Both markers in one table row: the
-  row is repeated and the markers go. Both in one paragraph: the text between is repeated.
-  Otherwise the paragraphs and tables between the two markers are repeated, and the two
-  paragraphs that held the markers go. An empty table leaves nothing.
+  row of the table, with `{FIELD}` a component of the row. The shapes are tried in this
+  order: both in one paragraph: the text between is repeated (also in a table cell). Both
+  markers in one table row - in two cells, or in two paragraphs of one cell: the row is
+  repeated and the markers go (their paragraphs stay). Otherwise the paragraphs and tables
+  between the two markers are repeated, and the two paragraphs that held the markers go -
+  they must have the same parent. An empty table leaves nothing.
   *Done when:* tests cover a table row, paragraphs, a block that holds a table, and an empty
   table.
 - [x] **3.6 Nested repeat.** A repeat inside a repeat, for a table that is a component of the
