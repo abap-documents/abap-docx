@@ -608,6 +608,7 @@ CLASS ltcl_repeat DEFINITION FINAL
     METHODS in_one_paragraph FOR TESTING.
     METHODS in_one_run FOR TESTING.
     METHODS in_one_paragraph_empty FOR TESTING.
+    METHODS two_in_one_paragraph FOR TESTING.
     METHODS outer_name_inside FOR TESTING.
     METHODS no_end FOR TESTING.
     METHODS no_table FOR TESTING.
@@ -747,6 +748,16 @@ CLASS ltcl_repeat IMPLEMENTATION.
 
   ENDMETHOD.
 
+  METHOD two_in_one_paragraph.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `<w:p><w:r><w:t xml:space="preserve">A-100 </w:t></w:r><w:r><w:t xml:space="preserve">B-200 </w:t></w:r>`
+           && `<w:r><w:t xml:space="preserve">and </w:t></w:r>`
+           && `<w:r><w:t xml:space="preserve">000010 </w:t></w:r><w:r><w:t xml:space="preserve">000020 </w:t></w:r></w:p>`
+        act = filled( p( `{#T_ITEMS}{MATNR} {/T_ITEMS}and {#T_ITEMS}{POSNR} {/T_ITEMS}` ) ) ).
+
+  ENDMETHOD.
+
   METHOD outer_name_inside.
 
     " NAME is no component of a row: it is taken from the order
@@ -789,10 +800,13 @@ CLASS ltcl_repeat IMPLEMENTATION.
     DATA(lv_row) = `<w:tr><w:tc>` && p( `{#T_ITEMS}` ) && p( `{MATNR}` ) && p( `{/T_ITEMS}` ) && `</w:tc></w:tr>`.
 
     cl_abap_unit_assert=>assert_equals(
-        exp = `<w:tbl><w:tr><w:tc><w:p><w:r><w:t></w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">A-100</w:t></w:r></w:p>`
-           && `<w:p><w:r><w:t></w:t></w:r></w:p></w:tc></w:tr>`
-           && `<w:tr><w:tc><w:p><w:r><w:t></w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">B-200</w:t></w:r></w:p>`
-           && `<w:p><w:r><w:t></w:t></w:r></w:p></w:tc></w:tr></w:tbl>`
+        exp = replace( val  = `<w:tbl><w:tr><w:tc><w:p><w:r><w:t></w:t></w:r></w:p><w:p><w:r><w:t>A-100</w:t></w:r></w:p>`
+                           && `<w:p><w:r><w:t></w:t></w:r></w:p></w:tc></w:tr>`
+                           && `<w:tr><w:tc><w:p><w:r><w:t></w:t></w:r></w:p><w:p><w:r><w:t>B-200</w:t></w:r></w:p>`
+                           && `<w:p><w:r><w:t></w:t></w:r></w:p></w:tc></w:tr></w:tbl>`
+                       sub  = `<w:t>`
+                       with = `<w:t xml:space="preserve">`
+                       occ  = 0 )
         act = filled( `<w:tbl>` && lv_row && `</w:tbl>` ) ).
     " none: the table loses its only row and goes
     cl_abap_unit_assert=>assert_equals(
@@ -931,6 +945,124 @@ CLASS ltcl_nested IMPLEMENTATION.
     cl_abap_unit_assert=>assert_char_cp(
         act = lv_xml
         exp = `*>Item A-100<*<w:tbl>*>S1<*>A-100<*>S2<*>A-100<*</w:tbl>*>Item B-200<*>Item C-300<*<w:tbl>*>S3<*>C-300<*</w:tbl>` ).
+
+  ENDMETHOD.
+
+ENDCLASS.
+
+
+CLASS ltcl_conditions DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    "! The body of a template filled with the order: NAME is set, T_NONE empty, NOTE is no component
+    CLASS-METHODS filled
+      IMPORTING
+        !body         TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
+    METHODS in_one_paragraph FOR TESTING.
+    METHODS in_one_row FOR TESTING.
+    METHODS paragraphs FOR TESTING.
+    METHODS table_initial FOR TESTING.
+    METHODS inside_a_repeat FOR TESTING.
+    METHODS nested_conditions FOR TESTING.
+    METHODS unknown_name FOR TESTING.
+
+ENDCLASS.
+
+
+CLASS ltcl_conditions IMPLEMENTATION.
+
+  METHOD filled.
+
+    result = ltcl_repeat=>filled( body ).
+
+  ENDMETHOD.
+
+  METHOD in_one_paragraph.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `<w:p><w:r><w:t xml:space="preserve">To </w:t></w:r><w:r><w:t xml:space="preserve">ACME GmbH</w:t></w:r>`
+           && `<w:r><w:t xml:space="preserve">.</w:t></w:r></w:p>`
+        act = filled( ltcl_repeat=>p( `To {?NAME}{NAME}{/NAME}{!NAME}nobody{/NAME}.` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD in_one_row.
+
+    DATA(lv_kept) = `<w:tr><w:tc>` && ltcl_repeat=>p( `{?NAME}Customer` ) && `</w:tc>`
+                 && `<w:tc>` && ltcl_repeat=>p( `{NAME}{/NAME}` ) && `</w:tc></w:tr>`.
+    DATA(lv_gone) = `<w:tr><w:tc>` && ltcl_repeat=>p( `{!NAME}No customer` ) && `</w:tc>`
+                 && `<w:tc>` && ltcl_repeat=>p( `-{/NAME}` ) && `</w:tc></w:tr>`.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `<w:tbl><w:tr><w:tc><w:p><w:r><w:t xml:space="preserve">Customer</w:t></w:r></w:p></w:tc>`
+           && `<w:tc><w:p><w:r><w:t xml:space="preserve">ACME GmbH</w:t></w:r></w:p></w:tc></w:tr></w:tbl>`
+        act = filled( `<w:tbl>` && lv_kept && lv_gone && `</w:tbl>` ) ).
+
+  ENDMETHOD.
+
+  METHOD paragraphs.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `<w:p><w:r><w:t xml:space="preserve">Dear ACME GmbH,</w:t></w:r></w:p>` && ltcl_repeat=>p( `End` )
+        act = filled( ltcl_repeat=>p( `{?NAME}` ) && ltcl_repeat=>p( `Dear {NAME},` ) && ltcl_repeat=>p( `{/NAME}` )
+                   && ltcl_repeat=>p( `{!NAME}` ) && ltcl_repeat=>p( `Dear customer,` ) && ltcl_repeat=>p( `{/NAME}` )
+                   && ltcl_repeat=>p( `End` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD table_initial.
+
+    " a table without rows is initial
+    cl_abap_unit_assert=>assert_equals(
+        exp = ltcl_repeat=>p( `No items.` ) && ltcl_repeat=>p( `2 items.` )
+        act = replace( val  = filled( ltcl_repeat=>p( `{!T_NONE}` ) && ltcl_repeat=>p( `No items.` ) && ltcl_repeat=>p( `{/T_NONE}` )
+                                   && ltcl_repeat=>p( `{?T_NONE}` ) && ltcl_repeat=>p( `Items.` ) && ltcl_repeat=>p( `{/T_NONE}` )
+                                   && ltcl_repeat=>p( `{?T_ITEMS}` ) && ltcl_repeat=>p( `2 items.` ) && ltcl_repeat=>p( `{/T_ITEMS}` ) )
+                       sub  = ` xml:space="preserve"`
+                       with = ``
+                       occ  = 0 ) ).
+
+  ENDMETHOD.
+
+  METHOD inside_a_repeat.
+
+    " MENGE of the row: 3 and 7
+    DATA(lv_xml) = filled( ltcl_repeat=>p( `{#T_ITEMS}` )
+                        && ltcl_repeat=>p( `{MATNR}{?MENGE} x {MENGE}{/MENGE}` )
+                        && ltcl_repeat=>p( `{/T_ITEMS}` ) ).
+
+    cl_abap_unit_assert=>assert_char_cp( act = lv_xml
+                                         exp = `*>A-100<*> x 3<*>B-200<*> x 7<*` ).
+
+  ENDMETHOD.
+
+  METHOD nested_conditions.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = ltcl_repeat=>p( `in` )
+        act = replace( val  = filled( ltcl_repeat=>p( `{?NAME}` ) && ltcl_repeat=>p( `{!T_NONE}` ) && ltcl_repeat=>p( `in` )
+                                   && ltcl_repeat=>p( `{/T_NONE}` ) && ltcl_repeat=>p( `{/NAME}` ) )
+                       sub  = ` xml:space="preserve"`
+                       with = ``
+                       occ  = 0 ) ).
+
+  ENDMETHOD.
+
+  METHOD unknown_name.
+
+    DATA(lv_body) = ltcl_repeat=>p( `{?NOTE}` ) && ltcl_repeat=>p( `x` ) && ltcl_repeat=>p( `{/NOTE}` ).
+    DATA(lo_filled) = zabaputil_cl_util_docx_tpl=>fill( template = ltcl_data=>template( lv_body )
+                                                        data     = ltcl_data=>order( ) ).
+
+    cl_abap_unit_assert=>assert_equals( exp = lv_body
+                                        act = ltcl_data=>body( lo_filled->document( ) ) ).
+    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `{?NOTE}` ) ( `{/NOTE}` ) )
+                                        act = lo_filled->missing( ) ).
 
   ENDMETHOD.
 
@@ -1334,6 +1466,20 @@ CLASS ltcl_output IMPLEMENTATION.
                                     ( `A-100:` ) ( `- S1` ) ( `- S2` )
                                     ( `B-200:` )
                                     ( `C-300:` ) ( `- S3` ) ) ) INTO TABLE result.
+    DATA(lv_conditions) = ltcl_repeat=>p( `To {?NAME}{NAME}{/NAME}{!NAME}nobody{/NAME}.` )
+                       && ltcl_repeat=>table( VALUE #( ( `{?NAME}Customer {NAME}{/NAME}` ) ) )
+                       && `<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/></w:tblPr><w:tblGrid><w:gridCol w:w="4000"/></w:tblGrid>`
+                       && `<w:tr><w:tc>` && ltcl_repeat=>p( `Total` ) && `</w:tc></w:tr>`
+                       && `<w:tr><w:tc>` && ltcl_repeat=>p( `{?T_NONE}` ) && ltcl_repeat=>p( `Items` )
+                       && ltcl_repeat=>p( `{/T_NONE}` ) && `</w:tc></w:tr></w:tbl>`
+                       && ltcl_repeat=>p( `{!T_NONE}` ) && ltcl_repeat=>p( `No other items.` ) && ltcl_repeat=>p( `{/T_NONE}` ).
+    INSERT VALUE #( name = `tpl-conditions`
+                    docx = zabaputil_cl_util_docx_tpl=>fill( template = ltcl_data=>template( lv_conditions )
+                                                             data     = ltcl_data=>order( ) )->document( )
+                    text = VALUE #( ( `To ACME GmbH.` )
+                                    ( `| Customer ACME GmbH |` )
+                                    ( `| Total |` )
+                                    ( `No other items.` ) ) ) INTO TABLE result.
     " the templates saved by Word, filled: for the schemas and LibreOffice
     LOOP AT ltcl_files=>word_names( ) INTO DATA(lv_word).
       INSERT VALUE #( name = |tpl-word-{ lv_word }|

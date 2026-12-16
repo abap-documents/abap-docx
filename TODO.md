@@ -133,7 +133,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
   table.
 - [x] **3.6 Nested repeat.** A repeat inside a repeat, for a table that is a component of the
   row. Two levels are tested.
-- [ ] **3.7 Conditions.** `{?NAME}` ... `{/NAME}` keeps what is between when `NAME` is not
+- [x] **3.7 Conditions.** `{?NAME}` ... `{/NAME}` keeps what is between when `NAME` is not
   initial; `{!NAME}` ... `{/NAME}` when it is. The same three shapes as 3.5.
 - [ ] **3.8 What must stay valid.** Ids that have to be unique in a document - of pictures, of
   bookmarks - are renumbered in repeated parts. *Done when:* the validator of 2.2 accepts a

@@ -42,6 +42,10 @@
 "! table that loses its last row goes as a whole, and a cell that loses
 "! its last paragraph gets an empty one.
 "!
+"! {?NAME} ... {/NAME} keeps what is between the markers when NAME is not
+"! initial, {!NAME} ... {/NAME} when it is - a table is initial without
+"! rows. The markers go; the shapes are those of a repeat.
+"!
 "! The class works on the text of the XML: it changes the document where a
 "! placeholder is and keeps everything else as it came in - an element or an
 "! attribute it does not know goes into the result unchanged.
@@ -154,9 +158,20 @@ CLASS zabaputil_cl_util_docx_tpl DEFINITION
         p      TYPE i,
         tr     TYPE i,
         "! abap_true when its run is a run of text that holds the marker and nothing else
-        alone  TYPE abap_bool,
+        alone    TYPE abap_bool,
+        "! where the open tag of its w:t stands, and its length
+        t_offset TYPE i,
+        t_length TYPE i,
       END OF ty_s_marker,
       ty_t_marker TYPE STANDARD TABLE OF ty_s_marker WITH EMPTY KEY.
+
+    TYPES:
+      "! A range of the XML: from its first character to behind its last
+      BEGIN OF ty_s_range,
+        from TYPE i,
+        to   TYPE i,
+      END OF ty_s_range,
+      ty_t_range TYPE STANDARD TABLE OF ty_s_range WITH EMPTY KEY.
 
     "! A part filled: its placeholders joined, then the values put in
     METHODS part
@@ -494,9 +509,13 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
     DATA lv_to       TYPE i.
     DATA lv_inner    TYPE string.
     DATA lv_expanded TYPE string.
+    DATA lt_done     TYPE ty_t_range.
+    DATA lt_kept     TYPE ty_t_range.
 
     FIELD-SYMBOLS <data> TYPE any.
 
+    " the blocks are expanded in place, from the front; what a block became
+    " is filled already and is left out when the values are put in
     DATA(lv_xml) = xml.
     DO.
       DATA(lt_node) = nodes( lv_xml ).
@@ -513,10 +532,7 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
         EXIT.
       ENDLOOP.
       IF lv_found = abap_false.
-        result = values( xml      = lv_xml
-                         prefix   = prefix
-                         contexts = contexts ).
-        RETURN.
+        EXIT.
       ENDIF.
       " whatever is wrong with it, the search goes on behind it
       lv_from = ls_start-offset + strlen( ls_start-text ).
@@ -546,10 +562,6 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
       ENDIF.
       ASSIGN lr_data->* TO <data>.
       IF ls_start-kind = `#` AND zabaputil_cl_util_docx_context=>rtti_get_type_kind( <data> ) <> `h`.
-        CONTINUE.
-      ENDIF.
-      IF ls_start-kind <> `#`.
-        " the conditions follow with task 3.7
         CONTINUE.
       ENDIF.
 
@@ -610,21 +622,58 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
         CONTINUE.
       ENDIF.
 
-      lv_expanded = repeat( xml      = lv_inner
-                            prefix   = prefix
-                            contexts = contexts
-                            table    = lr_data ).
-      result = values( xml      = substring( val = lv_xml
-                                             len = lv_region )
-                       prefix   = prefix
-                       contexts = contexts )
+      IF ls_start-kind = `#`.
+        lv_expanded = repeat( xml      = lv_inner
+                              prefix   = prefix
+                              contexts = contexts
+                              table    = lr_data ).
+      ELSEIF ( ls_start-kind = `?` AND <data> IS NOT INITIAL ) OR ( ls_start-kind = `!` AND <data> IS INITIAL ).
+        lv_expanded = process( xml      = lv_inner
+                               prefix   = prefix
+                               contexts = contexts ).
+      ELSE.
+        lv_expanded = ``.
+      ENDIF.
+      lv_xml = substring( val = lv_xml
+                          len = lv_region )
             && lv_expanded
-            && process( xml      = substring( val = lv_xml
-                                              off = lv_to )
-                        prefix   = prefix
-                        contexts = contexts ).
-      RETURN.
+            && substring( val = lv_xml
+                          off = lv_to ).
+      " the ranges in the block went with it, those behind it move
+      DATA(lv_shift) = strlen( lv_expanded ) - ( lv_to - lv_region ).
+      CLEAR lt_kept.
+      LOOP AT lt_done INTO DATA(ls_done).
+        IF ls_done-to <= lv_region.
+          INSERT ls_done INTO TABLE lt_kept.
+        ELSEIF ls_done-from >= lv_to.
+          INSERT VALUE #( from = ls_done-from + lv_shift
+                          to   = ls_done-to + lv_shift ) INTO TABLE lt_kept.
+        ENDIF.
+      ENDLOOP.
+      INSERT VALUE #( from = lv_region
+                      to   = lv_region + strlen( lv_expanded ) ) INTO TABLE lt_kept.
+      SORT lt_kept BY from.
+      lt_done = lt_kept.
+      lv_from = lv_region + strlen( lv_expanded ).
     ENDDO.
+
+    " the values, between the blocks
+    DATA(lv_at) = 0.
+    LOOP AT lt_done INTO ls_done.
+      result = result && values( xml      = substring( val = lv_xml
+                                                       off = lv_at
+                                                       len = ls_done-from - lv_at )
+                                 prefix   = prefix
+                                 contexts = contexts )
+                      && substring( val = lv_xml
+                                    off = ls_done-from
+                                    len = ls_done-to - ls_done-from ).
+      lv_at = ls_done-to.
+    ENDLOOP.
+    result = result && values( xml      = substring( val = lv_xml
+                                                     off = lv_at )
+                               prefix   = prefix
+                               contexts = contexts ).
 
   ENDMETHOD.
 
@@ -660,7 +709,9 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
       ENDIF.
 
       " the run, the paragraph and the row it stands in
-      DATA(ls_marker) = VALUE ty_s_marker( t = lv_t_index ).
+      DATA(ls_marker) = VALUE ty_s_marker( t        = lv_t_index
+                                           t_offset = ls_node-offset
+                                           t_length = ls_node-length ).
       DATA(lv_parent) = ls_node-parent.
       IF lv_parent > 0 AND nodes[ lv_parent ]-name = |{ prefix }r|.
         ls_marker-run = lv_parent.
@@ -795,11 +846,24 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
   METHOD cut_markers.
 
     DATA lv_from TYPE i.
+    DATA lv_t    TYPE i.
 
-    " the markers in the order of the text
+    " the markers in the order of the text; the w:t they stood in keeps its blanks
     DATA(lt_marker) = markers.
     SORT lt_marker BY offset.
+    lv_t = -1.
     LOOP AT lt_marker INTO DATA(ls_marker).
+      IF ls_marker-t_offset <> lv_t.
+        DATA(lv_tag_at) = ls_marker-t_offset - offset.
+        result = result && substring( val = xml
+                                      off = lv_from
+                                      len = lv_tag_at - lv_from )
+              && preserve( substring( val = xml
+                                      off = lv_tag_at
+                                      len = ls_marker-t_length ) ).
+        lv_from = lv_tag_at + ls_marker-t_length.
+        lv_t = ls_marker-t_offset.
+      ENDIF.
       DATA(lv_at) = ls_marker-offset - offset.
       result = result && substring( val = xml
                                     off = lv_from

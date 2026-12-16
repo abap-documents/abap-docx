@@ -198,6 +198,11 @@ Choices TODO.md left open, and what was taken.
   because the names are fixed and the package is the class every other one uses; it is
   not an XML parser - it does not check that the document is well-formed beyond tags
   that are not closed.
+- **Conditions (3.7)**: `{?NAME}` keeps its content when the value of `NAME` is not
+  initial, `{!NAME}` when it is - a table is initial without rows, an object reference
+  when it is not bound. The shapes, the end marker `{/NAME}`, nesting and what stays when
+  `NAME` is no component are those of the repeat; the content kept is filled with the same
+  data.
 - **Nested repeat (3.6)**: no code of its own - a block is expanded by filling its content
   once per row with the row as the innermost data, and that filling finds the markers of
   the inner table like any other. Every shape may hold every shape; the tests run two
@@ -215,8 +220,10 @@ Choices TODO.md left open, and what was taken.
   where no shape fits stays as it is and is listed by `missing( )` with its end. After
   filling, a table that lost its last row goes, and a cell that does not end with a
   paragraph - or a header, footer, note or text box without one - gets an empty
-  paragraph (`tidy`). The part is processed from the front: what stands before a block
-  gets its values, the block is expanded with the rows, the rest is processed again.
+  paragraph (`tidy`). The blocks of a part are expanded in place from the front; what a
+  block became is filled already and is left out when the values of the part are put in,
+  so a value is never read as a placeholder. A text that loses a marker in a row gets
+  `xml:space="preserve"`, so a blank beside the marker stays.
 - **Missing names (3.4)**: `fill_with_log( )` of the facade returns the object of
   `zabaputil_cl_util_docx_tpl=>fill( )`: `document( )` is the filled document, `missing( )`
   every placeholder that stays because the data has no value for it - no component, a
