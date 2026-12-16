@@ -20,6 +20,10 @@
 "! number as fill( ) shows them with the formats date, time and number. A
 "! number is aligned right, any other value left. Widths are millimetres.
 "!
+"! list( ) writes a bulleted or a numbered list; every numbered list starts
+"! at 1. The definitions of the lists go into the numbering part, which
+"! the document has only when it has a list.
+"!
 "! The methods that add content return the document, so that
 "! calls can follow each other: lo_doc->heading( `A` )->paragraph( `B` ).
 CLASS zabaputil_cl_util_docx_doc DEFINITION
@@ -47,6 +51,8 @@ CLASS zabaputil_cl_util_docx_doc DEFINITION
         ct_main      TYPE string VALUE `application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml`,
         ct_styles    TYPE string VALUE `application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml`,
         rel_styles   TYPE string VALUE `http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles`,
+        ct_numbering  TYPE string VALUE `application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml`,
+        rel_numbering TYPE string VALUE `http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering`,
       END OF cs_part.
 
     CONSTANTS:
@@ -115,6 +121,17 @@ CLASS zabaputil_cl_util_docx_doc DEFINITION
       RAISING
         zabaputil_cx_util_docx_error.
 
+    "! Adds a list: a paragraph per text, with a bullet or a number.
+    "! @parameter t_text   | the texts of the items, with the markup of paragraph( )
+    "! @parameter numbered | abap_true for 1. 2. 3. - starting at 1; abap_false for bullets
+    "! @parameter result   | the document
+    METHODS list
+      IMPORTING
+        !t_text       TYPE string_table
+        !numbered     TYPE abap_bool DEFAULT abap_false
+      RETURNING
+        VALUE(result) TYPE REF TO zabaputil_cl_util_docx_doc.
+
     "! The document as DOCX.
     "! @parameter result | the bytes of the package
     "! @raising zabaputil_cx_util_docx_error | the ZIP cannot be written
@@ -130,6 +147,13 @@ CLASS zabaputil_cl_util_docx_doc DEFINITION
 
     "! the content of the body, as it is added
     DATA mv_body TYPE string.
+    "! the lists, in their order: numbered or not; the index is the numId
+    DATA mt_list TYPE STANDARD TABLE OF abap_bool WITH EMPTY KEY.
+
+    "! The part of the numbering: a bullet and a number definition, a w:num per list
+    METHODS numbering
+      RETURNING
+        VALUE(result) TYPE string.
 
     "! A paragraph of WordprocessingML: its properties, then its runs
     CLASS-METHODS p
@@ -256,6 +280,44 @@ CLASS zabaputil_cl_util_docx_doc IMPLEMENTATION.
 
     mv_body = mv_body && `<w:p><w:r><w:br w:type="page"/></w:r></w:p>`.
     result = me.
+
+  ENDMETHOD.
+
+  METHOD list.
+
+    result = me.
+    IF t_text IS INITIAL.
+      RETURN.
+    ENDIF.
+    INSERT numbered INTO TABLE mt_list.
+    DATA(lv_id) = lines( mt_list ).
+    LOOP AT t_text INTO DATA(lv_text).
+      mv_body = mv_body && |<w:p><w:pPr><w:pStyle w:val="{ cs_style-list }"/>|
+                        && |<w:numPr><w:ilvl w:val="0"/><w:numId w:val="{ lv_id }"/></w:numPr></w:pPr>|
+                        && |{ runs( lv_text ) }</w:p>|.
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD numbering.
+
+    " abstract 0: a bullet (U+2022 as a character reference), abstract 1: 1. 2. 3.
+    result = |<w:numbering xmlns:w="{ zabaputil_cl_util_docx_tpl=>ns_main }">|
+          && `<w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="singleLevel"/>`
+          && `<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="&#8226;"/>`
+          && `<w:lvlJc w:val="left"/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr></w:lvl></w:abstractNum>`
+          && `<w:abstractNum w:abstractNumId="1"><w:multiLevelType w:val="singleLevel"/>`
+          && `<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/>`
+          && `<w:lvlJc w:val="left"/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr></w:lvl></w:abstractNum>`.
+    LOOP AT mt_list INTO DATA(lv_numbered).
+      " every numbered list starts at 1
+      DATA(lv_abstract) = COND string( WHEN lv_numbered = abap_true THEN `1` ELSE `0` ).
+      result = result && |<w:num w:numId="{ sy-tabix }"><w:abstractNumId w:val="{ lv_abstract }"/>|
+                      && COND string( WHEN lv_numbered = abap_true
+                                      THEN `<w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride>` )
+                      && `</w:num>`.
+    ENDLOOP.
+    result = result && `</w:numbering>`.
 
   ENDMETHOD.
 
@@ -553,6 +615,8 @@ CLASS zabaputil_cl_util_docx_doc IMPLEMENTATION.
                   && `<Default Extension="xml" ContentType="application/xml"/>`
                   && |<Override PartName="/word/document.xml" ContentType="{ cs_part-ct_main }"/>|
                   && |<Override PartName="/word/styles.xml" ContentType="{ cs_part-ct_styles }"/>|
+                  && COND string( WHEN mt_list IS NOT INITIAL
+                                  THEN |<Override PartName="/word/numbering.xml" ContentType="{ cs_part-ct_numbering }"/>| )
                   && `</Types>`.
     DATA(lv_rels) = lc_declaration
                  && |<Relationships xmlns="{ zabaputil_cl_util_docx_pkg=>ns_relationships }">|
@@ -561,6 +625,8 @@ CLASS zabaputil_cl_util_docx_doc IMPLEMENTATION.
     DATA(lv_document_rels) = lc_declaration
                           && |<Relationships xmlns="{ zabaputil_cl_util_docx_pkg=>ns_relationships }">|
                           && |<Relationship Id="rId1" Type="{ cs_part-rel_styles }" Target="styles.xml"/>|
+                          && COND string( WHEN mt_list IS NOT INITIAL
+                                          THEN |<Relationship Id="rId2" Type="{ cs_part-rel_numbering }" Target="numbering.xml"/>| )
                           && `</Relationships>`.
     " a body holds a paragraph at least, as one Word writes does
     DATA(lv_body) = COND string( WHEN mv_body IS INITIAL THEN `<w:p/>` ELSE mv_body ).
@@ -574,13 +640,19 @@ CLASS zabaputil_cl_util_docx_doc IMPLEMENTATION.
                      && ` xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">`
                      && |<w:body>{ lv_body }{ section( ) }</w:body></w:document>|.
 
-    TRY.
-        result = zabaputil_cl_util_docx_context=>zip_pack( VALUE #(
+    DATA(lt_file) = VALUE zabaputil_cl_util_docx_context=>ty_t_zip_file(
             ( name = `[Content_Types].xml`          content = utf8( lv_types ) )
             ( name = `_rels/.rels`                  content = utf8( lv_rels ) )
             ( name = `word/document.xml`            content = utf8( lv_document ) )
             ( name = `word/_rels/document.xml.rels` content = utf8( lv_document_rels ) )
-            ( name = `word/styles.xml`              content = utf8( lc_declaration && styles( ) ) ) ) ).
+            ( name = `word/styles.xml`              content = utf8( lc_declaration && styles( ) ) ) ).
+    IF mt_list IS NOT INITIAL.
+      INSERT VALUE #( name    = `word/numbering.xml`
+                      content = utf8( lc_declaration && numbering( ) ) ) INTO TABLE lt_file.
+    ENDIF.
+
+    TRY.
+        result = zabaputil_cl_util_docx_context=>zip_pack( lt_file ).
       CATCH cx_root INTO DATA(lx_zip).
         RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
           EXPORTING

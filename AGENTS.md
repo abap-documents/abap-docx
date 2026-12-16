@@ -192,6 +192,13 @@ Choices TODO.md left open, and what was taken.
   own relationships part and every internal relationship of another part whose target
   resolves to it; an external relationship with the same text as target stays.
   `[Content_Types].xml` cannot be removed. `set_text( )` writes UTF-8.
+- **Lists (6.4)**: `list( t_text numbered )` writes a paragraph per text with the style
+  `ListParagraph` and a `w:numPr`. `word/numbering.xml` (with its content type and
+  relationship) is written only when the document has a list: two abstract definitions of
+  one level - a bullet (U+2022, written as the character reference `&#8226;`, so that the
+  source holds ASCII only) and decimal `%1.` - and a `w:num` per list; a numbered list has
+  a `w:startOverride` of 1, so that every numbered list starts at 1. An empty list adds
+  nothing.
 - **Tables (6.3)**: `table( data titles widths alignments )`. The columns are the
   components of the row type (`rtti_get_t_attri_by_any`); a component that is a structure,
   a table or a reference is left out; rows without components (a `string_table`) give one

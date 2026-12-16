@@ -471,6 +471,92 @@ CLASS ltcl_table IMPLEMENTATION.
 ENDCLASS.
 
 
+CLASS ltcl_list DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    METHODS bullets FOR TESTING.
+    METHODS numbered_restart FOR TESTING.
+    METHODS numbering_part FOR TESTING.
+    METHODS no_list_no_part FOR TESTING.
+    METHODS empty FOR TESTING.
+
+ENDCLASS.
+
+
+CLASS ltcl_list IMPLEMENTATION.
+
+  METHOD bullets.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `<w:p><w:pPr><w:pStyle w:val="ListParagraph"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>`
+           && `<w:r><w:t xml:space="preserve">first</w:t></w:r></w:p>`
+           && `<w:p><w:pPr><w:pStyle w:val="ListParagraph"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>`
+           && `<w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">second</w:t></w:r></w:p>`
+        act = ltcl_text=>body( zabaputil_cl_util_docx=>create( )->list( VALUE #( ( `first` ) ( `<b>second</b>` ) ) ) ) ).
+
+  ENDMETHOD.
+
+  METHOD numbered_restart.
+
+    DATA(lo_doc) = zabaputil_cl_util_docx=>create( ).
+    lo_doc->list( t_text   = VALUE #( ( `a` ) ( `b` ) )
+                  numbered = abap_true ).
+    lo_doc->list( VALUE #( ( `c` ) ) ).
+    lo_doc->list( t_text   = VALUE #( ( `d` ) )
+                  numbered = abap_true ).
+
+    " a w:num per list: the numbered ones on the definition of numbers, starting at 1
+    cl_abap_unit_assert=>assert_char_cp(
+        act = zabaputil_cl_util_docx_pkg=>load( lo_doc->render( ) )->get_text( `word/numbering.xml` )
+        exp = `*<w:num w:numId="1"><w:abstractNumId w:val="1"/><w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride></w:num>`
+           && `<w:num w:numId="2"><w:abstractNumId w:val="0"/></w:num>`
+           && `<w:num w:numId="3"><w:abstractNumId w:val="1"/><w:lvlOverride*</w:num></w:numbering>` ).
+    DATA(lv_body) = ltcl_text=>body( lo_doc ).
+    LOOP AT VALUE string_table( ( `<w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t xml:space="preserve">b<` )
+                                ( `<w:numId w:val="2"/></w:numPr></w:pPr><w:r><w:t xml:space="preserve">c<` )
+                                ( `<w:numId w:val="3"/></w:numPr></w:pPr><w:r><w:t xml:space="preserve">d<` ) ) INTO DATA(lv_item).
+      cl_abap_unit_assert=>assert_true( act = xsdbool( find( val = lv_body
+                                                             sub = lv_item ) >= 0 )
+                                        msg = lv_item ).
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD numbering_part.
+
+    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( zabaputil_cl_util_docx=>create( )->list( VALUE #( ( `a` ) ) )->render( ) ).
+
+    DATA(lt_part) = lo_pkg->parts( ).
+    cl_abap_unit_assert=>assert_equals( exp = zabaputil_cl_util_docx_doc=>cs_part-ct_numbering
+                                        act = lt_part[ name = `word/numbering.xml` ]-content_type ).
+    DATA(lt_rel) = lo_pkg->rels( `word/document.xml` ).
+    cl_abap_unit_assert=>assert_equals( exp = `word/numbering.xml`
+                                        act = lt_rel[ type = zabaputil_cl_util_docx_doc=>cs_part-rel_numbering ]-part ).
+    cl_abap_unit_assert=>assert_char_cp( act = lo_pkg->get_text( `word/numbering.xml` )
+                                         exp = `*<w:numFmt w:val="bullet"/><w:lvlText w:val="&##8226;"/>*` ).
+
+  ENDMETHOD.
+
+  METHOD no_list_no_part.
+
+    cl_abap_unit_assert=>assert_false(
+        zabaputil_cl_util_docx_pkg=>load( zabaputil_cl_util_docx=>create( )->paragraph( `a` )->render( ) )->has( `word/numbering.xml` ) ).
+
+  ENDMETHOD.
+
+  METHOD empty.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `<w:p/>`
+        act = ltcl_text=>body( zabaputil_cl_util_docx=>create( )->list( VALUE #( ) ) ) ).
+
+  ENDMETHOD.
+
+ENDCLASS.
+
+
 CLASS ltcl_output IMPLEMENTATION.
 
   METHOD documents.
@@ -514,6 +600,18 @@ CLASS ltcl_output IMPLEMENTATION.
     INSERT VALUE #( name = `doc-table`
                     docx = lo_table->render( )
                     text = lt_text ) INTO TABLE result.
+    DATA(lo_list) = zabaputil_cl_util_docx=>create( ).
+    lo_list->paragraph( `Steps:` ).
+    lo_list->list( t_text   = VALUE #( ( `Unpack` ) ( `Check the <b>quantity</b>` ) ( `Sign` ) )
+                   numbered = abap_true ).
+    lo_list->paragraph( `Contents:` ).
+    lo_list->list( VALUE #( ( `A-100` ) ( `B-200` ) ) ).
+    lo_list->list( t_text   = VALUE #( ( `Again from one` ) )
+                   numbered = abap_true ).
+    INSERT VALUE #( name = `doc-list`
+                    docx = lo_list->render( )
+                    text = VALUE #( ( `Steps:` ) ( `Unpack` ) ( `Check the quantity` ) ( `Sign` )
+                                    ( `Contents:` ) ( `A-100` ) ( `B-200` ) ( `Again from one` ) ) ) INTO TABLE result.
     INSERT VALUE #( name = `doc-text`
                     docx = lo_doc->render( )
                     text = VALUE #( ( `Delivery note` ) ( `ACME GmbH` ) ( `Example AG` ) ( `Items` )
