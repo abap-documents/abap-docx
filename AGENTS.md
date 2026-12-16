@@ -198,6 +198,17 @@ Choices TODO.md left open, and what was taken.
   because the names are fixed and the package is the class every other one uses; it is
   not an XML parser - it does not check that the document is well-formed beyond tags
   that are not closed.
+- **Values (3.2)**: `zabaputil_cl_util_docx_tpl=>fill( template data )` returns the
+  filled template as an object (`document( )` is the DOCX) - the object `fill_with_log( )`
+  of 3.4 returns; the facade's `fill( )` returns the DOCX. The parts filled: the main
+  document (the target of the relationship `officeDocument` of the package) and the
+  targets of its relationships `header`, `footer`, `footnotes` and `endnotes`; text boxes
+  are in these parts. A name is looked up as abap-pdf's forms look it up: upper case,
+  split at `-` into the components of components; an object gives its public instance
+  attributes, not its private ones and no constant. A structure, a table or a reference is
+  no value and leaves the placeholder. The value is `|{ value }|`, escaped with
+  `c_escape_xml`; a line break (`\n`, `\r\n` or `\r`) ends the `w:t`, a `w:br` follows and a
+  new `w:t` starts in the same run. A part in which nothing was put stays byte for byte.
 - **Joining the pieces (3.1)**: a run of text is a `w:r` that holds one `w:t` beside a
   `w:rPr` and a `w:lastRenderedPageBreak` at most; a run with a tab, a break, a drawing or
   a field breaks a chain, and so does any element between two runs but a proofing mark

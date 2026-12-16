@@ -9,6 +9,13 @@
 "! keeps its formatting. A paragraph that holds no placeholder in pieces is
 "! left byte for byte as it is.
 "!
+"! fill( ) puts the values of the data into every placeholder {NAME} of the
+"! main document, its headers, footers, footnotes and endnotes - text boxes
+"! are part of these. The data is a structure, or an object with public
+"! attributes; {CUSTOMER-NAME} is the component NAME of the component
+"! CUSTOMER. A value is escaped for XML; a line break in it becomes a line
+"! break of the document.
+"!
 "! The class works on the text of the XML: it changes the document where a
 "! placeholder is and keeps everything else as it came in - an element or an
 "! attribute it does not know goes into the result unchanged.
@@ -21,6 +28,36 @@ CLASS zabaputil_cl_util_docx_tpl DEFINITION
 
     "! The namespace of WordprocessingML (ECMA-376 Part 4, 9.2.10, Transitional)
     CONSTANTS ns_main TYPE string VALUE `http://schemas.openxmlformats.org/wordprocessingml/2006/main`.
+
+    CONSTANTS:
+      "! The relationship types of the parts that hold text (ECMA-376 Part 4, 9.2, Transitional)
+      BEGIN OF cs_rel,
+        office_document TYPE string VALUE `http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument`,
+        header          TYPE string VALUE `http://schemas.openxmlformats.org/officeDocument/2006/relationships/header`,
+        footer          TYPE string VALUE `http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer`,
+        footnotes       TYPE string VALUE `http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes`,
+        endnotes        TYPE string VALUE `http://schemas.openxmlformats.org/officeDocument/2006/relationships/endnotes`,
+      END OF cs_rel.
+
+    "! Fills a template.
+    "! @parameter template | the document with the placeholders
+    "! @parameter data     | a structure, or an object whose public attributes are the values
+    "! @parameter result   | the filled template: document( ) is the result
+    "! @raising zabaputil_cx_util_docx_error | the template is no document of WordprocessingML
+    CLASS-METHODS fill
+      IMPORTING
+        !template     TYPE xstring
+        !data         TYPE any
+      RETURNING
+        VALUE(result) TYPE REF TO zabaputil_cl_util_docx_tpl
+      RAISING
+        zabaputil_cx_util_docx_error.
+
+    "! The filled document.
+    "! @parameter result | the DOCX
+    METHODS document
+      RETURNING
+        VALUE(result) TYPE xstring.
 
     "! The XML of a part with the pieces of every placeholder joined.
     "! Within a paragraph, neighbouring runs of text (separated by nothing or by
@@ -54,6 +91,75 @@ CLASS zabaputil_cl_util_docx_tpl DEFINITION
   PROTECTED SECTION.
 
   PRIVATE SECTION.
+
+    "! The data a name is looked up in, the innermost last
+    TYPES ty_t_context TYPE STANDARD TABLE OF REF TO data WITH EMPTY KEY.
+
+    DATA mv_document TYPE xstring.
+
+    "! A part filled: its placeholders joined, then the values put in
+    METHODS part
+      IMPORTING
+        !xml          TYPE string
+        !contexts     TYPE ty_t_context
+      RETURNING
+        VALUE(result) TYPE string
+      RAISING
+        zabaputil_cx_util_docx_error.
+
+    "! The XML with the values of the placeholders in the text of every w:t
+    METHODS values
+      IMPORTING
+        !xml          TYPE string
+        !prefix       TYPE string
+        !contexts     TYPE ty_t_context
+      RETURNING
+        VALUE(result) TYPE string
+      RAISING
+        zabaputil_cx_util_docx_error.
+
+    "! The text of a w:t with its placeholders replaced; changed tells whether one was
+    METHODS text_values
+      IMPORTING
+        !text     TYPE string
+        !prefix   TYPE string
+        !contexts TYPE ty_t_context
+      EXPORTING
+        !result   TYPE string
+        !changed  TYPE abap_bool.
+
+    "! The value of a placeholder as text: NAME, NAME:format, NAME:format:option
+    METHODS value
+      IMPORTING
+        !name     TYPE string
+        !contexts TYPE ty_t_context
+      EXPORTING
+        !text     TYPE string
+        !found    TYPE abap_bool.
+
+    "! The component at a path of the data: CUSTOMER-NAME; not bound when there is none
+    CLASS-METHODS component
+      IMPORTING
+        !data         TYPE any
+        !path         TYPE string
+      RETURNING
+        VALUE(result) TYPE REF TO data.
+
+    "! A component of a structure, or a public attribute of an object
+    CLASS-METHODS component_of
+      IMPORTING
+        !node         TYPE any
+        !name         TYPE string
+      RETURNING
+        VALUE(result) TYPE REF TO data.
+
+    "! A text as the text of a w:t: escaped, a line break as a w:br
+    CLASS-METHODS as_text
+      IMPORTING
+        !val          TYPE string
+        !prefix       TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
 
     TYPES:
       "! A tag with its place in the tree
@@ -134,6 +240,291 @@ ENDCLASS.
 
 
 CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
+
+  METHOD fill.
+
+    DATA lv_main TYPE string.
+
+    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( template ).
+    LOOP AT lo_pkg->rels( ) INTO DATA(ls_rel) WHERE type = cs_rel-office_document AND external = abap_false.
+      lv_main = ls_rel-part.
+      EXIT.
+    ENDLOOP.
+    IF lv_main IS INITIAL OR lo_pkg->has( lv_main ) = abap_false.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+        EXPORTING
+          val = `DOCX_TEMPLATE - the package has no main document`.
+    ENDIF.
+
+    " the main document and the parts of its text: headers, footers, notes
+    DATA(lt_part) = VALUE string_table( ( lv_main ) ).
+    LOOP AT lo_pkg->rels( lv_main ) INTO ls_rel
+         WHERE external = abap_false
+           AND ( type = cs_rel-header OR type = cs_rel-footer OR type = cs_rel-footnotes OR type = cs_rel-endnotes ).
+      IF lo_pkg->has( ls_rel-part ) = abap_true AND NOT line_exists( lt_part[ table_line = ls_rel-part ] ).
+        INSERT ls_rel-part INTO TABLE lt_part.
+      ENDIF.
+    ENDLOOP.
+
+    result = NEW #( ).
+    DATA(lt_context) = VALUE ty_t_context( ( REF #( data ) ) ).
+    LOOP AT lt_part INTO DATA(lv_part).
+      DATA(lv_xml) = lo_pkg->get_text( lv_part ).
+      DATA(lv_filled) = result->part( xml      = lv_xml
+                                      contexts = lt_context ).
+      IF lv_filled <> lv_xml.
+        lo_pkg->set_text( name = lv_part
+                          text = lv_filled ).
+      ENDIF.
+    ENDLOOP.
+    result->mv_document = lo_pkg->render( ).
+
+  ENDMETHOD.
+
+  METHOD document.
+
+    result = mv_document.
+
+  ENDMETHOD.
+
+  METHOD part.
+
+    DATA(lv_prefix) = prefix( xml ).
+    result = values( xml      = join( xml )
+                     prefix   = lv_prefix
+                     contexts = contexts ).
+
+  ENDMETHOD.
+
+  METHOD values.
+
+    DATA lv_from    TYPE i.
+    DATA lv_text    TYPE string.
+    DATA lv_changed TYPE abap_bool.
+
+    DATA(lv_t) = |{ prefix }t|.
+    DATA(lv_close) = |</{ lv_t }>|.
+    LOOP AT zabaputil_cl_util_docx_pkg=>xml_tags( xml ) INTO DATA(ls_tag)
+         WHERE kind = zabaputil_cl_util_docx_pkg=>cs_kind-open AND name = lv_t.
+      IF ls_tag-offset < lv_from.
+        CONTINUE.
+      ENDIF.
+      " a w:t holds text only: its end is the next close tag
+      DATA(lv_start) = ls_tag-offset + ls_tag-length.
+      DATA(lv_end) = find( val = xml
+                           sub = lv_close
+                           off = lv_start ).
+      IF lv_end < 0.
+        CONTINUE.
+      ENDIF.
+      text_values( EXPORTING text     = substring( val = xml
+                                                   off = lv_start
+                                                   len = lv_end - lv_start )
+                             prefix   = prefix
+                             contexts = contexts
+                   IMPORTING result   = lv_text
+                             changed  = lv_changed ).
+      IF lv_changed = abap_false.
+        CONTINUE.
+      ENDIF.
+      result = result && substring( val = xml
+                                    off = lv_from
+                                    len = ls_tag-offset - lv_from )
+            && preserve( substring( val = xml
+                                    off = ls_tag-offset
+                                    len = ls_tag-length ) )
+            && lv_text.
+      lv_from = lv_end.
+    ENDLOOP.
+    result = result && substring( val = xml
+                                  off = lv_from ).
+
+  ENDMETHOD.
+
+  METHOD text_values.
+
+    DATA lv_value TYPE string.
+    DATA lv_found TYPE abap_bool.
+    DATA lv_from  TYPE i.
+
+    CLEAR result.
+    changed = abap_false.
+    DATA(lv_at) = 0.
+    DO.
+      DATA(lv_open) = find( val = text
+                            sub = `{`
+                            off = lv_at ).
+      IF lv_open < 0.
+        EXIT.
+      ENDIF.
+      DATA(lv_close) = find( val = text
+                             sub = `}`
+                             off = lv_open ).
+      IF lv_close < 0.
+        EXIT.
+      ENDIF.
+      DATA(lv_placeholder) = substring( val = text
+                                        off = lv_open
+                                        len = lv_close - lv_open + 1 ).
+      " a marker of a repeat or a condition is no value
+      IF is_placeholder( lv_placeholder ) = abap_false OR lv_placeholder+1(1) CA `#?!/`.
+        lv_at = lv_open + 1.
+        CONTINUE.
+      ENDIF.
+      value( EXPORTING name     = substring( val = lv_placeholder
+                                             off = 1
+                                             len = strlen( lv_placeholder ) - 2 )
+                       contexts = contexts
+             IMPORTING text     = lv_value
+                       found    = lv_found ).
+      IF lv_found = abap_true.
+        result = result && substring( val = text
+                                      off = lv_from
+                                      len = lv_open - lv_from )
+              && as_text( val    = lv_value
+                          prefix = prefix ).
+        lv_from = lv_close + 1.
+        changed = abap_true.
+      ENDIF.
+      lv_at = lv_close + 1.
+    ENDDO.
+    result = result && substring( val = text
+                                  off = lv_from ).
+
+  ENDMETHOD.
+
+  METHOD value.
+
+    DATA lv_path   TYPE string.
+    DATA lv_format TYPE string.
+    DATA lv_option TYPE string.
+
+    FIELD-SYMBOLS <node> TYPE any.
+
+    CLEAR text.
+    found = abap_false.
+    SPLIT name AT `:` INTO lv_path lv_format lv_option.
+
+    " the innermost data first
+    DATA(lv_index) = lines( contexts ).
+    WHILE lv_index > 0.
+      ASSIGN contexts[ lv_index ]->* TO <node>.
+      DATA(lr_value) = component( data = <node>
+                                  path = lv_path ).
+      IF lr_value IS BOUND.
+        EXIT.
+      ENDIF.
+      lv_index = lv_index - 1.
+    ENDWHILE.
+    IF lr_value IS NOT BOUND.
+      RETURN.
+    ENDIF.
+
+    ASSIGN lr_value->* TO <node>.
+    " a structure, a table or a reference is no text
+    DATA(lv_kind) = zabaputil_cl_util_docx_context=>rtti_get_type_kind( <node> ).
+    IF lv_kind = `u` OR lv_kind = `v` OR lv_kind = `h` OR lv_kind = `l` OR lv_kind = `r`.
+      RETURN.
+    ENDIF.
+
+    CASE to_lower( condense( lv_format ) ).
+      WHEN ``.
+        text = |{ <node> }|.
+      WHEN OTHERS.
+        " a format this class does not know: the placeholder stays
+        RETURN.
+    ENDCASE.
+    found = abap_true.
+
+  ENDMETHOD.
+
+  METHOD component.
+
+    FIELD-SYMBOLS <node> TYPE any.
+
+    DATA(lv_path) = to_upper( condense( path ) ).
+    IF lv_path IS INITIAL.
+      RETURN.
+    ENDIF.
+    SPLIT lv_path AT `-` INTO TABLE DATA(lt_part).
+
+    ASSIGN data TO <node>.
+    LOOP AT lt_part INTO DATA(lv_part).
+      result = component_of( node = <node>
+                             name = lv_part ).
+      IF result IS NOT BOUND.
+        RETURN.
+      ENDIF.
+      ASSIGN result->* TO <node>.
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD component_of.
+
+    DATA lo_object TYPE REF TO object.
+
+    FIELD-SYMBOLS <component> TYPE any.
+
+    IF name IS INITIAL.
+      RETURN.
+    ENDIF.
+    CASE zabaputil_cl_util_docx_context=>rtti_get_type_kind( node ).
+
+      WHEN `u` OR `v`.
+        ASSIGN COMPONENT name OF STRUCTURE node TO <component>.
+
+      WHEN `r`.
+        " a public attribute of an object: what a class keeps to itself is
+        " no part of what a template may show
+        TRY.
+            lo_object ?= node.
+          CATCH cx_sy_move_cast_error.
+            RETURN.
+        ENDTRY.
+        IF lo_object IS NOT BOUND.
+          RETURN.
+        ENDIF.
+        LOOP AT zabaputil_cl_util_docx_context=>rtti_get_t_attri_by_oref( lo_object ) ASSIGNING FIELD-SYMBOL(<attribute>)
+             WHERE name = name.
+          IF <attribute>-visibility = zabaputil_cl_util_docx_context=>cv_objectdescr_public
+              AND <attribute>-is_class = abap_false AND <attribute>-is_constant = abap_false.
+            ASSIGN lo_object->(name) TO <component>.
+          ENDIF.
+        ENDLOOP.
+
+    ENDCASE.
+
+    IF <component> IS ASSIGNED.
+      result = REF #( <component> ).
+    ENDIF.
+
+  ENDMETHOD.
+
+  METHOD as_text.
+
+    DATA(lv_text) = replace( val  = val
+                             sub  = |\r\n|
+                             with = |\n|
+                             occ  = 0 ).
+    lv_text = replace( val  = lv_text
+                       sub  = |\r|
+                       with = |\n|
+                       occ  = 0 ).
+    SPLIT lv_text AT |\n| INTO TABLE DATA(lt_line).
+    LOOP AT lt_line INTO DATA(lv_line).
+      IF sy-tabix > 1.
+        result = |{ result }</{ prefix }t><{ prefix }br/><{ prefix }t xml:space="preserve">|.
+      ENDIF.
+      result = result && zabaputil_cl_util_docx_context=>c_escape_xml( lv_line ).
+    ENDLOOP.
+    " SPLIT leaves out an empty last line: a break at the end is a break all the same
+    IF strlen( lv_text ) > 0 AND substring( val = lv_text
+                                            off = strlen( lv_text ) - 1 ) = |\n|.
+      result = |{ result }</{ prefix }t><{ prefix }br/><{ prefix }t xml:space="preserve">|.
+    ENDIF.
+
+  ENDMETHOD.
 
   METHOD join.
 

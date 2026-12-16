@@ -113,7 +113,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
   not touched. Proofing marks between the pieces are dropped.
   *Done when:* the split placeholder of 0.6 is found as one, and a paragraph without a
   placeholder is byte for byte what it was.
-- [ ] **3.2 `{NAME}`.** `zabaputil_cl_util_docx=>fill( template data )` with `data` a structure
+- [x] **3.2 `{NAME}`.** `zabaputil_cl_util_docx=>fill( template data )` with `data` a structure
   or an object: every `{NAME}` in the body, in headers, footers, footnotes and text boxes is
   replaced by the value of the component, escaped for XML. A line break in the value becomes a
   line break of the document. A name with a dash reaches a component of a nested structure
