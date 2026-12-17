@@ -106,7 +106,7 @@ repeat belongs to) and `properties( )` (title, author, created, changed).
   VML form are not filled; layout - page breaks and line breaks - is Word's when the file is
   opened.
 - **PDF**: converting a document to PDF is no part of this repository; see
-  [abap-pdf](https://github.com/abap-util/abap-pdf) for PDF in ABAP.
+  [abap-pdf](https://github.com/abap-documents/abap-pdf) for PDF in ABAP.
 
 ## How it is built
 
