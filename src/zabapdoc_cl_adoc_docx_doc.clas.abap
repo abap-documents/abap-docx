@@ -35,7 +35,7 @@
 "!
 "! The methods that add content return the document, so that
 "! calls can follow each other: lo_doc->heading( `A` )->paragraph( `B` ).
-CLASS zabaputil_cl_util_docx_doc DEFINITION
+CLASS zabapdoc_cl_adoc_docx_doc DEFINITION
   PUBLIC
   FINAL
   CREATE PUBLIC.
@@ -81,16 +81,16 @@ CLASS zabaputil_cl_util_docx_doc DEFINITION
     "! @parameter alignment | left (initial), center, right or justify - see cs_alignment
     "! @parameter style     | the id of a paragraph style - see cs_style; initial for Normal
     "! @parameter result    | the document
-    "! @raising zabaputil_cx_util_docx_error | the alignment is none of cs_alignment
+    "! @raising zabapdoc_cx_adoc_docx_error | the alignment is none of cs_alignment
     METHODS paragraph
       IMPORTING
         !text         TYPE clike
         !alignment    TYPE clike OPTIONAL
         !style        TYPE clike OPTIONAL
       RETURNING
-        VALUE(result) TYPE REF TO zabaputil_cl_util_docx_doc
+        VALUE(result) TYPE REF TO zabapdoc_cl_adoc_docx_doc
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! Adds a heading.
     "! @parameter text   | the text, with the markup of paragraph( )
@@ -101,13 +101,13 @@ CLASS zabaputil_cl_util_docx_doc DEFINITION
         !text         TYPE clike
         !level        TYPE i DEFAULT 1
       RETURNING
-        VALUE(result) TYPE REF TO zabaputil_cl_util_docx_doc.
+        VALUE(result) TYPE REF TO zabapdoc_cl_adoc_docx_doc.
 
     "! Adds a page break: what follows starts on a new page.
     "! @parameter result | the document
     METHODS page_break
       RETURNING
-        VALUE(result) TYPE REF TO zabaputil_cl_util_docx_doc.
+        VALUE(result) TYPE REF TO zabapdoc_cl_adoc_docx_doc.
 
     "! A length in millimetres
     TYPES ty_mm TYPE p LENGTH 8 DECIMALS 1.
@@ -121,7 +121,7 @@ CLASS zabaputil_cl_util_docx_doc DEFINITION
     "! @parameter widths     | the widths of the columns in millimetres; initial: the 160 mm between the margins, shared
     "! @parameter alignments | left, center or right per column; initial: right for a number, left for any other
     "! @parameter result     | the document
-    "! @raising zabaputil_cx_util_docx_error | an alignment is none of left, center, right
+    "! @raising zabapdoc_cx_adoc_docx_error | an alignment is none of left, center, right
     METHODS table
       IMPORTING
         !data         TYPE ANY TABLE
@@ -129,9 +129,9 @@ CLASS zabaputil_cl_util_docx_doc DEFINITION
         !widths       TYPE ty_t_mm OPTIONAL
         !alignments   TYPE string_table OPTIONAL
       RETURNING
-        VALUE(result) TYPE REF TO zabaputil_cl_util_docx_doc
+        VALUE(result) TYPE REF TO zabapdoc_cl_adoc_docx_doc
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! Adds a list: a paragraph per text, with a bullet or a number.
     "! @parameter t_text   | the texts of the items, with the markup of paragraph( )
@@ -142,60 +142,60 @@ CLASS zabaputil_cl_util_docx_doc DEFINITION
         !t_text       TYPE string_table
         !numbered     TYPE abap_bool DEFAULT abap_false
       RETURNING
-        VALUE(result) TYPE REF TO zabaputil_cl_util_docx_doc.
+        VALUE(result) TYPE REF TO zabapdoc_cl_adoc_docx_doc.
 
     "! Adds an image in a paragraph of its own.
     "! @parameter content | the bytes of a PNG or a JPEG
     "! @parameter width   | the width in millimetres; 0: by the height, or by the pixels at 96 dpi
     "! @parameter height  | the height in millimetres; 0: by the width, or by the pixels at 96 dpi
     "! @parameter result  | the document
-    "! @raising zabaputil_cx_util_docx_error | the bytes are no PNG and no JPEG, or their size cannot be read
+    "! @raising zabapdoc_cx_adoc_docx_error | the bytes are no PNG and no JPEG, or their size cannot be read
     METHODS image
       IMPORTING
         !content      TYPE xstring
         !width        TYPE ty_mm OPTIONAL
         !height       TYPE ty_mm OPTIONAL
       RETURNING
-        VALUE(result) TYPE REF TO zabaputil_cl_util_docx_doc
+        VALUE(result) TYPE REF TO zabapdoc_cl_adoc_docx_doc
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! Sets the header of every page.
     "! @parameter text      | the text, with the markup of paragraph( ); {PAGE} and {PAGES} are fields
     "! @parameter alignment | left (initial), center, right or justify
     "! @parameter result    | the document
-    "! @raising zabaputil_cx_util_docx_error | the alignment is none of cs_alignment
+    "! @raising zabapdoc_cx_adoc_docx_error | the alignment is none of cs_alignment
     METHODS header
       IMPORTING
         !text         TYPE clike
         !alignment    TYPE clike OPTIONAL
       RETURNING
-        VALUE(result) TYPE REF TO zabaputil_cl_util_docx_doc
+        VALUE(result) TYPE REF TO zabapdoc_cl_adoc_docx_doc
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! Sets the footer of every page.
     "! @parameter text      | the text, with the markup of paragraph( ); {PAGE} and {PAGES} are fields
     "! @parameter alignment | left (initial), center, right or justify
     "! @parameter result    | the document
-    "! @raising zabaputil_cx_util_docx_error | the alignment is none of cs_alignment
+    "! @raising zabapdoc_cx_adoc_docx_error | the alignment is none of cs_alignment
     METHODS footer
       IMPORTING
         !text         TYPE clike
         !alignment    TYPE clike OPTIONAL
       RETURNING
-        VALUE(result) TYPE REF TO zabaputil_cl_util_docx_doc
+        VALUE(result) TYPE REF TO zabapdoc_cl_adoc_docx_doc
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! The document as DOCX.
     "! @parameter result | the bytes of the package
-    "! @raising zabaputil_cx_util_docx_error | the ZIP cannot be written
+    "! @raising zabapdoc_cx_adoc_docx_error | the ZIP cannot be written
     METHODS render
       RETURNING
         VALUE(result) TYPE xstring
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
   PROTECTED SECTION.
 
@@ -241,7 +241,7 @@ CLASS zabaputil_cl_util_docx_doc DEFINITION
       RETURNING
         VALUE(result) TYPE string
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! The value of w:jc for an alignment of cs_alignment; empty for left
     CLASS-METHODS jc
@@ -250,7 +250,7 @@ CLASS zabaputil_cl_util_docx_doc DEFINITION
       RETURNING
         VALUE(result) TYPE string
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! the lists, in their order: numbered or not; the index is the numId
     DATA mt_list TYPE STANDARD TABLE OF abap_bool WITH EMPTY KEY.
@@ -343,7 +343,7 @@ CLASS zabaputil_cl_util_docx_doc DEFINITION
 ENDCLASS.
 
 
-CLASS zabaputil_cl_util_docx_doc IMPLEMENTATION.
+CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
 
   METHOD paragraph.
 
@@ -366,7 +366,7 @@ CLASS zabaputil_cl_util_docx_doc IMPLEMENTATION.
       WHEN cs_alignment-justify.
         result = `both`.
       WHEN OTHERS.
-        RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+        RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
           EXPORTING
             val = |DOCX_CREATE - the alignment { alignment } is none of left, center, right, justify|.
     ENDCASE.
@@ -459,7 +459,7 @@ CLASS zabaputil_cl_util_docx_doc IMPLEMENTATION.
                           width   = lv_pixels_x
                           height  = lv_pixels_y ).
     IF lv_type IS INITIAL OR lv_pixels_x <= 0 OR lv_pixels_y <= 0.
-      RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+      RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
         EXPORTING
           val = `DOCX_CREATE - the image is no PNG and no JPEG whose size can be read`.
     ENDIF.
@@ -584,7 +584,7 @@ CLASS zabaputil_cl_util_docx_doc IMPLEMENTATION.
   METHOD numbering.
 
     " abstract 0: a bullet (U+2022 as a character reference), abstract 1: 1. 2. 3.
-    result = |<w:numbering xmlns:w="{ zabaputil_cl_util_docx_tpl=>ns_main }">|
+    result = |<w:numbering xmlns:w="{ zabapdoc_cl_adoc_docx_tpl=>ns_main }">|
           && `<w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="singleLevel"/>`
           && `<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="&#8226;"/>`
           && `<w:lvlJc w:val="left"/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr></w:lvl></w:abstractNum>`
@@ -621,7 +621,7 @@ CLASS zabaputil_cl_util_docx_doc IMPLEMENTATION.
 
     " the columns: the components of a row, or the row itself when it has none
     TRY.
-        LOOP AT zabaputil_cl_util_docx_context=>rtti_get_t_attri_by_any( data ) INTO DATA(ls_component).
+        LOOP AT zabapdoc_cl_adoc_docx_context=>rtti_get_t_attri_by_any( data ) INTO DATA(ls_component).
           INSERT CONV string( ls_component-name ) INTO TABLE lt_name.
         ENDLOOP.
       CATCH cx_root.
@@ -632,7 +632,7 @@ CLASS zabaputil_cl_util_docx_doc IMPLEMENTATION.
       LOOP AT lt_name INTO DATA(lv_name).
         DATA(lv_index) = sy-tabix.
         ASSIGN COMPONENT lv_name OF STRUCTURE <first> TO <value>.
-        DATA(lv_kind) = zabaputil_cl_util_docx_context=>rtti_get_type_kind( <value> ).
+        DATA(lv_kind) = zabapdoc_cl_adoc_docx_context=>rtti_get_type_kind( <value> ).
         IF lv_kind CA `uvhrl`.
           DELETE lt_name INDEX lv_index.
         ENDIF.
@@ -650,7 +650,7 @@ CLASS zabaputil_cl_util_docx_doc IMPLEMENTATION.
       DATA(lv_align) = COND string( WHEN lv_column <= lines( alignments ) THEN to_lower( condense( alignments[ lv_column ] ) ) ).
       IF lv_align IS NOT INITIAL AND lv_align <> cs_alignment-left AND lv_align <> cs_alignment-center
          AND lv_align <> cs_alignment-right.
-        RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+        RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
           EXPORTING
             val = |DOCX_CREATE - the alignment { lv_align } is none of left, center, right|.
       ENDIF.
@@ -693,7 +693,7 @@ CLASS zabaputil_cl_util_docx_doc IMPLEMENTATION.
         ELSE.
           ASSIGN COMPONENT lt_name[ lv_column ] OF STRUCTURE <row> TO <value>.
         ENDIF.
-        lv_kind = zabaputil_cl_util_docx_context=>rtti_get_type_kind( <value> ).
+        lv_kind = zabapdoc_cl_adoc_docx_context=>rtti_get_type_kind( <value> ).
         lv_align = lt_align[ lv_column ].
         IF lv_align IS INITIAL AND is_number( lv_kind ) = abap_true.
           lv_align = cs_alignment-right.
@@ -718,9 +718,9 @@ CLASS zabaputil_cl_util_docx_doc IMPLEMENTATION.
 
   METHOD cell_text.
 
-    DATA(lv_kind) = zabaputil_cl_util_docx_context=>rtti_get_type_kind( val ).
+    DATA(lv_kind) = zabapdoc_cl_adoc_docx_context=>rtti_get_type_kind( val ).
     IF lv_kind = `D` OR lv_kind = `T` OR is_number( lv_kind ) = abap_true.
-      result = zabaputil_cl_util_docx_context=>conv_get_text_by_user( val ).
+      result = zabapdoc_cl_adoc_docx_context=>conv_get_text_by_user( val ).
     ELSE.
       result = |{ val }|.
     ENDIF.
@@ -746,7 +746,7 @@ CLASS zabaputil_cl_util_docx_doc IMPLEMENTATION.
 
     DATA(lv_properties) = ``.
     IF style IS NOT INITIAL AND style <> cs_style-normal.
-      lv_properties = |<w:pStyle w:val="{ zabaputil_cl_util_docx_context=>c_escape_xml( style ) }"/>|.
+      lv_properties = |<w:pStyle w:val="{ zabapdoc_cl_adoc_docx_context=>c_escape_xml( style ) }"/>|.
     ENDIF.
     IF alignment IS NOT INITIAL.
       lv_properties = |{ lv_properties }<w:jc w:val="{ alignment }"/>|.
@@ -883,7 +883,7 @@ CLASS zabaputil_cl_util_docx_doc IMPLEMENTATION.
     IF lv_properties IS NOT INITIAL.
       lv_properties = |<w:rPr>{ lv_properties }</w:rPr>|.
     ENDIF.
-    result = |<w:r>{ lv_properties }<w:t xml:space="preserve">{ zabaputil_cl_util_docx_context=>c_escape_xml( text ) }</w:t></w:r>|.
+    result = |<w:r>{ lv_properties }<w:t xml:space="preserve">{ zabapdoc_cl_adoc_docx_context=>c_escape_xml( text ) }</w:t></w:r>|.
 
   ENDMETHOD.
 
@@ -893,7 +893,7 @@ CLASS zabaputil_cl_util_docx_doc IMPLEMENTATION.
 
     DATA(lv_types) = lc_declaration
                   && `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">`
-                  && |<Default Extension="rels" ContentType="{ zabaputil_cl_util_docx_pkg=>ct_relationships }"/>|
+                  && |<Default Extension="rels" ContentType="{ zabapdoc_cl_adoc_docx_pkg=>ct_relationships }"/>|
                   && `<Default Extension="xml" ContentType="application/xml"/>`
                   && |<Override PartName="/word/document.xml" ContentType="{ cs_part-ct_main }"/>|
                   && |<Override PartName="/word/styles.xml" ContentType="{ cs_part-ct_styles }"/>|
@@ -909,11 +909,11 @@ CLASS zabaputil_cl_util_docx_doc IMPLEMENTATION.
                                   THEN |<Override PartName="/word/footer1.xml" ContentType="{ cs_part-ct_footer }"/>| )
                   && `</Types>`.
     DATA(lv_rels) = lc_declaration
-                 && |<Relationships xmlns="{ zabaputil_cl_util_docx_pkg=>ns_relationships }">|
-                 && |<Relationship Id="rId1" Type="{ zabaputil_cl_util_docx_tpl=>cs_rel-office_document }" Target="word/document.xml"/>|
+                 && |<Relationships xmlns="{ zabapdoc_cl_adoc_docx_pkg=>ns_relationships }">|
+                 && |<Relationship Id="rId1" Type="{ zabapdoc_cl_adoc_docx_tpl=>cs_rel-office_document }" Target="word/document.xml"/>|
                  && `</Relationships>`.
     DATA(lv_document_rels) = lc_declaration
-                          && |<Relationships xmlns="{ zabaputil_cl_util_docx_pkg=>ns_relationships }">|
+                          && |<Relationships xmlns="{ zabapdoc_cl_adoc_docx_pkg=>ns_relationships }">|
                           && |<Relationship Id="rId1" Type="{ cs_part-rel_styles }" Target="styles.xml"/>|
                           && COND string( WHEN mt_list IS NOT INITIAL
                                           THEN |<Relationship Id="rId2" Type="{ cs_part-rel_numbering }" Target="numbering.xml"/>| ).
@@ -923,11 +923,11 @@ CLASS zabaputil_cl_util_docx_doc IMPLEMENTATION.
                       && | Target="media/image{ sy-tabix }.{ ls_image-extension }"/>|.
     ENDLOOP.
     IF mv_header IS NOT INITIAL.
-      lv_document_rels = |{ lv_document_rels }<Relationship Id="rIdHeader" Type="{ zabaputil_cl_util_docx_tpl=>cs_rel-header }"|
+      lv_document_rels = |{ lv_document_rels }<Relationship Id="rIdHeader" Type="{ zabapdoc_cl_adoc_docx_tpl=>cs_rel-header }"|
                       && | Target="header1.xml"/>|.
     ENDIF.
     IF mv_footer IS NOT INITIAL.
-      lv_document_rels = |{ lv_document_rels }<Relationship Id="rIdFooter" Type="{ zabaputil_cl_util_docx_tpl=>cs_rel-footer }"|
+      lv_document_rels = |{ lv_document_rels }<Relationship Id="rIdFooter" Type="{ zabapdoc_cl_adoc_docx_tpl=>cs_rel-footer }"|
                       && | Target="footer1.xml"/>|.
     ENDIF.
     lv_document_rels = lv_document_rels && `</Relationships>`.
@@ -939,20 +939,20 @@ CLASS zabaputil_cl_util_docx_doc IMPLEMENTATION.
       lv_body = lv_body && `<w:p/>`.
     ENDIF.
     DATA(lv_document) = lc_declaration
-                     && |<w:document xmlns:w="{ zabaputil_cl_util_docx_tpl=>ns_main }"|
+                     && |<w:document xmlns:w="{ zabapdoc_cl_adoc_docx_tpl=>ns_main }"|
                      && ` xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"`
                      && ` xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"`
                      && ` xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"`
                      && ` xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">`
                      && |<w:body>{ lv_body }{ section( ) }</w:body></w:document>|.
 
-    DATA(lt_file) = VALUE zabaputil_cl_util_docx_context=>ty_t_zip_file(
+    DATA(lt_file) = VALUE zabapdoc_cl_adoc_docx_context=>ty_t_zip_file(
             ( name = `[Content_Types].xml`          content = utf8( lv_types ) )
             ( name = `_rels/.rels`                  content = utf8( lv_rels ) )
             ( name = `word/document.xml`            content = utf8( lv_document ) )
             ( name = `word/_rels/document.xml.rels` content = utf8( lv_document_rels ) )
             ( name = `word/styles.xml`              content = utf8( lc_declaration && styles( ) ) ) ).
-    DATA(lv_namespaces) = |xmlns:w="{ zabaputil_cl_util_docx_tpl=>ns_main }"|
+    DATA(lv_namespaces) = |xmlns:w="{ zabapdoc_cl_adoc_docx_tpl=>ns_main }"|
                        && ` xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"`.
     IF mv_header IS NOT INITIAL.
       INSERT VALUE #( name    = `word/header1.xml`
@@ -972,9 +972,9 @@ CLASS zabaputil_cl_util_docx_doc IMPLEMENTATION.
     ENDIF.
 
     TRY.
-        result = zabaputil_cl_util_docx_context=>zip_pack( lt_file ).
+        result = zabapdoc_cl_adoc_docx_context=>zip_pack( lt_file ).
       CATCH cx_root INTO DATA(lx_zip).
-        RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+        RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
           EXPORTING
             val      = `DOCX_CREATE - the ZIP cannot be written`
             previous = lx_zip.
@@ -1008,7 +1008,7 @@ CLASS zabaputil_cl_util_docx_doc IMPLEMENTATION.
                  && |<w:rPr><w:b/><w:sz w:val="{ lv_size }"/></w:rPr></w:style>|.
     ENDDO.
 
-    result = |<w:styles xmlns:w="{ zabaputil_cl_util_docx_tpl=>ns_main }">|
+    result = |<w:styles xmlns:w="{ zabapdoc_cl_adoc_docx_tpl=>ns_main }">|
           && `<w:docDefaults>`
           && `<w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial"/>`
           && `<w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="en-GB"/></w:rPr></w:rPrDefault>`
@@ -1044,7 +1044,7 @@ CLASS zabaputil_cl_util_docx_doc IMPLEMENTATION.
 
   METHOD utf8.
 
-    result = zabaputil_cl_util_docx_context=>conv_get_xstring_by_string( val ).
+    result = zabapdoc_cl_adoc_docx_context=>conv_get_xstring_by_string( val ).
 
   ENDMETHOD.
 

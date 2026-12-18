@@ -60,7 +60,7 @@
 "! The class works on the text of the XML: it changes the document where a
 "! placeholder is and keeps everything else as it came in - an element or an
 "! attribute it does not know goes into the result unchanged.
-CLASS zabaputil_cl_util_docx_tpl DEFINITION
+CLASS zabapdoc_cl_adoc_docx_tpl DEFINITION
   PUBLIC
   FINAL
   CREATE PRIVATE.
@@ -86,15 +86,15 @@ CLASS zabaputil_cl_util_docx_tpl DEFINITION
     "! @parameter template | the document with the placeholders
     "! @parameter data     | a structure, or an object whose public attributes are the values
     "! @parameter result   | the filled template: document( ) is the result
-    "! @raising zabaputil_cx_util_docx_error | the template is no document of WordprocessingML
+    "! @raising zabapdoc_cx_adoc_docx_error | the template is no document of WordprocessingML
     CLASS-METHODS fill
       IMPORTING
         !template     TYPE xstring
         !data         TYPE any
       RETURNING
-        VALUE(result) TYPE REF TO zabaputil_cl_util_docx_tpl
+        VALUE(result) TYPE REF TO zabapdoc_cl_adoc_docx_tpl
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! The filled document.
     "! @parameter result | the DOCX
@@ -119,14 +119,14 @@ CLASS zabaputil_cl_util_docx_tpl DEFINITION
     "! placeholder are not touched.
     "! @parameter xml    | the XML of a part of WordprocessingML
     "! @parameter result | the XML with every placeholder in one run
-    "! @raising zabaputil_cx_util_docx_error | a tag of the XML is not closed
+    "! @raising zabapdoc_cx_adoc_docx_error | a tag of the XML is not closed
     CLASS-METHODS join
       IMPORTING
         !xml          TYPE string
       RETURNING
         VALUE(result) TYPE string
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! True when a text is a placeholder: in braces a name, optionally behind
     "! one of # ? ! / and followed by formats after colons - {NAME},
@@ -149,7 +149,7 @@ CLASS zabaputil_cl_util_docx_tpl DEFINITION
     DATA mv_document TYPE xstring.
     DATA mt_missing TYPE string_table.
     "! the package being filled, and the part being filled: images go in there
-    DATA mo_pkg TYPE REF TO zabaputil_cl_util_docx_pkg.
+    DATA mo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
     DATA mv_part TYPE string.
 
     "! The XML with every picture of an alternative text {NAME} replaced by its image
@@ -161,7 +161,7 @@ CLASS zabaputil_cl_util_docx_tpl DEFINITION
       RETURNING
         VALUE(result) TYPE string
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! An image put into the package as a new part of the part being filled:
     "! the id of its relationship; empty when the bytes are no PNG and no JPEG
@@ -171,7 +171,7 @@ CLASS zabaputil_cl_util_docx_tpl DEFINITION
       RETURNING
         VALUE(result) TYPE string
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! The content type of an image by its first bytes: image/png, image/jpeg; empty for others
     CLASS-METHODS image_type
@@ -232,7 +232,7 @@ CLASS zabaputil_cl_util_docx_tpl DEFINITION
       CHANGING
         !parts TYPE ty_t_part_xml
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! The tag with the value of an attribute replaced; unchanged when it has none
     CLASS-METHODS set_attr
@@ -251,7 +251,7 @@ CLASS zabaputil_cl_util_docx_tpl DEFINITION
       RETURNING
         VALUE(result) TYPE string
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! A piece of XML filled: its repeats and conditions expanded, the values put in
     METHODS process
@@ -262,7 +262,7 @@ CLASS zabaputil_cl_util_docx_tpl DEFINITION
       RETURNING
         VALUE(result) TYPE string
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! The content between the markers, once for every row of the table
     METHODS repeat
@@ -274,7 +274,7 @@ CLASS zabaputil_cl_util_docx_tpl DEFINITION
       RETURNING
         VALUE(result) TYPE string
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! The data at a path, the innermost data first; not bound when no data has it
     CLASS-METHODS lookup
@@ -323,7 +323,7 @@ CLASS zabaputil_cl_util_docx_tpl DEFINITION
       RETURNING
         VALUE(result) TYPE string
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! The XML with the values of the placeholders in the text of every w:t
     METHODS values
@@ -334,7 +334,7 @@ CLASS zabaputil_cl_util_docx_tpl DEFINITION
       RETURNING
         VALUE(result) TYPE string
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! The text of a w:t with its placeholders replaced; changed tells whether one was
     METHODS text_values
@@ -396,8 +396,8 @@ CLASS zabaputil_cl_util_docx_tpl DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
-    TYPES ty_s_node TYPE zabaputil_cl_util_docx_pkg=>ty_s_node.
-    TYPES ty_t_node TYPE zabaputil_cl_util_docx_pkg=>ty_t_node.
+    TYPES ty_s_node TYPE zabapdoc_cl_adoc_docx_pkg=>ty_s_node.
+    TYPES ty_t_node TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_node.
 
     TYPES:
       "! A run of text: an element w:r of one w:t, beside a run properties and
@@ -421,7 +421,7 @@ CLASS zabaputil_cl_util_docx_tpl DEFINITION
       RETURNING
         VALUE(result) TYPE ty_t_node
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! The prefix bound to the namespace of WordprocessingML, with its colon: w:
     CLASS-METHODS prefix
@@ -430,7 +430,7 @@ CLASS zabaputil_cl_util_docx_tpl DEFINITION
       RETURNING
         VALUE(result) TYPE string
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! The XML with the pieces of one placeholder joined; unchanged when there is none to join
     CLASS-METHODS join_one
@@ -440,7 +440,7 @@ CLASS zabaputil_cl_util_docx_tpl DEFINITION
       RETURNING
         VALUE(result) TYPE string
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! The run as a run of text, when it is one
     CLASS-METHODS text_run
@@ -463,19 +463,19 @@ CLASS zabaputil_cl_util_docx_tpl DEFINITION
 ENDCLASS.
 
 
-CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
+CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
 
   METHOD fill.
 
     DATA lv_main TYPE string.
 
-    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( template ).
+    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( template ).
     LOOP AT lo_pkg->rels( ) INTO DATA(ls_rel) WHERE type = cs_rel-office_document AND external = abap_false.
       lv_main = ls_rel-part.
       EXIT.
     ENDLOOP.
     IF lv_main IS INITIAL OR lo_pkg->has( lv_main ) = abap_false.
-      RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+      RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
         EXPORTING
           val = `DOCX_TEMPLATE - the package has no main document`.
     ENDIF.
@@ -565,13 +565,13 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
     " the highest ids in use
     LOOP AT parts INTO DATA(ls_part).
       DATA(lv_prefix) = prefix( ls_part-xml ).
-      LOOP AT zabaputil_cl_util_docx_pkg=>xml_tags( ls_part-xml ) INTO DATA(ls_tag)
-           WHERE kind = zabaputil_cl_util_docx_pkg=>cs_kind-empty OR kind = zabaputil_cl_util_docx_pkg=>cs_kind-open.
+      LOOP AT zabapdoc_cl_adoc_docx_pkg=>xml_tags( ls_part-xml ) INTO DATA(ls_tag)
+           WHERE kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-empty OR kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open.
         DATA(lv_tag) = substring( val = ls_part-xml
                                   off = ls_tag-offset
                                   len = ls_tag-length ).
         IF ls_tag-name = `docPr` OR ls_tag-name CP `*:docPr`.
-          lv_value = zabaputil_cl_util_docx_pkg=>xml_attr( tag  = lv_tag
+          lv_value = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = lv_tag
                                                            name = `id` ).
           IF lv_value CO `0123456789` AND strlen( lv_value ) BETWEEN 1 AND 9.
             lv_number = lv_value.
@@ -579,7 +579,7 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
                                 val2 = lv_number ).
           ENDIF.
         ELSEIF ls_tag-name = |{ lv_prefix }bookmarkStart|.
-          lv_value = zabaputil_cl_util_docx_pkg=>xml_attr( tag  = lv_tag
+          lv_value = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = lv_tag
                                                            name = |{ lv_prefix }id| ).
           IF lv_value CO `0123456789` AND strlen( lv_value ) BETWEEN 1 AND 9.
             lv_number = lv_value.
@@ -595,14 +595,14 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
       lv_prefix = prefix( <part>-xml ).
       DATA(lv_result) = ``.
       lv_from = 0.
-      LOOP AT zabaputil_cl_util_docx_pkg=>xml_tags( <part>-xml ) INTO ls_tag
-           WHERE kind = zabaputil_cl_util_docx_pkg=>cs_kind-empty OR kind = zabaputil_cl_util_docx_pkg=>cs_kind-open.
+      LOOP AT zabapdoc_cl_adoc_docx_pkg=>xml_tags( <part>-xml ) INTO ls_tag
+           WHERE kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-empty OR kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open.
         lv_tag = substring( val = <part>-xml
                             off = ls_tag-offset
                             len = ls_tag-length ).
         DATA(lv_new) = lv_tag.
         IF ls_tag-name = `docPr` OR ls_tag-name CP `*:docPr`.
-          lv_value = zabaputil_cl_util_docx_pkg=>xml_attr( tag  = lv_tag
+          lv_value = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = lv_tag
                                                            name = `id` ).
           IF line_exists( lt_drawing[ table_line = lv_value ] ).
             lv_max_draw = lv_max_draw + 1.
@@ -614,7 +614,7 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
           INSERT lv_value INTO TABLE lt_drawing.
 
         ELSEIF ls_tag-name = |{ lv_prefix }bookmarkStart|.
-          lv_value = zabaputil_cl_util_docx_pkg=>xml_attr( tag  = lv_tag
+          lv_value = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = lv_tag
                                                            name = |{ lv_prefix }id| ).
           IF line_exists( lt_id[ table_line = lv_value ] ).
             lv_max_id = lv_max_id + 1.
@@ -627,7 +627,7 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
                                value = lv_value ).
           ENDIF.
           INSERT lv_value INTO TABLE lt_id.
-          DATA(lv_name) = zabaputil_cl_util_docx_pkg=>xml_attr( tag  = lv_tag
+          DATA(lv_name) = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = lv_tag
                                                                 name = |{ lv_prefix }name| ).
           IF lv_name IS NOT INITIAL AND line_exists( lt_name[ table_line = to_lower( lv_name ) ] ).
             " the number at its end, the name cut to the 40 characters Word takes
@@ -647,12 +647,12 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
             lv_name = lv_base && lv_suffix.
             lv_new = set_attr( tag   = lv_new
                                name  = |{ lv_prefix }name|
-                               value = zabaputil_cl_util_docx_context=>c_escape_xml( lv_name ) ).
+                               value = zabapdoc_cl_adoc_docx_context=>c_escape_xml( lv_name ) ).
           ENDIF.
           INSERT to_lower( lv_name ) INTO TABLE lt_name.
 
         ELSEIF ls_tag-name = |{ lv_prefix }bookmarkEnd|.
-          lv_value = zabaputil_cl_util_docx_pkg=>xml_attr( tag  = lv_tag
+          lv_value = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = lv_tag
                                                            name = |{ lv_prefix }id| ).
           LOOP AT lt_pending INTO DATA(ls_pending) WHERE old = lv_value.
             lv_new = set_attr( tag   = lv_tag
@@ -784,7 +784,7 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
         CONTINUE.
       ENDIF.
       ASSIGN lr_data->* TO <data>.
-      IF ls_start-kind = `#` AND zabaputil_cl_util_docx_context=>rtti_get_type_kind( <data> ) <> `h`.
+      IF ls_start-kind = `#` AND zabapdoc_cl_adoc_docx_context=>rtti_get_type_kind( <data> ) <> `h`.
         CONTINUE.
       ENDIF.
 
@@ -920,7 +920,7 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
     DATA lv_kind TYPE string.
 
     DATA(lv_t) = |{ prefix }t|.
-    LOOP AT nodes INTO DATA(ls_node) WHERE name = lv_t AND kind = zabaputil_cl_util_docx_pkg=>cs_kind-open AND match > 0.
+    LOOP AT nodes INTO DATA(ls_node) WHERE name = lv_t AND kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open AND match > 0.
       DATA(lv_t_index) = sy-tabix.
       DATA(lv_start) = ls_node-offset + ls_node-length.
       DATA(lv_text) = substring( val = xml
@@ -1011,7 +1011,7 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
     WHILE lv_index < ls_run-match.
       DATA(ls_child) = nodes[ lv_index ].
       IF ls_child-name = |{ prefix }rPr|.
-        DATA(lv_rpr_end) = COND i( WHEN ls_child-kind = zabaputil_cl_util_docx_pkg=>cs_kind-open AND ls_child-match > 0
+        DATA(lv_rpr_end) = COND i( WHEN ls_child-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open AND ls_child-match > 0
                                    THEN nodes[ ls_child-match ]-offset + nodes[ ls_child-match ]-length
                                    ELSE ls_child-offset + ls_child-length ).
         lv_rpr = substring( val = xml
@@ -1019,7 +1019,7 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
                             len = lv_rpr_end - ls_child-offset ).
         EXIT.
       ENDIF.
-      lv_index = COND #( WHEN ls_child-kind = zabaputil_cl_util_docx_pkg=>cs_kind-open AND ls_child-match > 0
+      lv_index = COND #( WHEN ls_child-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open AND ls_child-match > 0
                          THEN ls_child-match + 1
                          ELSE lv_index + 1 ).
     ENDWHILE.
@@ -1114,7 +1114,7 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
     DO.
       DATA(lt_node) = nodes( result ).
       DATA(lv_changed) = abap_false.
-      LOOP AT lt_node INTO DATA(ls_node) WHERE kind = zabaputil_cl_util_docx_pkg=>cs_kind-open AND match > 0.
+      LOOP AT lt_node INTO DATA(ls_node) WHERE kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open AND match > 0.
         DATA(lv_index) = sy-tabix.
         DATA(ls_end) = lt_node[ ls_node-match ].
         IF ls_node-name <> lv_tbl AND ls_node-name <> |{ prefix }tc|
@@ -1127,7 +1127,7 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
         DATA(lv_child) = lv_index + 1.
         WHILE lv_child < ls_node-match.
           DATA(ls_child) = lt_node[ lv_child ].
-          IF ls_child-kind = zabaputil_cl_util_docx_pkg=>cs_kind-open OR ls_child-kind = zabaputil_cl_util_docx_pkg=>cs_kind-empty.
+          IF ls_child-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open OR ls_child-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-empty.
             IF ls_child-name <> |{ prefix }tcPr|.
               lv_last = ls_child-name.
             ENDIF.
@@ -1135,7 +1135,7 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
               lv_has = abap_true.
             ENDIF.
           ENDIF.
-          lv_child = COND #( WHEN ls_child-kind = zabaputil_cl_util_docx_pkg=>cs_kind-open AND ls_child-match > 0
+          lv_child = COND #( WHEN ls_child-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open AND ls_child-match > 0
                              THEN ls_child-match + 1
                              ELSE lv_child + 1 ).
         ENDWHILE.
@@ -1175,12 +1175,12 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
     DATA(lt_node) = nodes( xml ).
     DATA(lv_drawing) = |{ prefix }drawing|.
     LOOP AT lt_node INTO DATA(ls_node)
-         WHERE ( kind = zabaputil_cl_util_docx_pkg=>cs_kind-empty OR kind = zabaputil_cl_util_docx_pkg=>cs_kind-open )
+         WHERE ( kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-empty OR kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open )
            AND ( name = `docPr` OR name CP `*:docPr` ).
       DATA(lv_tag) = substring( val = xml
                                 off = ls_node-offset
                                 len = ls_node-length ).
-      DATA(lv_descr) = condense( zabaputil_cl_util_docx_pkg=>xml_attr( tag  = lv_tag
+      DATA(lv_descr) = condense( zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = lv_tag
                                                                          name = `descr` ) ).
       IF is_placeholder( lv_descr ) = abap_false OR lv_descr+1(1) CA `#?!/:`.
         CONTINUE.
@@ -1211,7 +1211,7 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
           IF lv_child <> lv_parent AND ls_child-name <> |{ prefix }rPr|.
             lv_only = abap_false.
           ENDIF.
-          lv_child = COND #( WHEN ls_child-kind = zabaputil_cl_util_docx_pkg=>cs_kind-open AND ls_child-match > 0
+          lv_child = COND #( WHEN ls_child-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open AND ls_child-match > 0
                              THEN ls_child-match + 1
                              ELSE lv_child + 1 ).
         ENDWHILE.
@@ -1226,7 +1226,7 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
         CONTINUE.
       ENDIF.
       ASSIGN lr_value->* TO FIELD-SYMBOL(<image>).
-      IF zabaputil_cl_util_docx_context=>rtti_get_type_kind( <image> ) <> `y`.
+      IF zabapdoc_cl_adoc_docx_context=>rtti_get_type_kind( <image> ) <> `y`.
         report( lv_descr ).
         CONTINUE.
       ENDIF.
@@ -1341,8 +1341,8 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
                            contexts = contexts ).
     DATA(lv_t) = |{ prefix }t|.
     DATA(lv_close) = |</{ lv_t }>|.
-    LOOP AT zabaputil_cl_util_docx_pkg=>xml_tags( lv_xml ) INTO DATA(ls_tag)
-         WHERE kind = zabaputil_cl_util_docx_pkg=>cs_kind-open AND name = lv_t.
+    LOOP AT zabapdoc_cl_adoc_docx_pkg=>xml_tags( lv_xml ) INTO DATA(ls_tag)
+         WHERE kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open AND name = lv_t.
       IF ls_tag-offset < lv_from.
         CONTINUE.
       ENDIF.
@@ -1457,7 +1457,7 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
 
     ASSIGN lr_value->* TO <node>.
     " a structure, a table or a reference is no text
-    DATA(lv_kind) = zabaputil_cl_util_docx_context=>rtti_get_type_kind( <node> ).
+    DATA(lv_kind) = zabapdoc_cl_adoc_docx_context=>rtti_get_type_kind( <node> ).
     IF lv_kind = `u` OR lv_kind = `v` OR lv_kind = `h` OR lv_kind = `l` OR lv_kind = `r`.
       RETURN.
     ENDIF.
@@ -1477,7 +1477,7 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
           RETURN.
         ENDIF.
         lv_date = <node>.
-        text = zabaputil_cl_util_docx_context=>conv_get_text_by_user( lv_date ).
+        text = zabapdoc_cl_adoc_docx_context=>conv_get_text_by_user( lv_date ).
 
       WHEN `time`.
         DATA lv_time TYPE t.
@@ -1486,7 +1486,7 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
           RETURN.
         ENDIF.
         lv_time = <node>.
-        text = zabaputil_cl_util_docx_context=>conv_get_text_by_user( lv_time ).
+        text = zabapdoc_cl_adoc_docx_context=>conv_get_text_by_user( lv_time ).
 
       WHEN `number`.
         DATA lv_decimals TYPE i.
@@ -1497,13 +1497,13 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
           ENDIF.
           lv_decimals = lv_option.
         ENDIF.
-        text = zabaputil_cl_util_docx_context=>conv_get_text_by_user( val      = <node>
+        text = zabapdoc_cl_adoc_docx_context=>conv_get_text_by_user( val      = <node>
                                                                      decimals = lv_decimals ).
 
       WHEN `amount`.
         DATA(lv_currency) = option_value( option   = lv_option
                                           contexts = contexts ).
-        text = zabaputil_cl_util_docx_context=>conv_get_text_by_user( val      = <node>
+        text = zabapdoc_cl_adoc_docx_context=>conv_get_text_by_user( val      = <node>
                                                                      currency = lv_currency ).
         IF lv_currency IS NOT INITIAL AND text IS NOT INITIAL.
           text = |{ text } { lv_currency }|.
@@ -1512,7 +1512,7 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
       WHEN `quantity`.
         DATA(lv_unit) = option_value( option   = lv_option
                                       contexts = contexts ).
-        text = zabaputil_cl_util_docx_context=>conv_get_text_by_user( val  = <node>
+        text = zabapdoc_cl_adoc_docx_context=>conv_get_text_by_user( val  = <node>
                                                                      unit = lv_unit ).
         IF lv_unit IS NOT INITIAL AND text IS NOT INITIAL.
           text = |{ text } { lv_unit }|.
@@ -1583,7 +1583,7 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
     IF name IS INITIAL.
       RETURN.
     ENDIF.
-    CASE zabaputil_cl_util_docx_context=>rtti_get_type_kind( node ).
+    CASE zabapdoc_cl_adoc_docx_context=>rtti_get_type_kind( node ).
 
       WHEN `u` OR `v`.
         ASSIGN COMPONENT name OF STRUCTURE node TO <component>.
@@ -1599,9 +1599,9 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
         IF lo_object IS NOT BOUND.
           RETURN.
         ENDIF.
-        LOOP AT zabaputil_cl_util_docx_context=>rtti_get_t_attri_by_oref( lo_object ) ASSIGNING FIELD-SYMBOL(<attribute>)
+        LOOP AT zabapdoc_cl_adoc_docx_context=>rtti_get_t_attri_by_oref( lo_object ) ASSIGNING FIELD-SYMBOL(<attribute>)
              WHERE name = name.
-          IF <attribute>-visibility = zabaputil_cl_util_docx_context=>cv_objectdescr_public
+          IF <attribute>-visibility = zabapdoc_cl_adoc_docx_context=>cv_objectdescr_public
               AND <attribute>-is_class = abap_false AND <attribute>-is_constant = abap_false.
             ASSIGN lo_object->(name) TO <component>.
           ENDIF.
@@ -1630,7 +1630,7 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
       IF sy-tabix > 1.
         result = |{ result }</{ prefix }t><{ prefix }br/><{ prefix }t xml:space="preserve">|.
       ENDIF.
-      result = result && zabaputil_cl_util_docx_context=>c_escape_xml( lv_line ).
+      result = result && zabapdoc_cl_adoc_docx_context=>c_escape_xml( lv_line ).
     ENDLOOP.
     " SPLIT leaves out an empty last line: a break at the end is a break all the same
     IF strlen( lv_text ) > 0 AND substring( val = lv_text
@@ -1669,7 +1669,7 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
     DATA(lv_r) = |{ prefix }r|.
     DATA(lv_proof) = |{ prefix }proofErr|.
 
-    LOOP AT lt_node INTO DATA(ls_parent) WHERE kind = zabaputil_cl_util_docx_pkg=>cs_kind-open.
+    LOOP AT lt_node INTO DATA(ls_parent) WHERE kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open.
       DATA(lv_parent) = sy-tabix.
       " the children of the element: chains of runs of text with nothing
       " but proofing marks between them
@@ -1682,7 +1682,7 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
           ls_child = lt_node[ lv_index ].
         ENDIF.
         DATA(lv_breaks) = abap_true.
-        IF lv_index < lv_end AND ls_child-name = lv_r AND ls_child-kind = zabaputil_cl_util_docx_pkg=>cs_kind-open.
+        IF lv_index < lv_end AND ls_child-name = lv_r AND ls_child-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open.
           text_run( EXPORTING xml     = xml
                               nodes   = lt_node
                               run     = lv_index
@@ -1804,7 +1804,7 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
           CLEAR lt_chain.
         ENDIF.
         " on to the next child: behind the end of this one
-        IF lv_index < lv_end AND ls_child-kind = zabaputil_cl_util_docx_pkg=>cs_kind-open AND ls_child-match > 0.
+        IF lv_index < lv_end AND ls_child-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open AND ls_child-match > 0.
           lv_index = ls_child-match + 1.
         ELSE.
           lv_index = lv_index + 1.
@@ -1828,7 +1828,7 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
     DATA(lv_index) = run + 1.
     WHILE lv_index < ls_run-match.
       DATA(ls_child) = nodes[ lv_index ].
-      IF ls_child-name = |{ prefix }t| AND ls_child-kind = zabaputil_cl_util_docx_pkg=>cs_kind-open.
+      IF ls_child-name = |{ prefix }t| AND ls_child-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open.
         lv_count = lv_count + 1.
         result-t_open = lv_index.
         result-t_close = ls_child-match.
@@ -1842,7 +1842,7 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
         " a tab, a break, a drawing, a field: no run of text
         RETURN.
       ENDIF.
-      lv_index = COND #( WHEN ls_child-kind = zabaputil_cl_util_docx_pkg=>cs_kind-open AND ls_child-match > 0
+      lv_index = COND #( WHEN ls_child-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open AND ls_child-match > 0
                          THEN ls_child-match + 1
                          ELSE lv_index + 1 ).
     ENDWHILE.
@@ -1852,7 +1852,7 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
 
   METHOD preserve.
 
-    IF zabaputil_cl_util_docx_pkg=>xml_attr( tag  = tag
+    IF zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = tag
                                              name = `xml:space` ) = `preserve`.
       result = tag.
       RETURN.
@@ -1909,13 +1909,13 @@ CLASS zabaputil_cl_util_docx_tpl IMPLEMENTATION.
 
   METHOD nodes.
 
-    result = zabaputil_cl_util_docx_pkg=>xml_nodes( xml ).
+    result = zabapdoc_cl_adoc_docx_pkg=>xml_nodes( xml ).
 
   ENDMETHOD.
 
   METHOD prefix.
 
-    result = zabaputil_cl_util_docx_pkg=>xml_prefix( xml       = xml
+    result = zabapdoc_cl_adoc_docx_pkg=>xml_prefix( xml       = xml
                                                      namespace = ns_main
                                                      fallback  = `w:` ).
 

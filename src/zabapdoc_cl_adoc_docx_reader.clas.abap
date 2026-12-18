@@ -17,11 +17,11 @@
 "!
 "! placeholders( ) lists what a template asks of its data: the names in its
 "! main document, headers, footers and notes, after the pieces of each are
-"! joined as zabaputil_cl_util_docx_tpl=>join( ) joins them.
+"! joined as zabapdoc_cl_adoc_docx_tpl=>join( ) joins them.
 "!
 "! properties( ) reads the core properties of the package (ECMA-376 Part 2,
 "! 8.2): title, author, created and changed.
-CLASS zabaputil_cl_util_docx_reader DEFINITION
+CLASS zabapdoc_cl_adoc_docx_reader DEFINITION
   PUBLIC
   FINAL
   CREATE PRIVATE.
@@ -102,66 +102,66 @@ CLASS zabaputil_cl_util_docx_reader DEFINITION
     "! Opens a document for reading.
     "! @parameter val    | the DOCX
     "! @parameter result | the reader
-    "! @raising zabaputil_cx_util_docx_error | the bytes are no package, or it has no main document
+    "! @raising zabapdoc_cx_adoc_docx_error | the bytes are no package, or it has no main document
     CLASS-METHODS load
       IMPORTING
         val           TYPE xstring
       RETURNING
-        VALUE(result) TYPE REF TO zabaputil_cl_util_docx_reader
+        VALUE(result) TYPE REF TO zabapdoc_cl_adoc_docx_reader
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! The paragraphs of the body in their order, with the names of their styles.
     "! @parameter result | text and style of every paragraph
-    "! @raising zabaputil_cx_util_docx_error | the main document is no XML that can be read
+    "! @raising zabapdoc_cx_adoc_docx_error | the main document is no XML that can be read
     METHODS paragraphs
       RETURNING
         VALUE(result) TYPE ty_t_paragraph
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! The text of the body: the paragraphs of paragraphs( ), a line feed between two.
     "! @parameter result | the text
-    "! @raising zabaputil_cx_util_docx_error | the main document is no XML that can be read
+    "! @raising zabapdoc_cx_adoc_docx_error | the main document is no XML that can be read
     METHODS text
       RETURNING
         VALUE(result) TYPE string
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! The tables of the body in their order, as rows of cells of text.
     "! @parameter result | every table; a merged cell gives its text once and empty cells for the rest
-    "! @raising zabaputil_cx_util_docx_error | the main document is no XML that can be read
+    "! @raising zabapdoc_cx_adoc_docx_error | the main document is no XML that can be read
     METHODS tables
       RETURNING
         VALUE(result) TYPE ty_t_tables
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! The names a template uses, each once, in the order they appear.
     "! @parameter result | name, format, kind and, inside a repeat, the table it belongs to
-    "! @raising zabaputil_cx_util_docx_error | a part is no XML that can be read
+    "! @raising zabapdoc_cx_adoc_docx_error | a part is no XML that can be read
     METHODS placeholders
       RETURNING
         VALUE(result) TYPE ty_t_placeholder
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! The core properties: title, author, created and changed.
     "! @parameter result | the properties; initial where the document has none or a date cannot be read
-    "! @raising zabaputil_cx_util_docx_error | the part of the core properties is no XML that can be read
+    "! @raising zabapdoc_cx_adoc_docx_error | the part of the core properties is no XML that can be read
     METHODS properties
       RETURNING
         VALUE(result) TYPE ty_s_properties
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! The name of the part of the core properties of a package; empty when it has none.
     "! @parameter pkg    | the package
     "! @parameter result | the part: docProps/core.xml in what Word writes
     CLASS-METHODS core_part
       IMPORTING
-        !pkg          TYPE REF TO zabaputil_cl_util_docx_pkg
+        !pkg          TYPE REF TO zabapdoc_cl_adoc_docx_pkg
       RETURNING
         VALUE(result) TYPE string.
 
@@ -178,11 +178,11 @@ CLASS zabaputil_cl_util_docx_reader DEFINITION
 
     TYPES ty_t_index TYPE STANDARD TABLE OF i WITH EMPTY KEY.
 
-    DATA mo_pkg TYPE REF TO zabaputil_cl_util_docx_pkg.
+    DATA mo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
     DATA mv_main TYPE string.
     "! the main document, its tags and the prefix of WordprocessingML
     DATA mv_xml TYPE string.
-    DATA mt_node TYPE zabaputil_cl_util_docx_pkg=>ty_t_node.
+    DATA mt_node TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_node.
     DATA mv_w TYPE string.
 
     "! The node of the body; 0 when there is none
@@ -233,31 +233,31 @@ CLASS zabaputil_cl_util_docx_reader DEFINITION
       RETURNING
         VALUE(result) TYPE ty_t_style
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
 ENDCLASS.
 
 
-CLASS zabaputil_cl_util_docx_reader IMPLEMENTATION.
+CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
 
   METHOD load.
 
     result = NEW #( ).
-    result->mo_pkg = zabaputil_cl_util_docx_pkg=>load( val ).
+    result->mo_pkg = zabapdoc_cl_adoc_docx_pkg=>load( val ).
     LOOP AT result->mo_pkg->rels( ) INTO DATA(ls_rel)
-         WHERE type = zabaputil_cl_util_docx_tpl=>cs_rel-office_document AND external = abap_false.
+         WHERE type = zabapdoc_cl_adoc_docx_tpl=>cs_rel-office_document AND external = abap_false.
       result->mv_main = ls_rel-part.
       EXIT.
     ENDLOOP.
     IF result->mv_main IS INITIAL OR result->mo_pkg->has( result->mv_main ) = abap_false.
-      RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+      RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
         EXPORTING
           val = `DOCX_READER - the package has no main document`.
     ENDIF.
     result->mv_xml = result->mo_pkg->get_text( result->mv_main ).
-    result->mt_node = zabaputil_cl_util_docx_pkg=>xml_nodes( result->mv_xml ).
-    result->mv_w = zabaputil_cl_util_docx_pkg=>xml_prefix( xml       = result->mv_xml
-                                                           namespace = zabaputil_cl_util_docx_tpl=>ns_main
+    result->mt_node = zabapdoc_cl_adoc_docx_pkg=>xml_nodes( result->mv_xml ).
+    result->mv_w = zabapdoc_cl_adoc_docx_pkg=>xml_prefix( xml       = result->mv_xml
+                                                           namespace = zabapdoc_cl_adoc_docx_tpl=>ns_main
                                                            fallback  = `w:` ).
 
   ENDMETHOD.
@@ -363,8 +363,8 @@ CLASS zabaputil_cl_util_docx_reader IMPLEMENTATION.
     DATA(lt_part) = VALUE string_table( ( mv_main ) ).
     LOOP AT mo_pkg->rels( mv_main ) INTO DATA(ls_rel)
          WHERE external = abap_false
-           AND ( type = zabaputil_cl_util_docx_tpl=>cs_rel-header OR type = zabaputil_cl_util_docx_tpl=>cs_rel-footer
-              OR type = zabaputil_cl_util_docx_tpl=>cs_rel-footnotes OR type = zabaputil_cl_util_docx_tpl=>cs_rel-endnotes ).
+           AND ( type = zabapdoc_cl_adoc_docx_tpl=>cs_rel-header OR type = zabapdoc_cl_adoc_docx_tpl=>cs_rel-footer
+              OR type = zabapdoc_cl_adoc_docx_tpl=>cs_rel-footnotes OR type = zabapdoc_cl_adoc_docx_tpl=>cs_rel-endnotes ).
       IF mo_pkg->has( ls_rel-part ) = abap_true AND NOT line_exists( lt_part[ table_line = ls_rel-part ] ).
         INSERT ls_rel-part INTO TABLE lt_part.
       ENDIF.
@@ -372,12 +372,12 @@ CLASS zabaputil_cl_util_docx_reader IMPLEMENTATION.
 
     LOOP AT lt_part INTO DATA(lv_part).
       CLEAR lt_open.
-      DATA(lv_xml) = zabaputil_cl_util_docx_tpl=>join( mo_pkg->get_text( lv_part ) ).
-      DATA(lv_w) = zabaputil_cl_util_docx_pkg=>xml_prefix( xml       = lv_xml
-                                                           namespace = zabaputil_cl_util_docx_tpl=>ns_main
+      DATA(lv_xml) = zabapdoc_cl_adoc_docx_tpl=>join( mo_pkg->get_text( lv_part ) ).
+      DATA(lv_w) = zabapdoc_cl_adoc_docx_pkg=>xml_prefix( xml       = lv_xml
+                                                           namespace = zabapdoc_cl_adoc_docx_tpl=>ns_main
                                                            fallback  = `w:` ).
-      LOOP AT zabaputil_cl_util_docx_pkg=>xml_nodes( lv_xml ) INTO DATA(ls_node)
-           WHERE kind = zabaputil_cl_util_docx_pkg=>cs_kind-open OR kind = zabaputil_cl_util_docx_pkg=>cs_kind-empty.
+      LOOP AT zabapdoc_cl_adoc_docx_pkg=>xml_nodes( lv_xml ) INTO DATA(ls_node)
+           WHERE kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open OR kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-empty.
         DATA(lt_found) = VALUE string_table( ).
         DATA(lv_image) = abap_false.
         IF ls_node-name = |{ lv_w }t| AND ls_node-match > 0.
@@ -404,7 +404,7 @@ CLASS zabaputil_cl_util_docx_reader IMPLEMENTATION.
             DATA(lv_candidate) = substring( val = lv_text
                                             off = lv_open
                                             len = lv_close - lv_open + 1 ).
-            IF zabaputil_cl_util_docx_tpl=>is_placeholder( lv_candidate ) = abap_true.
+            IF zabapdoc_cl_adoc_docx_tpl=>is_placeholder( lv_candidate ) = abap_true.
               INSERT lv_candidate INTO TABLE lt_found.
               lv_at = lv_close + 1.
             ELSE.
@@ -412,11 +412,11 @@ CLASS zabaputil_cl_util_docx_reader IMPLEMENTATION.
             ENDIF.
           ENDDO.
         ELSEIF ls_node-name = `docPr` OR ls_node-name CP `*:docPr`.
-          DATA(lv_descr) = condense( zabaputil_cl_util_docx_pkg=>xml_attr( tag  = substring( val = lv_xml
+          DATA(lv_descr) = condense( zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = substring( val = lv_xml
                                                                                              off = ls_node-offset
                                                                                              len = ls_node-length )
                                                                            name = `descr` ) ).
-          IF zabaputil_cl_util_docx_tpl=>is_placeholder( lv_descr ) = abap_true AND NOT lv_descr+1(1) CA `#?!/:`.
+          IF zabapdoc_cl_adoc_docx_tpl=>is_placeholder( lv_descr ) = abap_true AND NOT lv_descr+1(1) CA `#?!/:`.
             INSERT lv_descr INTO TABLE lt_found.
             lv_image = abap_true.
           ENDIF.
@@ -508,8 +508,8 @@ CLASS zabaputil_cl_util_docx_reader IMPLEMENTATION.
       RETURN.
     ENDIF.
     DATA(lv_xml) = mo_pkg->get_text( lv_part ).
-    DATA(lt_node) = zabaputil_cl_util_docx_pkg=>xml_nodes( lv_xml ).
-    LOOP AT lt_node INTO DATA(ls_node) WHERE kind = zabaputil_cl_util_docx_pkg=>cs_kind-open AND match > 0.
+    DATA(lt_node) = zabapdoc_cl_adoc_docx_pkg=>xml_nodes( lv_xml ).
+    LOOP AT lt_node INTO DATA(ls_node) WHERE kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open AND match > 0.
       " the local name: the prefixes are those the part binds
       DATA(lv_local) = ls_node-name.
       IF lv_local CA `:`.
@@ -517,7 +517,7 @@ CLASS zabaputil_cl_util_docx_reader IMPLEMENTATION.
                                     sub = `:` ).
       ENDIF.
       DATA(lv_from) = ls_node-offset + ls_node-length.
-      DATA(lv_text) = zabaputil_cl_util_docx_context=>c_unescape_xml(
+      DATA(lv_text) = zabapdoc_cl_adoc_docx_context=>c_unescape_xml(
                           substring( val = lv_xml
                                      off = lv_from
                                      len = lt_node[ ls_node-match ]-offset - lv_from ) ).
@@ -528,7 +528,7 @@ CLASS zabaputil_cl_util_docx_reader IMPLEMENTATION.
           result-author = lv_text.
         WHEN `created` OR `modified`.
           TRY.
-              lv_stamp = zabaputil_cl_util_docx_context=>time_get_stampl_by_iso( condense( lv_text ) ).
+              lv_stamp = zabapdoc_cl_adoc_docx_context=>time_get_stampl_by_iso( condense( lv_text ) ).
             CATCH cx_root.
               CLEAR lv_stamp.
           ENDTRY.
@@ -544,7 +544,7 @@ CLASS zabaputil_cl_util_docx_reader IMPLEMENTATION.
 
   METHOD body.
 
-    LOOP AT mt_node INTO DATA(ls_node) WHERE name = |{ mv_w }body| AND kind = zabaputil_cl_util_docx_pkg=>cs_kind-open.
+    LOOP AT mt_node INTO DATA(ls_node) WHERE name = |{ mv_w }body| AND kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open.
       result = sy-tabix.
       RETURN.
     ENDLOOP.
@@ -560,7 +560,7 @@ CLASS zabaputil_cl_util_docx_reader IMPLEMENTATION.
     DATA(lv_index) = node + 1.
     WHILE lv_index < lv_end.
       DATA(ls_child) = mt_node[ lv_index ].
-      IF ls_child-kind = zabaputil_cl_util_docx_pkg=>cs_kind-open OR ls_child-kind = zabaputil_cl_util_docx_pkg=>cs_kind-empty.
+      IF ls_child-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open OR ls_child-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-empty.
         IF ls_child-name = |{ mv_w }sdt|.
           " a content control: what stands in its content
           DATA(lv_content) = child( node = lv_index
@@ -570,7 +570,7 @@ CLASS zabaputil_cl_util_docx_reader IMPLEMENTATION.
           INSERT lv_index INTO TABLE result.
         ENDIF.
       ENDIF.
-      lv_index = COND #( WHEN ls_child-kind = zabaputil_cl_util_docx_pkg=>cs_kind-open AND ls_child-match > 0
+      lv_index = COND #( WHEN ls_child-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open AND ls_child-match > 0
                          THEN ls_child-match + 1
                          ELSE lv_index + 1 ).
     ENDWHILE.
@@ -587,11 +587,11 @@ CLASS zabaputil_cl_util_docx_reader IMPLEMENTATION.
     WHILE lv_index < lv_end.
       DATA(ls_child) = mt_node[ lv_index ].
       IF ls_child-name = |{ mv_w }{ name }|
-         AND ( ls_child-kind = zabaputil_cl_util_docx_pkg=>cs_kind-open OR ls_child-kind = zabaputil_cl_util_docx_pkg=>cs_kind-empty ).
+         AND ( ls_child-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open OR ls_child-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-empty ).
         result = lv_index.
         RETURN.
       ENDIF.
-      lv_index = COND #( WHEN ls_child-kind = zabaputil_cl_util_docx_pkg=>cs_kind-open AND ls_child-match > 0
+      lv_index = COND #( WHEN ls_child-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open AND ls_child-match > 0
                          THEN ls_child-match + 1
                          ELSE lv_index + 1 ).
     ENDWHILE.
@@ -604,7 +604,7 @@ CLASS zabaputil_cl_util_docx_reader IMPLEMENTATION.
       RETURN.
     ENDIF.
     DATA(ls_node) = mt_node[ node ].
-    result = zabaputil_cl_util_docx_pkg=>xml_attr( tag  = substring( val = mv_xml
+    result = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = substring( val = mv_xml
                                                                      off = ls_node-offset
                                                                      len = ls_node-length )
                                                    name = |{ mv_w }{ name }| ).
@@ -621,15 +621,15 @@ CLASS zabaputil_cl_util_docx_reader IMPLEMENTATION.
     WHILE lv_index < ls_p-match.
       DATA(ls_node) = mt_node[ lv_index ].
       DATA(lv_next) = lv_index + 1.
-      IF ls_node-kind = zabaputil_cl_util_docx_pkg=>cs_kind-open OR ls_node-kind = zabaputil_cl_util_docx_pkg=>cs_kind-empty.
+      IF ls_node-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open OR ls_node-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-empty.
         IF ls_node-name = |{ mv_w }txbxContent| OR ls_node-name = |{ mv_w }p|.
           " a text box or a paragraph in it: no text of this paragraph
-          IF ls_node-kind = zabaputil_cl_util_docx_pkg=>cs_kind-open AND ls_node-match > 0.
+          IF ls_node-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open AND ls_node-match > 0.
             lv_next = ls_node-match + 1.
           ENDIF.
-        ELSEIF ls_node-name = |{ mv_w }t| AND ls_node-kind = zabaputil_cl_util_docx_pkg=>cs_kind-open AND ls_node-match > 0.
+        ELSEIF ls_node-name = |{ mv_w }t| AND ls_node-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open AND ls_node-match > 0.
           DATA(lv_from) = ls_node-offset + ls_node-length.
-          result = result && zabaputil_cl_util_docx_context=>c_unescape_xml(
+          result = result && zabapdoc_cl_adoc_docx_context=>c_unescape_xml(
                                  substring( val = mv_xml
                                             off = lv_from
                                             len = mt_node[ ls_node-match ]-offset - lv_from ) ).
@@ -673,24 +673,24 @@ CLASS zabaputil_cl_util_docx_reader IMPLEMENTATION.
     ENDIF.
 
     DATA(lv_xml) = mo_pkg->get_text( lv_part ).
-    DATA(lv_w) = zabaputil_cl_util_docx_pkg=>xml_prefix( xml       = lv_xml
-                                                         namespace = zabaputil_cl_util_docx_tpl=>ns_main
+    DATA(lv_w) = zabapdoc_cl_adoc_docx_pkg=>xml_prefix( xml       = lv_xml
+                                                         namespace = zabapdoc_cl_adoc_docx_tpl=>ns_main
                                                          fallback  = `w:` ).
-    DATA(lt_node) = zabaputil_cl_util_docx_pkg=>xml_nodes( lv_xml ).
-    LOOP AT lt_node INTO DATA(ls_node) WHERE name = |{ lv_w }style| AND kind = zabaputil_cl_util_docx_pkg=>cs_kind-open.
+    DATA(lt_node) = zabapdoc_cl_adoc_docx_pkg=>xml_nodes( lv_xml ).
+    LOOP AT lt_node INTO DATA(ls_node) WHERE name = |{ lv_w }style| AND kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open.
       DATA(lv_style) = sy-tabix.
       DATA(lv_tag) = substring( val = lv_xml
                                 off = ls_node-offset
                                 len = ls_node-length ).
-      IF zabaputil_cl_util_docx_pkg=>xml_attr( tag  = lv_tag
+      IF zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = lv_tag
                                                name = |{ lv_w }type| ) <> `paragraph`.
         CONTINUE.
       ENDIF.
-      DATA(ls_style) = VALUE ty_s_style( id = zabaputil_cl_util_docx_pkg=>xml_attr( tag  = lv_tag
+      DATA(ls_style) = VALUE ty_s_style( id = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = lv_tag
                                                                                    name = |{ lv_w }styleId| ) ).
       LOOP AT lt_node INTO DATA(ls_name) FROM lv_style + 1 TO ls_node-match
            WHERE name = |{ lv_w }name| AND parent = lv_style.
-        ls_style-name = zabaputil_cl_util_docx_pkg=>xml_attr( tag  = substring( val = lv_xml
+        ls_style-name = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = substring( val = lv_xml
                                                                                 off = ls_name-offset
                                                                                 len = ls_name-length )
                                                               name = |{ lv_w }val| ).
@@ -701,7 +701,7 @@ CLASS zabaputil_cl_util_docx_reader IMPLEMENTATION.
       ENDIF.
       INSERT ls_style INTO TABLE result.
       " the default paragraph style is the style of a paragraph without w:pStyle
-      DATA(lv_default) = zabaputil_cl_util_docx_pkg=>xml_attr( tag  = lv_tag
+      DATA(lv_default) = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = lv_tag
                                                                name = |{ lv_w }default| ).
       IF lv_default = `1` OR lv_default = `true` OR lv_default = `on`.
         INSERT VALUE #( id   = ``

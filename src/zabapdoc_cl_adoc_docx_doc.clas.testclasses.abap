@@ -42,32 +42,32 @@ CLASS ltcl_render IMPLEMENTATION.
 
   METHOD parts.
 
-    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( zabaputil_cl_util_docx=>create( )->render( ) ).
+    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx=>create( )->render( ) ).
 
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabaputil_cl_util_docx_pkg=>ty_t_part(
-                  ( name = `_rels/.rels`                  content_type = zabaputil_cl_util_docx_pkg=>ct_relationships )
-                  ( name = `word/document.xml`            content_type = zabaputil_cl_util_docx_doc=>cs_part-ct_main )
-                  ( name = `word/_rels/document.xml.rels` content_type = zabaputil_cl_util_docx_pkg=>ct_relationships )
-                  ( name = `word/styles.xml`              content_type = zabaputil_cl_util_docx_doc=>cs_part-ct_styles ) )
+        exp = VALUE zabapdoc_cl_adoc_docx_pkg=>ty_t_part(
+                  ( name = `_rels/.rels`                  content_type = zabapdoc_cl_adoc_docx_pkg=>ct_relationships )
+                  ( name = `word/document.xml`            content_type = zabapdoc_cl_adoc_docx_doc=>cs_part-ct_main )
+                  ( name = `word/_rels/document.xml.rels` content_type = zabapdoc_cl_adoc_docx_pkg=>ct_relationships )
+                  ( name = `word/styles.xml`              content_type = zabapdoc_cl_adoc_docx_doc=>cs_part-ct_styles ) )
         act = lo_pkg->parts( ) ).
     DATA(lt_rel) = lo_pkg->rels( `word/document.xml` ).
     cl_abap_unit_assert=>assert_equals( exp = `word/styles.xml`
-                                        act = lt_rel[ type = zabaputil_cl_util_docx_doc=>cs_part-rel_styles ]-part ).
+                                        act = lt_rel[ type = zabapdoc_cl_adoc_docx_doc=>cs_part-rel_styles ]-part ).
 
   ENDMETHOD.
 
   METHOD page_a4.
 
     cl_abap_unit_assert=>assert_char_cp(
-        act = zabaputil_cl_util_docx_pkg=>load( zabaputil_cl_util_docx=>create( )->render( ) )->get_text( `word/document.xml` )
+        act = zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx=>create( )->render( ) )->get_text( `word/document.xml` )
         exp = `*<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>*</w:sectPr></w:body>*` ).
 
   ENDMETHOD.
 
   METHOD styles.
 
-    DATA(lv_xml) = zabaputil_cl_util_docx_pkg=>load( zabaputil_cl_util_docx=>create( )->render( ) )->get_text( `word/styles.xml` ).
+    DATA(lv_xml) = zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx=>create( )->render( ) )->get_text( `word/styles.xml` ).
 
     LOOP AT VALUE string_table( ( `w:styleId="Normal"><w:name w:val="Normal"/>` )
                                 ( `w:styleId="Title"><w:name w:val="Title"/>` )
@@ -85,8 +85,8 @@ CLASS ltcl_render IMPLEMENTATION.
   METHOD empty_body.
 
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabaputil_cl_util_docx_reader=>ty_t_paragraph( ( text = `` style = `Normal` ) )
-        act = zabaputil_cl_util_docx=>read( zabaputil_cl_util_docx=>create( )->render( ) )->paragraphs( ) ).
+        exp = VALUE zabapdoc_cl_adoc_docx_reader=>ty_t_paragraph( ( text = `` style = `Normal` ) )
+        act = zabapdoc_cl_adoc_docx=>read( zabapdoc_cl_adoc_docx=>create( )->render( ) )->paragraphs( ) ).
 
   ENDMETHOD.
 
@@ -101,7 +101,7 @@ CLASS ltcl_text DEFINITION FINAL
     "! The body of a rendered document, between w:body and w:sectPr
     CLASS-METHODS body
       IMPORTING
-        !doc          TYPE REF TO zabaputil_cl_util_docx_doc
+        !doc          TYPE REF TO zabapdoc_cl_adoc_docx_doc
       RETURNING
         VALUE(result) TYPE string.
 
@@ -127,7 +127,7 @@ CLASS ltcl_text IMPLEMENTATION.
 
   METHOD body.
 
-    result = substring_before( val = substring_after( val = zabaputil_cl_util_docx_pkg=>load( doc->render( ) )->get_text( `word/document.xml` )
+    result = substring_before( val = substring_after( val = zabapdoc_cl_adoc_docx_pkg=>load( doc->render( ) )->get_text( `word/document.xml` )
                                                       sub = `<w:body>` )
                                sub = `<w:sectPr>` ).
 
@@ -137,7 +137,7 @@ CLASS ltcl_text IMPLEMENTATION.
 
     cl_abap_unit_assert=>assert_equals(
         exp = `<w:p><w:r><w:t xml:space="preserve">Dear Example AG,</w:t></w:r></w:p>`
-        act = body( zabaputil_cl_util_docx=>create( )->paragraph( `Dear Example AG,` ) ) ).
+        act = body( zabapdoc_cl_adoc_docx=>create( )->paragraph( `Dear Example AG,` ) ) ).
 
   ENDMETHOD.
 
@@ -145,16 +145,16 @@ CLASS ltcl_text IMPLEMENTATION.
 
     cl_abap_unit_assert=>assert_equals(
         exp = `<w:p><w:r><w:t xml:space="preserve">A &amp; B &lt; C &gt; D</w:t></w:r></w:p>`
-        act = body( zabaputil_cl_util_docx=>create( )->paragraph( `A & B < C > D` ) ) ).
+        act = body( zabapdoc_cl_adoc_docx=>create( )->paragraph( `A & B < C > D` ) ) ).
 
   ENDMETHOD.
 
   METHOD alignment.
 
-    DATA(lv_body) = body( zabaputil_cl_util_docx=>create( )->paragraph( text      = `a`
+    DATA(lv_body) = body( zabapdoc_cl_adoc_docx=>create( )->paragraph( text      = `a`
                                                                          alignment = `center` )->paragraph(
                                                                          text      = `b`
-                                                                         alignment = zabaputil_cl_util_docx_doc=>cs_alignment-right )->paragraph(
+                                                                         alignment = zabapdoc_cl_adoc_docx_doc=>cs_alignment-right )->paragraph(
                                                                          text      = `c`
                                                                          alignment = `JUSTIFY` ) ).
 
@@ -167,10 +167,10 @@ CLASS ltcl_text IMPLEMENTATION.
   METHOD alignment_unknown.
 
     TRY.
-        zabaputil_cl_util_docx=>create( )->paragraph( text      = `a`
+        zabapdoc_cl_adoc_docx=>create( )->paragraph( text      = `a`
                                                       alignment = `middle` ).
         cl_abap_unit_assert=>fail( `no exception for an alignment that is none` ).
-      CATCH zabaputil_cx_util_docx_error INTO DATA(lx).
+      CATCH zabapdoc_cx_adoc_docx_error INTO DATA(lx).
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*middle*` ).
     ENDTRY.
@@ -182,15 +182,15 @@ CLASS ltcl_text IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals(
         exp = `<w:p><w:pPr><w:pStyle w:val="Title"/><w:jc w:val="center"/></w:pPr>`
            && `<w:r><w:t xml:space="preserve">Delivery note</w:t></w:r></w:p>`
-        act = body( zabaputil_cl_util_docx=>create( )->paragraph( text      = `Delivery note`
-                                                                   style     = zabaputil_cl_util_docx_doc=>cs_style-title
+        act = body( zabapdoc_cl_adoc_docx=>create( )->paragraph( text      = `Delivery note`
+                                                                   style     = zabapdoc_cl_adoc_docx_doc=>cs_style-title
                                                                    alignment = `center` ) ) ).
 
   ENDMETHOD.
 
   METHOD headings.
 
-    DATA(lv_body) = body( zabaputil_cl_util_docx=>create( )->heading( `One` )->heading( text  = `Two`
+    DATA(lv_body) = body( zabapdoc_cl_adoc_docx=>create( )->heading( `One` )->heading( text  = `Two`
                                                                                           level = 2 )->heading(
                                                                                           text  = `Nine`
                                                                                           level = 9 ) ).
@@ -206,7 +206,7 @@ CLASS ltcl_text IMPLEMENTATION.
 
     cl_abap_unit_assert=>assert_equals(
         exp = `<w:p><w:r><w:br w:type="page"/></w:r></w:p>`
-        act = body( zabaputil_cl_util_docx=>create( )->page_break( ) ) ).
+        act = body( zabapdoc_cl_adoc_docx=>create( )->page_break( ) ) ).
 
   ENDMETHOD.
 
@@ -220,7 +220,7 @@ CLASS ltcl_text IMPLEMENTATION.
            && `<w:r><w:t xml:space="preserve"> and </w:t></w:r>`
            && `<w:r><w:rPr><w:u w:val="single"/></w:rPr><w:t xml:space="preserve">underlined</w:t></w:r>`
            && `<w:r><w:t xml:space="preserve"> word.</w:t></w:r></w:p>`
-        act = body( zabaputil_cl_util_docx=>create( )->paragraph( `A <b>bold</b>, <I>italic</I> and <u>underlined</u> word.` ) ) ).
+        act = body( zabapdoc_cl_adoc_docx=>create( )->paragraph( `A <b>bold</b>, <I>italic</I> and <u>underlined</u> word.` ) ) ).
 
   ENDMETHOD.
 
@@ -230,7 +230,7 @@ CLASS ltcl_text IMPLEMENTATION.
         exp = `<w:p><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">a</w:t></w:r>`
            && `<w:r><w:rPr><w:b/><w:i/><w:u w:val="single"/></w:rPr><w:t xml:space="preserve">b</w:t></w:r>`
            && `<w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">c</w:t></w:r></w:p>`
-        act = body( zabaputil_cl_util_docx=>create( )->paragraph( `<b>a<i><u>b</u></i>c</b>` ) ) ).
+        act = body( zabapdoc_cl_adoc_docx=>create( )->paragraph( `<b>a<i><u>b</u></i>c</b>` ) ) ).
 
   ENDMETHOD.
 
@@ -241,7 +241,7 @@ CLASS ltcl_text IMPLEMENTATION.
            && `<w:r><w:t xml:space="preserve">b</w:t></w:r><w:r><w:br/></w:r>`
            && `<w:r><w:t xml:space="preserve">c</w:t></w:r><w:r><w:br/></w:r>`
            && `<w:r><w:t xml:space="preserve">d</w:t></w:r></w:p>`
-        act = body( zabaputil_cl_util_docx=>create( )->paragraph( |a<br>b<br/>c\r\nd| ) ) ).
+        act = body( zabapdoc_cl_adoc_docx=>create( )->paragraph( |a<br>b<br/>c\r\nd| ) ) ).
 
   ENDMETHOD.
 
@@ -250,23 +250,23 @@ CLASS ltcl_text IMPLEMENTATION.
     " a < of no tag of the markup is text
     cl_abap_unit_assert=>assert_equals(
         exp = `<w:p><w:r><w:t xml:space="preserve">1 &lt; 2 &lt;p&gt; &lt;bold&gt;</w:t></w:r></w:p>`
-        act = body( zabaputil_cl_util_docx=>create( )->paragraph( `1 < 2 <p> <bold>` ) ) ).
+        act = body( zabapdoc_cl_adoc_docx=>create( )->paragraph( `1 < 2 <p> <bold>` ) ) ).
 
   ENDMETHOD.
 
   METHOD read_back.
 
-    DATA(lv_docx) = zabaputil_cl_util_docx=>create( )->paragraph( text  = `Delivery note`
-                                                                  style = zabaputil_cl_util_docx_doc=>cs_style-title
+    DATA(lv_docx) = zabapdoc_cl_adoc_docx=>create( )->paragraph( text  = `Delivery note`
+                                                                  style = zabapdoc_cl_adoc_docx_doc=>cs_style-title
                                                    )->heading( `ACME GmbH`
                                                    )->paragraph( `Order <b>4711</b>`
                                                    )->render( ).
 
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabaputil_cl_util_docx_reader=>ty_t_paragraph( ( text = `Delivery note` style = `Title` )
+        exp = VALUE zabapdoc_cl_adoc_docx_reader=>ty_t_paragraph( ( text = `Delivery note` style = `Title` )
                                                                    ( text = `ACME GmbH`     style = `heading 1` )
                                                                    ( text = `Order 4711`    style = `Normal` ) )
-        act = zabaputil_cl_util_docx=>read( lv_docx )->paragraphs( ) ).
+        act = zabapdoc_cl_adoc_docx=>read( lv_docx )->paragraphs( ) ).
 
   ENDMETHOD.
 
@@ -320,7 +320,7 @@ CLASS ltcl_table IMPLEMENTATION.
 
   METHOD columns_and_rows.
 
-    DATA(lv_body) = ltcl_text=>body( zabaputil_cl_util_docx=>create( )->table( items( ) ) ).
+    DATA(lv_body) = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->table( items( ) ) ).
 
     cl_abap_unit_assert=>assert_equals( exp = 2
                                         act = count( val = lv_body
@@ -341,7 +341,7 @@ CLASS ltcl_table IMPLEMENTATION.
 
   METHOD titles.
 
-    DATA(lv_body) = ltcl_text=>body( zabaputil_cl_util_docx=>create( )->table(
+    DATA(lv_body) = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->table(
                                          data   = items( )
                                          titles = VALUE #( ( `Item` ) ( `Material` ) ) ) ).
 
@@ -355,7 +355,7 @@ CLASS ltcl_table IMPLEMENTATION.
 
   METHOD widths.
 
-    DATA(lv_body) = ltcl_text=>body( zabaputil_cl_util_docx=>create( )->table(
+    DATA(lv_body) = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->table(
                                          data   = items( )
                                          widths = VALUE #( ( 15 ) ( `40.5` ) ) ) ).
 
@@ -368,7 +368,7 @@ CLASS ltcl_table IMPLEMENTATION.
 
   METHOD alignments.
 
-    DATA(lv_body) = ltcl_text=>body( zabaputil_cl_util_docx=>create( )->table(
+    DATA(lv_body) = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->table(
                                          data       = items( )
                                          alignments = VALUE #( ( `CENTER` ) ( `` ) ( `left` ) ) ) ).
 
@@ -383,10 +383,10 @@ CLASS ltcl_table IMPLEMENTATION.
   METHOD alignment_unknown.
 
     TRY.
-        zabaputil_cl_util_docx=>create( )->table( data       = items( )
+        zabapdoc_cl_adoc_docx=>create( )->table( data       = items( )
                                                   alignments = VALUE #( ( `justify` ) ) ).
         cl_abap_unit_assert=>fail( `no exception for an alignment that is none` ).
-      CATCH zabaputil_cx_util_docx_error INTO DATA(lx).
+      CATCH zabapdoc_cx_adoc_docx_error INTO DATA(lx).
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*justify*` ).
     ENDTRY.
@@ -398,15 +398,15 @@ CLASS ltcl_table IMPLEMENTATION.
     DATA lv_date TYPE d VALUE `20270104`.
     DATA(lt_item) = items( ).
     DATA(ls_item) = lt_item[ 1 ].
-    DATA(lt_table) = zabaputil_cl_util_docx=>read( zabaputil_cl_util_docx=>create( )->table( items( ) )->render( ) )->tables( ).
+    DATA(lt_table) = zabapdoc_cl_adoc_docx=>read( zabapdoc_cl_adoc_docx=>create( )->table( items( ) )->render( ) )->tables( ).
 
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabaputil_cl_util_docx_reader=>ty_t_row(
+        exp = VALUE zabapdoc_cl_adoc_docx_reader=>ty_t_row(
                   ( `000010` )
                   ( `A-100` )
-                  ( zabaputil_cl_util_docx_context=>conv_get_text_by_user( ls_item-menge ) )
-                  ( zabaputil_cl_util_docx_context=>conv_get_text_by_user( lv_date ) )
-                  ( zabaputil_cl_util_docx_context=>conv_get_text_by_user( ls_item-price ) ) )
+                  ( zabapdoc_cl_adoc_docx_context=>conv_get_text_by_user( ls_item-menge ) )
+                  ( zabapdoc_cl_adoc_docx_context=>conv_get_text_by_user( lv_date ) )
+                  ( zabapdoc_cl_adoc_docx_context=>conv_get_text_by_user( ls_item-price ) ) )
         act = lt_table[ 1 ][ 1 ] ).
 
   ENDMETHOD.
@@ -418,7 +418,7 @@ CLASS ltcl_table IMPLEMENTATION.
            END OF ty_s_text,
            ty_t_text TYPE STANDARD TABLE OF ty_s_text WITH EMPTY KEY.
 
-    DATA(lv_body) = ltcl_text=>body( zabaputil_cl_util_docx=>create( )->table(
+    DATA(lv_body) = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->table(
                                          VALUE ty_t_text( ( text = |<b>not bold</b> & more\nsecond line| ) ) ) ).
 
     cl_abap_unit_assert=>assert_char_cp(
@@ -430,11 +430,11 @@ CLASS ltcl_table IMPLEMENTATION.
 
   METHOD scalars.
 
-    DATA(lt_table) = zabaputil_cl_util_docx=>read( zabaputil_cl_util_docx=>create( )->table(
+    DATA(lt_table) = zabapdoc_cl_adoc_docx=>read( zabapdoc_cl_adoc_docx=>create( )->table(
                                                        VALUE string_table( ( `a` ) ( `b` ) ) )->render( ) )->tables( ).
 
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabaputil_cl_util_docx_reader=>ty_t_tables( ( VALUE #( ( VALUE #( ( `a` ) ) ) ( VALUE #( ( `b` ) ) ) ) ) )
+        exp = VALUE zabapdoc_cl_adoc_docx_reader=>ty_t_tables( ( VALUE #( ( VALUE #( ( `a` ) ) ) ( VALUE #( ( `b` ) ) ) ) ) )
         act = lt_table ).
 
   ENDMETHOD.
@@ -445,11 +445,11 @@ CLASS ltcl_table IMPLEMENTATION.
 
     " no rows, no titles: no table
     cl_abap_unit_assert=>assert_equals( exp = `<w:p/>`
-                                        act = ltcl_text=>body( zabaputil_cl_util_docx=>create( )->table( lt_item ) ) ).
+                                        act = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->table( lt_item ) ) ).
     " titles: the header row alone
     cl_abap_unit_assert=>assert_equals(
         exp = 1
-        act = count( val = ltcl_text=>body( zabaputil_cl_util_docx=>create( )->table( data   = lt_item
+        act = count( val = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->table( data   = lt_item
                                                                                       titles = VALUE #( ( `Item` ) ) ) )
                      sub = `<w:tr>` ) ).
 
@@ -457,13 +457,13 @@ CLASS ltcl_table IMPLEMENTATION.
 
   METHOD read_back.
 
-    DATA(lt_table) = zabaputil_cl_util_docx=>read( zabaputil_cl_util_docx=>create( )->table(
+    DATA(lt_table) = zabapdoc_cl_adoc_docx=>read( zabapdoc_cl_adoc_docx=>create( )->table(
                                                        data   = items( )
                                                        titles = VALUE #( ( `Item` ) ( `Material` ) ) )->render( ) )->tables( ).
 
     cl_abap_unit_assert=>assert_equals( exp = 3
                                         act = lines( lt_table[ 1 ] ) ).
-    cl_abap_unit_assert=>assert_equals( exp = VALUE zabaputil_cl_util_docx_reader=>ty_t_row( ( `Item` ) ( `Material` ) ( `` ) ( `` ) ( `` ) )
+    cl_abap_unit_assert=>assert_equals( exp = VALUE zabapdoc_cl_adoc_docx_reader=>ty_t_row( ( `Item` ) ( `Material` ) ( `` ) ( `` ) ( `` ) )
                                         act = lt_table[ 1 ][ 1 ] ).
 
   ENDMETHOD.
@@ -494,13 +494,13 @@ CLASS ltcl_list IMPLEMENTATION.
            && `<w:r><w:t xml:space="preserve">first</w:t></w:r></w:p>`
            && `<w:p><w:pPr><w:pStyle w:val="ListParagraph"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>`
            && `<w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">second</w:t></w:r></w:p>`
-        act = ltcl_text=>body( zabaputil_cl_util_docx=>create( )->list( VALUE #( ( `first` ) ( `<b>second</b>` ) ) ) ) ).
+        act = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->list( VALUE #( ( `first` ) ( `<b>second</b>` ) ) ) ) ).
 
   ENDMETHOD.
 
   METHOD numbered_restart.
 
-    DATA(lo_doc) = zabaputil_cl_util_docx=>create( ).
+    DATA(lo_doc) = zabapdoc_cl_adoc_docx=>create( ).
     lo_doc->list( t_text   = VALUE #( ( `a` ) ( `b` ) )
                   numbered = abap_true ).
     lo_doc->list( VALUE #( ( `c` ) ) ).
@@ -509,7 +509,7 @@ CLASS ltcl_list IMPLEMENTATION.
 
     " a w:num per list: the numbered ones on the definition of numbers, starting at 1
     cl_abap_unit_assert=>assert_char_cp(
-        act = zabaputil_cl_util_docx_pkg=>load( lo_doc->render( ) )->get_text( `word/numbering.xml` )
+        act = zabapdoc_cl_adoc_docx_pkg=>load( lo_doc->render( ) )->get_text( `word/numbering.xml` )
         exp = `*<w:num w:numId="1"><w:abstractNumId w:val="1"/><w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride></w:num>`
            && `<w:num w:numId="2"><w:abstractNumId w:val="0"/></w:num>`
            && `<w:num w:numId="3"><w:abstractNumId w:val="1"/><w:lvlOverride*</w:num></w:numbering>` ).
@@ -526,14 +526,14 @@ CLASS ltcl_list IMPLEMENTATION.
 
   METHOD numbering_part.
 
-    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( zabaputil_cl_util_docx=>create( )->list( VALUE #( ( `a` ) ) )->render( ) ).
+    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx=>create( )->list( VALUE #( ( `a` ) ) )->render( ) ).
 
     DATA(lt_part) = lo_pkg->parts( ).
-    cl_abap_unit_assert=>assert_equals( exp = zabaputil_cl_util_docx_doc=>cs_part-ct_numbering
+    cl_abap_unit_assert=>assert_equals( exp = zabapdoc_cl_adoc_docx_doc=>cs_part-ct_numbering
                                         act = lt_part[ name = `word/numbering.xml` ]-content_type ).
     DATA(lt_rel) = lo_pkg->rels( `word/document.xml` ).
     cl_abap_unit_assert=>assert_equals( exp = `word/numbering.xml`
-                                        act = lt_rel[ type = zabaputil_cl_util_docx_doc=>cs_part-rel_numbering ]-part ).
+                                        act = lt_rel[ type = zabapdoc_cl_adoc_docx_doc=>cs_part-rel_numbering ]-part ).
     cl_abap_unit_assert=>assert_char_cp( act = lo_pkg->get_text( `word/numbering.xml` )
                                          exp = `*<w:numFmt w:val="bullet"/><w:lvlText w:val="&##8226;"/>*` ).
 
@@ -542,7 +542,7 @@ CLASS ltcl_list IMPLEMENTATION.
   METHOD no_list_no_part.
 
     cl_abap_unit_assert=>assert_false(
-        zabaputil_cl_util_docx_pkg=>load( zabaputil_cl_util_docx=>create( )->paragraph( `a` )->render( ) )->has( `word/numbering.xml` ) ).
+        zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx=>create( )->paragraph( `a` )->render( ) )->has( `word/numbering.xml` ) ).
 
   ENDMETHOD.
 
@@ -550,7 +550,7 @@ CLASS ltcl_list IMPLEMENTATION.
 
     cl_abap_unit_assert=>assert_equals(
         exp = `<w:p/>`
-        act = ltcl_text=>body( zabaputil_cl_util_docx=>create( )->list( VALUE #( ) ) ) ).
+        act = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->list( VALUE #( ) ) ) ).
 
   ENDMETHOD.
 
@@ -619,7 +619,7 @@ CLASS ltcl_image IMPLEMENTATION.
 
   METHOD png_in_its_paragraph.
 
-    DATA(lv_body) = ltcl_text=>body( zabaputil_cl_util_docx=>create( )->image( content = png( )
+    DATA(lv_body) = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->image( content = png( )
                                                                                width   = 30
                                                                                height  = 15 ) ).
 
@@ -632,10 +632,10 @@ CLASS ltcl_image IMPLEMENTATION.
 
   METHOD parts_and_relationships.
 
-    DATA(lo_doc) = zabaputil_cl_util_docx=>create( ).
+    DATA(lo_doc) = zabapdoc_cl_adoc_docx=>create( ).
     lo_doc->image( png( ) ).
     lo_doc->image( jpeg( ) ).
-    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( lo_doc->render( ) ).
+    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( lo_doc->render( ) ).
 
     cl_abap_unit_assert=>assert_equals( exp = png( )
                                         act = lo_pkg->get( `word/media/image1.png` ) ).
@@ -657,7 +657,7 @@ CLASS ltcl_image IMPLEMENTATION.
   METHOD size_in_mm.
 
     cl_abap_unit_assert=>assert_char_cp(
-        act = ltcl_text=>body( zabaputil_cl_util_docx=>create( )->image( content = png( )
+        act = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->image( content = png( )
                                                                           width   = `12.5`
                                                                           height  = 4 ) )
         exp = `*<wp:extent cx="450000" cy="144000"/>*<a:ext cx="450000" cy="144000"/>*` ).
@@ -668,7 +668,7 @@ CLASS ltcl_image IMPLEMENTATION.
 
     " 6 x 3 pixels at 96 dpi
     cl_abap_unit_assert=>assert_char_cp(
-        act = ltcl_text=>body( zabaputil_cl_util_docx=>create( )->image( png( ) ) )
+        act = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->image( png( ) ) )
         exp = `*<wp:extent cx="57150" cy="28575"/>*` ).
 
   ENDMETHOD.
@@ -676,11 +676,11 @@ CLASS ltcl_image IMPLEMENTATION.
   METHOD size_by_proportion.
 
     cl_abap_unit_assert=>assert_char_cp(
-        act = ltcl_text=>body( zabaputil_cl_util_docx=>create( )->image( content = png( )
+        act = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->image( content = png( )
                                                                           width   = 60 ) )
         exp = `*<wp:extent cx="2160000" cy="1080000"/>*` ).
     cl_abap_unit_assert=>assert_char_cp(
-        act = ltcl_text=>body( zabaputil_cl_util_docx=>create( )->image( content = png( )
+        act = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->image( content = png( )
                                                                           height  = 10 ) )
         exp = `*<wp:extent cx="720000" cy="360000"/>*` ).
 
@@ -690,7 +690,7 @@ CLASS ltcl_image IMPLEMENTATION.
 
     " 8 x 8 pixels, read from the start of frame
     cl_abap_unit_assert=>assert_char_cp(
-        act = ltcl_text=>body( zabaputil_cl_util_docx=>create( )->image( jpeg( ) ) )
+        act = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->image( jpeg( ) ) )
         exp = `*<wp:extent cx="76200" cy="76200"/>*` ).
 
   ENDMETHOD.
@@ -698,9 +698,9 @@ CLASS ltcl_image IMPLEMENTATION.
   METHOD no_image.
 
     TRY.
-        zabaputil_cl_util_docx=>create( )->image( CONV xstring( `47494638396101000100` ) ).
+        zabapdoc_cl_adoc_docx=>create( )->image( CONV xstring( `47494638396101000100` ) ).
         cl_abap_unit_assert=>fail( `no exception for a GIF` ).
-      CATCH zabaputil_cx_util_docx_error INTO DATA(lx).
+      CATCH zabapdoc_cx_adoc_docx_error INTO DATA(lx).
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*no PNG and no JPEG*` ).
     ENDTRY.
@@ -729,7 +729,7 @@ CLASS ltcl_header_footer IMPLEMENTATION.
 
   METHOD header.
 
-    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( zabaputil_cl_util_docx=>create( )->header( `ACME <b>GmbH</b>` )->render( ) ).
+    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx=>create( )->header( `ACME <b>GmbH</b>` )->render( ) ).
 
     cl_abap_unit_assert=>assert_char_cp(
         act = lo_pkg->get_text( `word/header1.xml` )
@@ -743,7 +743,7 @@ CLASS ltcl_header_footer IMPLEMENTATION.
 
   METHOD footer_fields.
 
-    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( zabaputil_cl_util_docx=>create( )->footer(
+    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx=>create( )->footer(
                                                          text      = `Page {PAGE} of {PAGES}`
                                                          alignment = `center` )->render( ) ).
 
@@ -759,16 +759,16 @@ CLASS ltcl_header_footer IMPLEMENTATION.
 
   METHOD parts.
 
-    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( zabaputil_cl_util_docx=>create( )->header( `a` )->footer( `b` )->render( ) ).
+    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx=>create( )->header( `a` )->footer( `b` )->render( ) ).
 
     DATA(lt_part) = lo_pkg->parts( ).
-    cl_abap_unit_assert=>assert_equals( exp = zabaputil_cl_util_docx_doc=>cs_part-ct_header
+    cl_abap_unit_assert=>assert_equals( exp = zabapdoc_cl_adoc_docx_doc=>cs_part-ct_header
                                         act = lt_part[ name = `word/header1.xml` ]-content_type ).
-    cl_abap_unit_assert=>assert_equals( exp = zabaputil_cl_util_docx_doc=>cs_part-ct_footer
+    cl_abap_unit_assert=>assert_equals( exp = zabapdoc_cl_adoc_docx_doc=>cs_part-ct_footer
                                         act = lt_part[ name = `word/footer1.xml` ]-content_type ).
     DATA(lt_rel) = lo_pkg->rels( `word/document.xml` ).
     cl_abap_unit_assert=>assert_equals( exp = `word/footer1.xml`
-                                        act = lt_rel[ type = zabaputil_cl_util_docx_tpl=>cs_rel-footer ]-part ).
+                                        act = lt_rel[ type = zabapdoc_cl_adoc_docx_tpl=>cs_rel-footer ]-part ).
     cl_abap_unit_assert=>assert_char_cp(
         act = lo_pkg->get_text( `word/document.xml` )
         exp = `*<w:headerReference w:type="default" r:id="rIdHeader"/><w:footerReference w:type="default" r:id="rIdFooter"/>*` ).
@@ -777,7 +777,7 @@ CLASS ltcl_header_footer IMPLEMENTATION.
 
   METHOD none.
 
-    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( zabaputil_cl_util_docx=>create( )->render( ) ).
+    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx=>create( )->render( ) ).
 
     cl_abap_unit_assert=>assert_false( lo_pkg->has( `word/header1.xml` ) ).
     cl_abap_unit_assert=>assert_false( lo_pkg->has( `word/footer1.xml` ) ).
@@ -787,7 +787,7 @@ CLASS ltcl_header_footer IMPLEMENTATION.
   METHOD replaced.
 
     cl_abap_unit_assert=>assert_char_cp(
-        act = zabaputil_cl_util_docx_pkg=>load( zabaputil_cl_util_docx=>create( )->header( `first` )->header( `second` )->render( )
+        act = zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx=>create( )->header( `first` )->header( `second` )->render( )
                                                 )->get_text( `word/header1.xml` )
         exp = `*>second<*` ).
 
@@ -800,8 +800,8 @@ CLASS ltcl_header_footer IMPLEMENTATION.
            END OF ty_s_data.
 
     " a document made here is a template: its header is filled too
-    DATA(lv_template) = zabaputil_cl_util_docx=>create( )->header( `Order for {NAME}, page {PAGE}` )->paragraph( `Dear {NAME},` )->render( ).
-    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( zabaputil_cl_util_docx=>fill( template = lv_template
+    DATA(lv_template) = zabapdoc_cl_adoc_docx=>create( )->header( `Order for {NAME}, page {PAGE}` )->paragraph( `Dear {NAME},` )->render( ).
+    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx=>fill( template = lv_template
                                                                                    data     = VALUE ty_s_data( name = `Example AG` ) ) ).
 
     cl_abap_unit_assert=>assert_char_cp( act = lo_pkg->get_text( `word/header1.xml` )
@@ -819,12 +819,12 @@ CLASS ltcl_output IMPLEMENTATION.
   METHOD documents.
 
     INSERT VALUE #( name = `doc-empty`
-                    docx = zabaputil_cl_util_docx=>create( )->render( )
+                    docx = zabapdoc_cl_adoc_docx=>create( )->render( )
                     text = VALUE #( ( `` ) ) ) INTO TABLE result.
     " a statement per call: the downport writes a chain of calls on one line
-    DATA(lo_doc) = zabaputil_cl_util_docx=>create( ).
+    DATA(lo_doc) = zabapdoc_cl_adoc_docx=>create( ).
     lo_doc->paragraph( text      = `Delivery note`
-                       style     = zabaputil_cl_util_docx_doc=>cs_style-title
+                       style     = zabapdoc_cl_adoc_docx_doc=>cs_style-title
                        alignment = `center` ).
     lo_doc->heading( `ACME GmbH` ).
     lo_doc->heading( text  = `Example AG`
@@ -840,12 +840,12 @@ CLASS ltcl_output IMPLEMENTATION.
     " the expected rows, each value as the user sees it
     DATA(lt_rows) = VALUE string_table( ).
     LOOP AT ltcl_table=>items( ) INTO DATA(ls_item).
-      DATA(lv_menge) = zabaputil_cl_util_docx_context=>conv_get_text_by_user( ls_item-menge ).
-      DATA(lv_datum) = zabaputil_cl_util_docx_context=>conv_get_text_by_user( ls_item-datum ).
-      DATA(lv_price) = zabaputil_cl_util_docx_context=>conv_get_text_by_user( ls_item-price ).
+      DATA(lv_menge) = zabapdoc_cl_adoc_docx_context=>conv_get_text_by_user( ls_item-menge ).
+      DATA(lv_datum) = zabapdoc_cl_adoc_docx_context=>conv_get_text_by_user( ls_item-datum ).
+      DATA(lv_price) = zabapdoc_cl_adoc_docx_context=>conv_get_text_by_user( ls_item-price ).
       INSERT |\| { ls_item-posnr } \| { ls_item-matnr } \| { lv_menge } \| { lv_datum } \| { lv_price } \|| INTO TABLE lt_rows.
     ENDLOOP.
-    DATA(lo_table) = zabaputil_cl_util_docx=>create( ).
+    DATA(lo_table) = zabapdoc_cl_adoc_docx=>create( ).
     lo_table->heading( `Items` ).
     lo_table->table( data       = ltcl_table=>items( )
                      titles     = VALUE #( ( `Item` ) ( `Material` ) ( `Quantity` ) ( `Date` ) ( `Price` ) )
@@ -857,7 +857,7 @@ CLASS ltcl_output IMPLEMENTATION.
     INSERT VALUE #( name = `doc-table`
                     docx = lo_table->render( )
                     text = lt_text ) INTO TABLE result.
-    DATA(lo_list) = zabaputil_cl_util_docx=>create( ).
+    DATA(lo_list) = zabapdoc_cl_adoc_docx=>create( ).
     lo_list->paragraph( `Steps:` ).
     lo_list->list( t_text   = VALUE #( ( `Unpack` ) ( `Check the <b>quantity</b>` ) ( `Sign` ) )
                    numbered = abap_true ).
@@ -869,7 +869,7 @@ CLASS ltcl_output IMPLEMENTATION.
                     docx = lo_list->render( )
                     text = VALUE #( ( `Steps:` ) ( `Unpack` ) ( `Check the quantity` ) ( `Sign` )
                                     ( `Contents:` ) ( `A-100` ) ( `B-200` ) ( `Again from one` ) ) ) INTO TABLE result.
-    DATA(lo_image) = zabaputil_cl_util_docx=>create( ).
+    DATA(lo_image) = zabapdoc_cl_adoc_docx=>create( ).
     lo_image->paragraph( `A PNG of 30 x 15 mm:` ).
     lo_image->image( content = ltcl_image=>png( )
                      width   = 30
@@ -880,7 +880,7 @@ CLASS ltcl_output IMPLEMENTATION.
     INSERT VALUE #( name = `doc-image`
                     docx = lo_image->render( )
                     text = VALUE #( ( `A PNG of 30 x 15 mm:` ) ( `` ) ( `A JPEG of 20 mm:` ) ( `` ) ) ) INTO TABLE result.
-    DATA(lo_pages) = zabaputil_cl_util_docx=>create( ).
+    DATA(lo_pages) = zabapdoc_cl_adoc_docx=>create( ).
     lo_pages->header( text      = `ACME GmbH - <b>Delivery note</b>`
                       alignment = `right` ).
     lo_pages->footer( text      = `Page {PAGE} of {PAGES}`
@@ -904,7 +904,7 @@ CLASS ltcl_output IMPLEMENTATION.
   METHOD every_document_reads.
 
     LOOP AT documents( ) INTO DATA(ls_document).
-      cl_abap_unit_assert=>assert_not_initial( act = zabaputil_cl_util_docx=>read( ls_document-docx )->paragraphs( )
+      cl_abap_unit_assert=>assert_not_initial( act = zabapdoc_cl_adoc_docx=>read( ls_document-docx )->paragraphs( )
                                                msg = ls_document-name ).
     ENDLOOP.
 

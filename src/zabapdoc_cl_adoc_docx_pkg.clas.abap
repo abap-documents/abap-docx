@@ -14,7 +14,7 @@
 "! The class also holds the small scanner of XML tags the DOCX classes
 "! share: xml_tags( ) finds the tags of a text with their offsets, so that a
 "! caller changes a document where it has to and leaves the rest untouched.
-CLASS zabaputil_cl_util_docx_pkg DEFINITION
+CLASS zabapdoc_cl_adoc_docx_pkg DEFINITION
   PUBLIC
   FINAL
   CREATE PRIVATE.
@@ -94,14 +94,14 @@ CLASS zabaputil_cl_util_docx_pkg DEFINITION
     "! Opens a package.
     "! @parameter val    | the bytes of the ZIP
     "! @parameter result | the package
-    "! @raising zabaputil_cx_util_docx_error | the bytes are no ZIP, or it has no [Content_Types].xml
+    "! @raising zabapdoc_cx_adoc_docx_error | the bytes are no ZIP, or it has no [Content_Types].xml
     CLASS-METHODS load
       IMPORTING
         val           TYPE xstring
       RETURNING
-        VALUE(result) TYPE REF TO zabaputil_cl_util_docx_pkg
+        VALUE(result) TYPE REF TO zabapdoc_cl_adoc_docx_pkg
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! The parts of the package in the order of the ZIP, [Content_Types].xml not among them.
     "! @parameter result | name and content type of every part
@@ -121,26 +121,26 @@ CLASS zabaputil_cl_util_docx_pkg DEFINITION
     "! The bytes of a part.
     "! @parameter name   | the name of the part, or [Content_Types].xml
     "! @parameter result | its bytes
-    "! @raising zabaputil_cx_util_docx_error | the package has no such part
+    "! @raising zabapdoc_cx_adoc_docx_error | the package has no such part
     METHODS get
       IMPORTING
         !name         TYPE clike
       RETURNING
         VALUE(result) TYPE xstring
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! The text of a part of XML, read as UTF-8.
     "! @parameter name   | the name of the part
     "! @parameter result | its text
-    "! @raising zabaputil_cx_util_docx_error | the package has no such part
+    "! @raising zabapdoc_cx_adoc_docx_error | the package has no such part
     METHODS get_text
       IMPORTING
         !name         TYPE clike
       RETURNING
         VALUE(result) TYPE string
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! The relationships of a part.
     "! @parameter name   | the name of the part; empty for the relationships of the package
@@ -154,24 +154,24 @@ CLASS zabaputil_cl_util_docx_pkg DEFINITION
     "! Replaces the bytes of a part.
     "! @parameter name    | the name of the part, or [Content_Types].xml
     "! @parameter content | the new bytes
-    "! @raising zabaputil_cx_util_docx_error | the package has no such part
+    "! @raising zabapdoc_cx_adoc_docx_error | the package has no such part
     METHODS set
       IMPORTING
         !name    TYPE clike
         !content TYPE xstring
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! Replaces the text of a part of XML, written as UTF-8.
     "! @parameter name | the name of the part
     "! @parameter text | the new text
-    "! @raising zabaputil_cx_util_docx_error | the package has no such part
+    "! @raising zabapdoc_cx_adoc_docx_error | the package has no such part
     METHODS set_text
       IMPORTING
         !name TYPE clike
         !text TYPE string
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! Adds a part.
     "! An Override goes into [Content_Types].xml unless the Default of the
@@ -179,14 +179,14 @@ CLASS zabaputil_cl_util_docx_pkg DEFINITION
     "! @parameter name         | the name of the new part: word/media/image1.png
     "! @parameter content      | its bytes
     "! @parameter content_type | its content type
-    "! @raising zabaputil_cx_util_docx_error | the part is there already, or a name or content type is empty
+    "! @raising zabapdoc_cx_adoc_docx_error | the part is there already, or a name or content type is empty
     METHODS add
       IMPORTING
         !name         TYPE clike
         !content      TYPE xstring
         !content_type TYPE clike
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! Adds a relationship to a part.
     "! The relationships part is created when the part has none.
@@ -195,7 +195,7 @@ CLASS zabaputil_cl_util_docx_pkg DEFINITION
     "! @parameter target   | the target as it is written: relative to the folder of the source, or a URL
     "! @parameter external | abap_true for a target outside the package (TargetMode="External")
     "! @parameter result   | the new id, unique among the relationships of the part: rId4
-    "! @raising zabaputil_cx_util_docx_error | the source is not in the package, or type or target is empty
+    "! @raising zabapdoc_cx_adoc_docx_error | the source is not in the package, or type or target is empty
     METHODS add_rel
       IMPORTING
         !part         TYPE clike
@@ -205,30 +205,30 @@ CLASS zabaputil_cl_util_docx_pkg DEFINITION
       RETURNING
         VALUE(result) TYPE string
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! Removes a part with its relationships.
     "! Its Override, its own relationships part and every relationship of
     "! another part that targets it go too.
     "! @parameter name | the name of the part
-    "! @raising zabaputil_cx_util_docx_error | the package has no such part, or it is [Content_Types].xml
+    "! @raising zabapdoc_cx_adoc_docx_error | the package has no such part, or it is [Content_Types].xml
     METHODS remove
       IMPORTING
         !name TYPE clike
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! The package as a ZIP.
     "! [Content_Types].xml is its first file, the parts follow in the order
     "! load( ) found them, the added ones behind them. A part that was not
     "! changed holds the bytes load( ) found.
     "! @parameter result | the bytes of the ZIP
-    "! @raising zabaputil_cx_util_docx_error | the ZIP cannot be written
+    "! @raising zabapdoc_cx_adoc_docx_error | the ZIP cannot be written
     METHODS render
       RETURNING
         VALUE(result) TYPE xstring
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! The name of the part that holds the relationships of a part.
     "! @parameter name   | the name of the part; empty for the package
@@ -244,14 +244,14 @@ CLASS zabaputil_cl_util_docx_pkg DEFINITION
     "! a declaration or an instruction is one tag of the kind other.
     "! @parameter xml    | the text
     "! @parameter result | offset, length, name and kind of every tag
-    "! @raising zabaputil_cx_util_docx_error | a tag is not closed
+    "! @raising zabapdoc_cx_adoc_docx_error | a tag is not closed
     CLASS-METHODS xml_tags
       IMPORTING
         !xml          TYPE string
       RETURNING
         VALUE(result) TYPE ty_t_tag
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! The tags of an XML text with their place in the tree: for every tag the
     "! index of its counterpart (match) and of the element it stands in
@@ -259,21 +259,21 @@ CLASS zabaputil_cl_util_docx_pkg DEFINITION
     "! has no match.
     "! @parameter xml    | the text
     "! @parameter result | the tags of xml_tags( ) with match and parent
-    "! @raising zabaputil_cx_util_docx_error | a tag is not closed
+    "! @raising zabapdoc_cx_adoc_docx_error | a tag is not closed
     CLASS-METHODS xml_nodes
       IMPORTING
         !xml          TYPE string
       RETURNING
         VALUE(result) TYPE ty_t_node
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! The prefix the root element binds to a namespace, with its colon.
     "! @parameter xml       | the text
     "! @parameter namespace | the namespace URI
     "! @parameter fallback  | the prefix when the root does not declare the namespace (a piece of a document)
     "! @parameter result    | w: for xmlns:w="...", empty for xmlns="...", else the fallback
-    "! @raising zabaputil_cx_util_docx_error | a tag is not closed
+    "! @raising zabapdoc_cx_adoc_docx_error | a tag is not closed
     CLASS-METHODS xml_prefix
       IMPORTING
         !xml          TYPE string
@@ -282,7 +282,7 @@ CLASS zabaputil_cl_util_docx_pkg DEFINITION
       RETURNING
         VALUE(result) TYPE string
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! The value of an attribute of a tag, its references resolved.
     "! @parameter tag    | the tag as written: &lt;w:t xml:space="preserve"&gt;
@@ -347,7 +347,7 @@ CLASS zabaputil_cl_util_docx_pkg DEFINITION
       RETURNING
         VALUE(result) TYPE string
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! True when a tag has the local name: Override and ct:Override for Override
     CLASS-METHODS is_named
@@ -369,7 +369,7 @@ CLASS zabaputil_cl_util_docx_pkg DEFINITION
         !result  TYPE string
         !removed TYPE i
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! The folder of a part with its slash: word/ for word/document.xml
     CLASS-METHODS folder
@@ -394,21 +394,21 @@ CLASS zabaputil_cl_util_docx_pkg DEFINITION
       RETURNING
         VALUE(result) TYPE i
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
 ENDCLASS.
 
 
-CLASS zabaputil_cl_util_docx_pkg IMPLEMENTATION.
+CLASS zabapdoc_cl_adoc_docx_pkg IMPLEMENTATION.
 
   METHOD load.
 
-    DATA lt_file TYPE zabaputil_cl_util_docx_context=>ty_t_zip_file.
+    DATA lt_file TYPE zabapdoc_cl_adoc_docx_context=>ty_t_zip_file.
 
     TRY.
-        lt_file = zabaputil_cl_util_docx_context=>zip_unpack( val ).
+        lt_file = zabapdoc_cl_adoc_docx_context=>zip_unpack( val ).
       CATCH cx_root INTO DATA(lx_zip).
-        RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+        RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
           EXPORTING
             val      = `DOCX_PACKAGE - the data is no ZIP archive`
             previous = lx_zip.
@@ -426,7 +426,7 @@ CLASS zabaputil_cl_util_docx_pkg IMPLEMENTATION.
     ENDLOOP.
 
     IF result->index( content_types ) = 0.
-      RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+      RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
         EXPORTING
           val = `DOCX_PACKAGE - the archive has no [Content_Types].xml`.
     ENDIF.
@@ -457,7 +457,7 @@ CLASS zabaputil_cl_util_docx_pkg IMPLEMENTATION.
 
     DATA(lv_index) = index( name ).
     IF lv_index = 0.
-      RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+      RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
         EXPORTING
           val = |DOCX_PACKAGE - the package has no part { name }|.
     ENDIF.
@@ -467,7 +467,7 @@ CLASS zabaputil_cl_util_docx_pkg IMPLEMENTATION.
 
   METHOD get_text.
 
-    result = zabaputil_cl_util_docx_context=>conv_get_string_by_xstring( get( name ) ).
+    result = zabapdoc_cl_adoc_docx_context=>conv_get_string_by_xstring( get( name ) ).
 
   ENDMETHOD.
 
@@ -579,7 +579,7 @@ CLASS zabaputil_cl_util_docx_pkg IMPLEMENTATION.
 
     DATA(lv_index) = index( name ).
     IF lv_index = 0.
-      RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+      RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
         EXPORTING
           val = |DOCX_PACKAGE - the package has no part { name }|.
     ENDIF.
@@ -590,7 +590,7 @@ CLASS zabaputil_cl_util_docx_pkg IMPLEMENTATION.
   METHOD set_text.
 
     set( name    = name
-         content = zabaputil_cl_util_docx_context=>conv_get_xstring_by_string( text ) ).
+         content = zabapdoc_cl_adoc_docx_context=>conv_get_xstring_by_string( text ) ).
 
   ENDMETHOD.
 
@@ -598,12 +598,12 @@ CLASS zabaputil_cl_util_docx_pkg IMPLEMENTATION.
 
     DATA(lv_name) = plain( name ).
     IF lv_name IS INITIAL OR content_type IS INITIAL.
-      RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+      RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
         EXPORTING
           val = `DOCX_PACKAGE - a part needs a name and a content type`.
     ENDIF.
     IF has( lv_name ) = abap_true.
-      RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+      RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
         EXPORTING
           val = |DOCX_PACKAGE - the package has a part { lv_name } already|.
     ENDIF.
@@ -616,8 +616,8 @@ CLASS zabaputil_cl_util_docx_pkg IMPLEMENTATION.
                      types = lv_types ) <> content_type.
       set_text( name = content_types
                 text = insert_child( xml     = lv_types
-                                     element = |<Override PartName="{ zabaputil_cl_util_docx_context=>c_escape_xml( |/{ lv_name }| ) }"|
-                                            && | ContentType="{ zabaputil_cl_util_docx_context=>c_escape_xml( content_type ) }"/>| ) ).
+                                     element = |<Override PartName="{ zabapdoc_cl_adoc_docx_context=>c_escape_xml( |/{ lv_name }| ) }"|
+                                            && | ContentType="{ zabapdoc_cl_adoc_docx_context=>c_escape_xml( content_type ) }"/>| ) ).
     ENDIF.
 
   ENDMETHOD.
@@ -629,12 +629,12 @@ CLASS zabaputil_cl_util_docx_pkg IMPLEMENTATION.
 
     DATA(lv_part) = plain( part ).
     IF lv_part IS NOT INITIAL AND has( lv_part ) = abap_false.
-      RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+      RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
         EXPORTING
           val = |DOCX_PACKAGE - the package has no part { lv_part }|.
     ENDIF.
     IF type IS INITIAL OR target IS INITIAL.
-      RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+      RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
         EXPORTING
           val = `DOCX_PACKAGE - a relationship needs a type and a target`.
     ENDIF.
@@ -642,7 +642,7 @@ CLASS zabaputil_cl_util_docx_pkg IMPLEMENTATION.
     DATA(lv_rels) = rels_name( lv_part ).
     IF has( lv_rels ) = abap_false.
       add( name         = lv_rels
-           content      = zabaputil_cl_util_docx_context=>conv_get_xstring_by_string(
+           content      = zabapdoc_cl_adoc_docx_context=>conv_get_xstring_by_string(
                               |<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n|
                            && |<Relationships xmlns="{ ns_relationships }"></Relationships>| )
            content_type = ct_relationships ).
@@ -670,8 +670,8 @@ CLASS zabaputil_cl_util_docx_pkg IMPLEMENTATION.
       ENDIF.
     ENDDO.
 
-    DATA(lv_element) = |<Relationship Id="{ result }" Type="{ zabaputil_cl_util_docx_context=>c_escape_xml( type ) }"|
-                    && | Target="{ zabaputil_cl_util_docx_context=>c_escape_xml( target ) }"|
+    DATA(lv_element) = |<Relationship Id="{ result }" Type="{ zabapdoc_cl_adoc_docx_context=>c_escape_xml( type ) }"|
+                    && | Target="{ zabapdoc_cl_adoc_docx_context=>c_escape_xml( target ) }"|
                     && COND string( WHEN external = abap_true THEN ` TargetMode="External"` ) && `/>`.
     set_text( name = lv_rels
               text = insert_child( xml     = get_text( lv_rels )
@@ -689,13 +689,13 @@ CLASS zabaputil_cl_util_docx_pkg IMPLEMENTATION.
 
     DATA(lv_index) = index( name ).
     IF lv_index = 0.
-      RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+      RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
         EXPORTING
           val = |DOCX_PACKAGE - the package has no part { name }|.
     ENDIF.
     DATA(lv_name) = mt_entry[ lv_index ]-name.
     IF to_lower( lv_name ) = to_lower( content_types ).
-      RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+      RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
         EXPORTING
           val = `DOCX_PACKAGE - [Content_Types].xml cannot be removed`.
     ENDIF.
@@ -750,7 +750,7 @@ CLASS zabaputil_cl_util_docx_pkg IMPLEMENTATION.
 
   METHOD render.
 
-    DATA lt_file TYPE zabaputil_cl_util_docx_context=>ty_t_zip_file.
+    DATA lt_file TYPE zabapdoc_cl_adoc_docx_context=>ty_t_zip_file.
 
     DATA(lv_types) = index( content_types ).
     INSERT VALUE #( name    = mt_entry[ lv_types ]-name
@@ -763,9 +763,9 @@ CLASS zabaputil_cl_util_docx_pkg IMPLEMENTATION.
     ENDLOOP.
 
     TRY.
-        result = zabaputil_cl_util_docx_context=>zip_pack( lt_file ).
+        result = zabapdoc_cl_adoc_docx_context=>zip_pack( lt_file ).
       CATCH cx_root INTO DATA(lx_zip).
-        RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+        RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
           EXPORTING
             val      = `DOCX_PACKAGE - the ZIP cannot be written`
             previous = lx_zip.
@@ -820,7 +820,7 @@ CLASS zabaputil_cl_util_docx_pkg IMPLEMENTATION.
       EXIT.
     ENDLOOP.
     IF ls_root IS INITIAL.
-      RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+      RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
         EXPORTING
           val = `DOCX_XML - the part has no root element`.
     ENDIF.
@@ -855,7 +855,7 @@ CLASS zabaputil_cl_util_docx_pkg IMPLEMENTATION.
       ENDIF.
       lv_index = lv_index - 1.
     ENDWHILE.
-    RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+    RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
       EXPORTING
         val = |DOCX_XML - the root element { ls_root-name } is not closed|.
 
@@ -1032,7 +1032,7 @@ CLASS zabaputil_cl_util_docx_pkg IMPLEMENTATION.
                     sub = lv_close
                     off = offset + 1 ).
       IF lv_at < 0.
-        RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+        RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
           EXPORTING
             val = |DOCX_XML - a tag at { offset } is not closed|.
       ENDIF.
@@ -1047,7 +1047,7 @@ CLASS zabaputil_cl_util_docx_pkg IMPLEMENTATION.
                            sub = `>"'`
                            off = lv_at ).
       IF lv_at < 0.
-        RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+        RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
           EXPORTING
             val = |DOCX_XML - a tag at { offset } is not closed|.
       ENDIF.
@@ -1062,7 +1062,7 @@ CLASS zabaputil_cl_util_docx_pkg IMPLEMENTATION.
                     sub = lv_char
                     off = lv_at + 1 ).
       IF lv_at < 0.
-        RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+        RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
           EXPORTING
             val = |DOCX_XML - a tag at { offset } is not closed|.
       ENDIF.
@@ -1192,7 +1192,7 @@ CLASS zabaputil_cl_util_docx_pkg IMPLEMENTATION.
         RETURN.
       ENDIF.
       IF lv_name = name.
-        result = zabaputil_cl_util_docx_context=>c_unescape_xml(
+        result = zabapdoc_cl_adoc_docx_context=>c_unescape_xml(
                      substring( val = tag
                                 off = lv_quote_at + 1
                                 len = lv_close - lv_quote_at - 1 ) ).

@@ -4,9 +4,9 @@
 "! fills the one with the other. Save the bytes of either as a .docx and
 "! open them in Word or LibreOffice.
 "!
-"!   DATA(lv_template) = zabaputil_cl_util_docx_demo=>template( ).
-"!   DATA(lv_docx) = zabaputil_cl_util_docx_demo=>document( ).
-CLASS zabaputil_cl_util_docx_demo DEFINITION
+"!   DATA(lv_template) = zabapdoc_cl_adoc_docx_demo=>template( ).
+"!   DATA(lv_docx) = zabapdoc_cl_adoc_docx_demo=>document( ).
+CLASS zabapdoc_cl_adoc_docx_demo DEFINITION
   PUBLIC
   FINAL
   CREATE PUBLIC.
@@ -41,12 +41,12 @@ CLASS zabaputil_cl_util_docx_demo DEFINITION
 
     "! The template: a delivery note with placeholders, built with create( ).
     "! @parameter result | the DOCX of the template
-    "! @raising zabaputil_cx_util_docx_error | the document cannot be written
+    "! @raising zabapdoc_cx_adoc_docx_error | the document cannot be written
     CLASS-METHODS template
       RETURNING
         VALUE(result) TYPE xstring
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
     "! Made-up data for the template.
     "! @parameter result | a delivery of ACME GmbH to Example AG, of two items
@@ -56,12 +56,12 @@ CLASS zabaputil_cl_util_docx_demo DEFINITION
 
     "! The template filled with the data.
     "! @parameter result | the DOCX of the delivery note
-    "! @raising zabaputil_cx_util_docx_error | the document cannot be written
+    "! @raising zabapdoc_cx_adoc_docx_error | the document cannot be written
     CLASS-METHODS document
       RETURNING
         VALUE(result) TYPE xstring
       RAISING
-        zabaputil_cx_util_docx_error.
+        zabapdoc_cx_adoc_docx_error.
 
   PROTECTED SECTION.
 
@@ -80,20 +80,20 @@ CLASS zabaputil_cl_util_docx_demo DEFINITION
 ENDCLASS.
 
 
-CLASS zabaputil_cl_util_docx_demo IMPLEMENTATION.
+CLASS zabapdoc_cl_adoc_docx_demo IMPLEMENTATION.
 
   METHOD template.
 
-    DATA(lo_doc) = zabaputil_cl_util_docx=>create( ).
+    DATA(lo_doc) = zabapdoc_cl_adoc_docx=>create( ).
     lo_doc->header( text      = `ACME GmbH - Main Street 1 - Example Town`
-                    alignment = zabaputil_cl_util_docx_doc=>cs_alignment-right ).
+                    alignment = zabapdoc_cl_adoc_docx_doc=>cs_alignment-right ).
     lo_doc->footer( text      = `Delivery note {NUMBER} - page {PAGE} of {PAGES}`
-                    alignment = zabaputil_cl_util_docx_doc=>cs_alignment-center ).
+                    alignment = zabapdoc_cl_adoc_docx_doc=>cs_alignment-center ).
     lo_doc->paragraph( |{ `{CUSTOMER-NAME}` }<br>{ `{CUSTOMER-STREET}` }<br>{ `{CUSTOMER-CITY}` }| ).
     lo_doc->paragraph( text      = `Example Town, {DATE:date}`
-                       alignment = zabaputil_cl_util_docx_doc=>cs_alignment-right ).
+                       alignment = zabapdoc_cl_adoc_docx_doc=>cs_alignment-right ).
     lo_doc->paragraph( text  = `Delivery note {NUMBER}`
-                       style = zabaputil_cl_util_docx_doc=>cs_style-title ).
+                       style = zabapdoc_cl_adoc_docx_doc=>cs_style-title ).
     lo_doc->paragraph( `Dear customer,` ).
     lo_doc->paragraph( `we deliver the following <b>items</b>:` ).
     " one row of placeholders: the row is repeated for every item
@@ -136,7 +136,7 @@ CLASS zabaputil_cl_util_docx_demo IMPLEMENTATION.
 
   METHOD document.
 
-    result = zabaputil_cl_util_docx=>fill( template = template( )
+    result = zabapdoc_cl_adoc_docx=>fill( template = template( )
                                            data     = data( ) ).
 
   ENDMETHOD.

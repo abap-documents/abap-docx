@@ -29,24 +29,24 @@ CLASS ltcl_docx IMPLEMENTATION.
                  && ` Target="word/document.xml"/></Relationships>`.
     DATA(lv_doc) = `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">`
                 && |<w:body><w:p><w:r><w:t>{ text }</w:t></w:r></w:p></w:body></w:document>|.
-    result = zabaputil_cl_util_docx_context=>zip_pack( VALUE #(
-        ( name = `[Content_Types].xml` content = zabaputil_cl_util_docx_context=>conv_get_xstring_by_string( lv_ct ) )
-        ( name = `_rels/.rels`         content = zabaputil_cl_util_docx_context=>conv_get_xstring_by_string( lv_rels ) )
-        ( name = `word/document.xml`   content = zabaputil_cl_util_docx_context=>conv_get_xstring_by_string( lv_doc ) ) ) ).
+    result = zabapdoc_cl_adoc_docx_context=>zip_pack( VALUE #(
+        ( name = `[Content_Types].xml` content = zabapdoc_cl_adoc_docx_context=>conv_get_xstring_by_string( lv_ct ) )
+        ( name = `_rels/.rels`         content = zabapdoc_cl_adoc_docx_context=>conv_get_xstring_by_string( lv_rels ) )
+        ( name = `word/document.xml`   content = zabapdoc_cl_adoc_docx_context=>conv_get_xstring_by_string( lv_doc ) ) ) ).
 
   ENDMETHOD.
 
   METHOD create.
 
     cl_abap_unit_assert=>assert_equals( exp = ``
-                                        act = zabaputil_cl_util_docx=>read( zabaputil_cl_util_docx=>create( )->render( ) )->text( ) ).
+                                        act = zabapdoc_cl_adoc_docx=>read( zabapdoc_cl_adoc_docx=>create( )->render( ) )->text( ) ).
 
   ENDMETHOD.
 
   METHOD read.
 
     cl_abap_unit_assert=>assert_equals( exp = `Dear Example AG,`
-                                        act = zabaputil_cl_util_docx=>read( template( `Dear Example AG,` ) )->text( ) ).
+                                        act = zabapdoc_cl_adoc_docx=>read( template( `Dear Example AG,` ) )->text( ) ).
 
   ENDMETHOD.
 
@@ -57,8 +57,8 @@ CLASS ltcl_docx IMPLEMENTATION.
              text TYPE string,
            END OF ty_s_data.
 
-    " a template made here: the facade hands it to zabaputil_cl_util_docx_tpl
-    DATA(lo_filled) = zabaputil_cl_util_docx=>fill_with_log(
+    " a template made here: the facade hands it to zabapdoc_cl_adoc_docx_tpl
+    DATA(lo_filled) = zabapdoc_cl_adoc_docx=>fill_with_log(
                           template = template( `Dear {NAME}, {UNKNOWN} {TEXT:date} {NAME} {UNKNOWN} {CUSTOMER-NAME}` )
                           data     = VALUE ty_s_data( name = `Example AG`
                                                       text = `no date` ) ).
@@ -66,7 +66,7 @@ CLASS ltcl_docx IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `{UNKNOWN}` ) ( `{TEXT:date}` ) ( `{CUSTOMER-NAME}` ) )
                                         act = lo_filled->missing( ) ).
     cl_abap_unit_assert=>assert_char_cp(
-        act = zabaputil_cl_util_docx_pkg=>load( lo_filled->document( ) )->get_text( `word/document.xml` )
+        act = zabapdoc_cl_adoc_docx_pkg=>load( lo_filled->document( ) )->get_text( `word/document.xml` )
         exp = `*>Dear Example AG, {UNKNOWN} {TEXT:date} Example AG {UNKNOWN} {CUSTOMER-NAME}</w:t>*` ).
 
   ENDMETHOD.
@@ -78,11 +78,11 @@ CLASS ltcl_docx IMPLEMENTATION.
              name TYPE string,
            END OF ty_s_data.
 
-    DATA(lv_docx) = zabaputil_cl_util_docx=>fill( template = lv_template
+    DATA(lv_docx) = zabapdoc_cl_adoc_docx=>fill( template = lv_template
                                                   data     = VALUE ty_s_data( name = `Example AG` ) ).
 
     cl_abap_unit_assert=>assert_char_cp(
-        act = zabaputil_cl_util_docx_pkg=>load( lv_docx )->get_text( `word/document.xml` )
+        act = zabapdoc_cl_adoc_docx_pkg=>load( lv_docx )->get_text( `word/document.xml` )
         exp = `*<w:t xml:space="preserve">Dear Example AG,</w:t>*` ).
 
   ENDMETHOD.
@@ -90,7 +90,7 @@ CLASS ltcl_docx IMPLEMENTATION.
   METHOD product.
 
     cl_abap_unit_assert=>assert_equals( exp = `abap-docx`
-                                        act = zabaputil_cl_util_docx=>product ).
+                                        act = zabapdoc_cl_adoc_docx=>product ).
 
   ENDMETHOD.
 
