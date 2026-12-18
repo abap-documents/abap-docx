@@ -10,19 +10,19 @@ code, comments, commit messages, documentation.
 
 | Object | Name | Contents |
 | --- | --- | --- |
-| Facade | `zabaputil_cl_util_docx` | `fill( )`, `create( )`, `read( )` |
-| Package | `zabaputil_cl_util_docx_pkg` | The ZIP, parts, relationships, content types |
-| Template | `zabaputil_cl_util_docx_tpl` | Placeholders, repeating, conditions |
-| Document | `zabaputil_cl_util_docx_doc` | A new document |
-| Reader | `zabaputil_cl_util_docx_reader` | Text, tables, placeholders, properties |
-| Sample | `zabaputil_cl_util_docx_demo` | A template built by the classes, its data, the filled document |
-| Context | `zabaputil_cl_util_docx_context` | Copy of the context class of abap-util/technical-api |
-| Exception | `zabaputil_cx_util_docx_error` | Copy of the exception of abap-util/technical-api |
+| Facade | `zabapdoc_cl_adoc_docx` | `fill( )`, `create( )`, `read( )` |
+| Package | `zabapdoc_cl_adoc_docx_pkg` | The ZIP, parts, relationships, content types |
+| Template | `zabapdoc_cl_adoc_docx_tpl` | Placeholders, repeating, conditions |
+| Document | `zabapdoc_cl_adoc_docx_doc` | A new document |
+| Reader | `zabapdoc_cl_adoc_docx_reader` | Text, tables, placeholders, properties |
+| Sample | `zabapdoc_cl_adoc_docx_demo` | A template built by the classes, its data, the filled document |
+| Context | `zabapdoc_cl_adoc_docx_context` | Copy of the context class of abap-util/technical-api |
+| Exception | `zabapdoc_cx_adoc_docx_error` | Copy of the exception of abap-util/technical-api |
 
 The names are fixed by TODO.md; do not invent others. A class or interface name has at most
 30 characters, a table name at most 16. The prefix can be swapped as a whole
 (`npm run rename` checks that every class still lints after the swap
-`zabaputil_<type>_util_` -> `znamespace_<type>_`).
+`zabapdoc_<type>_adoc_` -> `znamespace_<type>_`).
 
 ## What it needs: the context class
 
@@ -31,13 +31,13 @@ are technical-api's, and this repository carries copies:
 
 | Here | Master in technical-api |
 | --- | --- |
-| `zabaputil_cl_util_docx_context` - trimmed to what the classes here name | `zabaputil_cl_util_util_context` |
-| `zabaputil_cx_util_docx_error` | `zabaputil_cx_util_util_error` |
+| `zabapdoc_cl_adoc_docx_context` - trimmed to what the classes here name | `zabaputil_cl_util_util_context` |
+| `zabapdoc_cx_adoc_docx_error` | `zabaputil_cx_util_util_error` |
 
 - **The copies are never edited here.** A fix or a method the classes need is made in
   technical-api (with its test there) and taken over with
   `node .github/scripts/vendor-context.mjs <technical-api checkout>`: it keeps the members
-  the classes here and their tests name (`zabaputil_cl_util_docx_context=>name`), the
+  the classes here and their tests name (`zabapdoc_cl_adoc_docx_context=>name`), the
   `class_constructor` and everything those name in turn, under the names of this
   repository. Then move `commit` in `.github/abap-util.json` to the technical-api commit
   they were taken from.
@@ -51,7 +51,7 @@ are technical-api's, and this repository carries copies:
 ### Needed in technical-api
 
 What the classes here need and the context class lacks. Until it is added there (with its
-test) and taken over, it lives in ONE class of this repository, `zabaputil_cl_util_docx_sys`,
+test) and taken over, it lives in ONE class of this repository, `zabapdoc_cl_adoc_docx_sys`,
 one small method per missing call - no system call anywhere else. Each entry names the
 signature it should get in technical-api.
 
@@ -77,7 +77,7 @@ the repository and is not listed.
 npm ci
 npm run lint                  # Standard ABAP (v750)
 npm run lint:cloud            # ABAP Cloud
-npm run rename                # the prefix swap: zabaputil_<type>_util_ -> znamespace_<type>_, 0 issues
+npm run rename                # the prefix swap: zabapdoc_<type>_adoc_ -> znamespace_<type>_, 0 issues
 npm run auto_transpile        # ABAP -> JS
 npm run unit                  # the unit tests in Node.js
 npm test                      # all of the above, and the test files in step
@@ -147,7 +147,7 @@ transpiler - not that a system activates it. Say which checks ran.
 2. **Never `RETURNING` together with `EXPORTING` or `CHANGING`** in one method
    (`mix_returning`): it does not compile before 7.40.
 3. **No SAP API in the classes** - everything system-specific goes through
-   `zabaputil_cl_util_docx_context` (`zip_pack`, `zip_unpack`, `zip_get`, the XML reader,
+   `zabapdoc_cl_adoc_docx_context` (`zip_pack`, `zip_unpack`, `zip_get`, the XML reader,
    the conversions, the user's formats); a method it lacks goes to technical-api (see
    "Needed in technical-api").
 4. **No dependency** - abapGit installs this repository alone. What is taken over from a
@@ -193,7 +193,7 @@ Choices TODO.md left open, and what was taken.
   own relationships part and every internal relationship of another part whose target
   resolves to it; an external relationship with the same text as target stays.
   `[Content_Types].xml` cannot be removed. `set_text( )` writes UTF-8.
-- **The sample (7.2)**: `zabaputil_cl_util_docx_demo` has three static methods -
+- **The sample (7.2)**: `zabapdoc_cl_adoc_docx_demo` has three static methods -
   `template( )` (a delivery note built with `create( )`: header, footer with the page
   fields, an address with line breaks, a date, a title, a table of one row of placeholders
   that `{#T_ITEMS}` ... `{/T_ITEMS}` repeat, a condition), `data( )` (made-up data, `ACME
@@ -243,8 +243,8 @@ Choices TODO.md left open, and what was taken.
   ends, nested, counted (an end without its start is ignored), `<br>`, `<br/>` and a line
   feed for a line break (`w:br` in a run of its own); a `<` of anything else is text.
   Every `w:t` is written with `xml:space="preserve"`.
-- **Create (6.1)**: `zabaputil_cl_util_docx=>create( )` returns a new
-  `zabaputil_cl_util_docx_doc`; `render( )` writes the package from scratch with the
+- **Create (6.1)**: `zabapdoc_cl_adoc_docx=>create( )` returns a new
+  `zabapdoc_cl_adoc_docx_doc`; `render( )` writes the package from scratch with the
   context's `zip_pack`: `[Content_Types].xml`, `_rels/.rels`, `word/document.xml`, its
   relationships and `word/styles.xml` - the parts a later task needs (numbering, headers,
   images) only when they are used. The page is A4 with margins of 2.5 cm (1417 twips). The
@@ -257,15 +257,15 @@ Choices TODO.md left open, and what was taken.
   `dcterms:created` and `dcterms:modified` of the core properties part the package
   relationship `core-properties` names (Part 2, 8.2), by their local names; the dates go
   through `time_get_stampl_by_iso` into a `timestamp` (UTC) and stay initial when they
-  cannot be read. `zabaputil_cl_util_docx=>set_properties( docx properties )` writes the
+  cannot be read. `zabapdoc_cl_adoc_docx=>set_properties( docx properties )` writes the
   fields that are not initial: an element there gets the new text, a missing one is put in
   before the end of the root with its namespace declared on it (`xsi:type="dcterms:W3CDTF"`
   for the dates, written by `time_get_iso_by_stamp`); a package without the part gets
   `docProps/core.xml` with its content type and relationship. The type is
-  `zabaputil_cl_util_docx_reader=>ty_s_properties`. The workflow compares title and author
+  `zabapdoc_cl_adoc_docx_reader=>ty_s_properties`. The workflow compares title and author
   with python-docx where a test names them (`<name>.props`).
 - **Placeholders (5.3)**: `placeholders( )` reads the parts `fill( )` fills, each after
-  `zabaputil_cl_util_docx_tpl=>join( )`, in the order of the parts and of their text. A
+  `zabapdoc_cl_adoc_docx_tpl=>join( )`, in the order of the parts and of their text. A
   placeholder is listed once per name, format, kind and table, with its name as written
   (`CUSTOMER-NAME`), its format behind the first colon (`amount:WAERS`) and its kind:
   `value`, `repeat` (`{#..}`), `condition` (`{?..}` and `{!..}`) or `image` (a picture whose
@@ -278,7 +278,7 @@ Choices TODO.md left open, and what was taken.
   read into it. A cell with `w:gridSpan` n gives its text and n - 1 empty cells; a cell with
   `w:vMerge` other than `restart` is empty - the text stands once, in the cell that starts
   the merge.
-- **Reading (5.1)**: `zabaputil_cl_util_docx=>read( )` returns the reader. A paragraph of
+- **Reading (5.1)**: `zabapdoc_cl_adoc_docx=>read( )` returns the reader. A paragraph of
   the body is a `w:p` that stands in `w:body`, also inside a content control (`w:sdt`) of
   the body; paragraphs of tables, text boxes, headers and notes are not. Its text is the
   text of its `w:t` (references resolved), a `w:tab` a tab character, a `w:br` or `w:cr` a
@@ -290,7 +290,7 @@ Choices TODO.md left open, and what was taken.
   (`xml_prefix( )`) moved from the template class into the package class for that, and
   both classes use them.
 - **The XML scanner (1.1)**: the classes never rebuild a document from what was parsed
-  (rule 5), so they work on the text: `zabaputil_cl_util_docx_pkg=>xml_tags( )` returns
+  (rule 5), so they work on the text: `zabapdoc_cl_adoc_docx_pkg=>xml_tags( )` returns
   every tag with its offset, length, name and kind (open, close, empty, other), and
   `xml_attr( )` the value of an attribute of one tag. It lives in the package class
   because the names are fixed and the package is the class every other one uses; it is
@@ -345,7 +345,7 @@ Choices TODO.md left open, and what was taken.
   so a value is never read as a placeholder. A text that loses a marker in a row gets
   `xml:space="preserve"`, so a blank beside the marker stays.
 - **Missing names (3.4)**: `fill_with_log( )` of the facade returns the object of
-  `zabaputil_cl_util_docx_tpl=>fill( )`: `document( )` is the filled document, `missing( )`
+  `zabapdoc_cl_adoc_docx_tpl=>fill( )`: `document( )` is the filled document, `missing( )`
   every placeholder that stays because the data has no value for it - no component, a
   value that does not fit its format, a format the class does not know - once, as it is
   written with its braces (`{UNKNOWN}`, `{TEXT:date}`), in the order the filling meets
@@ -360,7 +360,7 @@ Choices TODO.md left open, and what was taken.
   these formats, a `number` option that is no number of two digits at most, and a format
   this class does not know leave the placeholder as it is. The tests compare with what
   `conv_get_text_by_user` itself returns, so they hold for any user format.
-- **Values (3.2)**: `zabaputil_cl_util_docx_tpl=>fill( template data )` returns the
+- **Values (3.2)**: `zabapdoc_cl_adoc_docx_tpl=>fill( template data )` returns the
   filled template as an object (`document( )` is the DOCX) - the object `fill_with_log( )`
   of 3.4 returns; the facade's `fill( )` returns the DOCX. The parts filled: the main
   document (the target of the relationship `officeDocument` of the package) and the

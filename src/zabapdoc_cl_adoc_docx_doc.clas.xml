@@ -3,9 +3,9 @@
  <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">
   <asx:values>
    <VSEOCLASS>
-    <CLSNAME>ZABAPUTIL_CL_UTIL_DOCX_READER</CLSNAME>
+    <CLSNAME>ZABAPDOC_CL_ADOC_DOCX_DOC</CLSNAME>
     <LANGU>E</LANGU>
-    <DESCRIPT>docx - read a document</DESCRIPT>
+    <DESCRIPT>docx - create a document</DESCRIPT>
     <STATE>1</STATE>
     <CLSCCINCL>X</CLSCCINCL>
     <FIXPT>X</FIXPT>

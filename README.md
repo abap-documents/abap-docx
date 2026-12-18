@@ -15,11 +15,11 @@ on ABAP Cloud and on Standard ABAP from 7.50 on; the branch `702` holds the same
 
 ```abap
 " a template - written in Word, or made by the classes themselves - filled with data
-DATA(lv_docx) = zabaputil_cl_util_docx=>fill( template = lv_template
+DATA(lv_docx) = zabapdoc_cl_adoc_docx=>fill( template = lv_template
                                               data     = ls_order ).
 
 " a document without a template
-DATA(lo_doc) = zabaputil_cl_util_docx=>create( ).
+DATA(lo_doc) = zabapdoc_cl_adoc_docx=>create( ).
 lo_doc->heading( `Delivery note` ).
 lo_doc->paragraph( |Order <b>{ ls_order-number }</b>| ).
 lo_doc->table( data   = ls_order-t_items
@@ -29,19 +29,19 @@ lo_doc->footer( text      = `Page {PAGE} of {PAGES}`
 lv_docx = lo_doc->render( ).
 
 " what is in a document
-DATA(lo_reader) = zabaputil_cl_util_docx=>read( lv_docx ).
+DATA(lo_reader) = zabapdoc_cl_adoc_docx=>read( lv_docx ).
 DATA(lt_paragraph)   = lo_reader->paragraphs( ).   " text and style of every paragraph
 DATA(lt_table)       = lo_reader->tables( ).       " every table as rows of cells
 DATA(lt_placeholder) = lo_reader->placeholders( ). " the names a template asks for
 ```
 
-To try it without a file, call the class `zabaputil_cl_util_docx_demo`: `template( )` builds a
+To try it without a file, call the class `zabapdoc_cl_adoc_docx_demo`: `template( )` builds a
 delivery note with `create( )`, `data( )` gives made-up data for it, `document( )` fills the one
 with the other. Save the bytes as a `.docx` and open them in Word or LibreOffice.
 
 ## Fill a template
 
-`zabaputil_cl_util_docx=>fill( template data )` returns the filled document;
+`zabapdoc_cl_adoc_docx=>fill( template data )` returns the filled document;
 `fill_with_log( template data )` returns an object whose `document( )` is the document and whose
 `missing( )` lists every placeholder that stayed because the data has no value for it. The data
 is a structure, or an object whose public attributes are the values.
@@ -70,7 +70,7 @@ must be unique in a document - of pictures, of bookmarks - are renumbered in rep
 
 ## Create a document
 
-`zabaputil_cl_util_docx=>create( )` returns a document of the page size A4 with the styles
+`zabapdoc_cl_adoc_docx=>create( )` returns a document of the page size A4 with the styles
 Normal, Title, heading 1 to heading 3, List Paragraph and Table Grid, all defined in the document
 itself, with the font Arial. Each method returns the document, so that calls can be chained.
 
@@ -89,12 +89,12 @@ document made here can be the template of `fill( )`: its text may hold placehold
 
 ## Read a document
 
-`zabaputil_cl_util_docx=>read( docx )` returns the reader: `paragraphs( )` (the text of every
+`zabapdoc_cl_adoc_docx=>read( docx )` returns the reader: `paragraphs( )` (the text of every
 paragraph of the body with the name of its style), `text( )` (all of it), `tables( )` (every
 table as rows of cells; a merged cell gives its text once), `placeholders( )` (the names a
 template uses, with their kind - value, repeat, condition, image - and the table a name inside a
 repeat belongs to) and `properties( )` (title, author, created, changed).
-`zabaputil_cl_util_docx=>set_properties( docx properties )` sets them.
+`zabapdoc_cl_adoc_docx=>set_properties( docx properties )` sets them.
 
 ## What is kept, what is not supported
 
@@ -112,13 +112,13 @@ repeat belongs to) and `properties( )` (title, author, created, changed).
 
 | Class | Does |
 | --- | --- |
-| `zabaputil_cl_util_docx` | The facade: `fill( )`, `fill_with_log( )`, `create( )`, `read( )`, `set_properties( )` |
-| `zabaputil_cl_util_docx_pkg` | The package: the ZIP, its parts, relationships and content types - it knows nothing about Word |
-| `zabaputil_cl_util_docx_tpl` | Fills a template |
-| `zabaputil_cl_util_docx_doc` | A new document |
-| `zabaputil_cl_util_docx_reader` | Text, tables, placeholders and properties of a document |
-| `zabaputil_cl_util_docx_demo` | The sample: a delivery note built, filled and read without a file |
-| `zabaputil_cl_util_docx_context`, `zabaputil_cx_util_docx_error` | Copies of the context class and the exception of [abap-util/technical-api](https://github.com/abap-util/technical-api), trimmed to what is needed: everything system-specific (the ZIP, UTF-8, the user's formats) goes through them |
+| `zabapdoc_cl_adoc_docx` | The facade: `fill( )`, `fill_with_log( )`, `create( )`, `read( )`, `set_properties( )` |
+| `zabapdoc_cl_adoc_docx_pkg` | The package: the ZIP, its parts, relationships and content types - it knows nothing about Word |
+| `zabapdoc_cl_adoc_docx_tpl` | Fills a template |
+| `zabapdoc_cl_adoc_docx_doc` | A new document |
+| `zabapdoc_cl_adoc_docx_reader` | Text, tables, placeholders and properties of a document |
+| `zabapdoc_cl_adoc_docx_demo` | The sample: a delivery note built, filled and read without a file |
+| `zabapdoc_cl_adoc_docx_context`, `zabapdoc_cx_adoc_docx_error` | Copies of the context class and the exception of [abap-util/technical-api](https://github.com/abap-util/technical-api), trimmed to what is needed: everything system-specific (the ZIP, UTF-8, the user's formats) goes through them |
 
 [AGENTS.md](AGENTS.md) holds the rules and the decisions, [TODO.md](TODO.md) the tasks the
 repository was built by.

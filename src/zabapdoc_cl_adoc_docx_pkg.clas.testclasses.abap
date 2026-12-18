@@ -47,7 +47,7 @@ CLASS ltcl_files IMPLEMENTATION.
     DATA(lv_base64) = docx_base64( name ).
     cl_abap_unit_assert=>assert_not_initial( act = lv_base64
                                              msg = |no document { name } in test/| ).
-    result = zabaputil_cl_util_docx_context=>conv_decode_x_base64( lv_base64 ).
+    result = zabapdoc_cl_adoc_docx_context=>conv_decode_x_base64( lv_base64 ).
 
   ENDMETHOD.
 
@@ -62,7 +62,7 @@ CLASS ltcl_files IMPLEMENTATION.
 
   METHOD word.
 
-    result = zabaputil_cl_util_docx_context=>conv_decode_x_base64( word_base64( name ) ).
+    result = zabapdoc_cl_adoc_docx_context=>conv_decode_x_base64( word_base64( name ) ).
 
   ENDMETHOD.
 
@@ -283,7 +283,7 @@ CLASS ltcl_output IMPLEMENTATION.
     LOOP AT VALUE string_table( ( `placeholder` ) ( `split` ) ( `table-row` ) ) INTO DATA(lv_name).
       DATA(lv_docx) = ltcl_files=>docx( lv_name ).
       INSERT VALUE #( name     = |pkg-{ lv_name }|
-                      docx     = zabaputil_cl_util_docx_pkg=>load( lv_docx )->render( )
+                      docx     = zabapdoc_cl_adoc_docx_pkg=>load( lv_docx )->render( )
                       original = lv_docx
                       text     = COND #( WHEN lv_name = `table-row`
                                          THEN VALUE #( ( `Delivery note {NUMBER}` )
@@ -294,9 +294,9 @@ CLASS ltcl_output IMPLEMENTATION.
     ENDLOOP.
 
     " a part and its relationship added: a custom XML part of the main document
-    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
     lo_pkg->add( name         = `customXml/item1.xml`
-                 content      = zabaputil_cl_util_docx_context=>conv_get_xstring_by_string(
+                 content      = zabapdoc_cl_adoc_docx_context=>conv_get_xstring_by_string(
                                     `<order xmlns="urn:example:order"><customer>Example AG</customer></order>` )
                  content_type = `application/xml` ).
     lo_pkg->add_rel( part   = `word/document.xml`
@@ -310,7 +310,7 @@ CLASS ltcl_output IMPLEMENTATION.
     LOOP AT ltcl_files=>word_names( ) INTO lv_name.
       lv_docx = ltcl_files=>word( lv_name ).
       INSERT VALUE #( name     = |pkg-word-{ lv_name }|
-                      docx     = zabaputil_cl_util_docx_pkg=>load( lv_docx )->render( )
+                      docx     = zabapdoc_cl_adoc_docx_pkg=>load( lv_docx )->render( )
                       original = lv_docx ) INTO TABLE result.
     ENDLOOP.
 
@@ -319,7 +319,7 @@ CLASS ltcl_output IMPLEMENTATION.
   METHOD every_document_loads.
 
     LOOP AT documents( ) INTO DATA(ls_document).
-      DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ls_document-docx ).
+      DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ls_document-docx ).
       cl_abap_unit_assert=>assert_true( act = lo_pkg->has( `word/document.xml` )
                                         msg = ls_document-name ).
     ENDLOOP.
@@ -342,20 +342,20 @@ CLASS ltcl_pkg DEFINITION FINAL
     "! A package of the given files, zipped here
     CLASS-METHODS zip
       IMPORTING
-        !files        TYPE zabaputil_cl_util_docx_context=>ty_t_zip_file
+        !files        TYPE zabapdoc_cl_adoc_docx_context=>ty_t_zip_file
       RETURNING
         VALUE(result) TYPE xstring.
 
     "! A package of a document with an image and a link, its parts written here
     CLASS-METHODS with_image
       RETURNING
-        VALUE(result) TYPE REF TO zabaputil_cl_util_docx_pkg.
+        VALUE(result) TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
 
     "! Every part of expected has the same bytes in actual, and actual has no other
     CLASS-METHODS assert_same_parts
       IMPORTING
-        !expected TYPE REF TO zabaputil_cl_util_docx_pkg
-        !actual   TYPE REF TO zabaputil_cl_util_docx_pkg
+        !expected TYPE REF TO zabapdoc_cl_adoc_docx_pkg
+        !actual   TYPE REF TO zabapdoc_cl_adoc_docx_pkg
         !msg      TYPE string OPTIONAL.
 
     CLASS-METHODS utf8
@@ -406,22 +406,22 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
   METHOD zip.
 
-    result = zabaputil_cl_util_docx_context=>zip_pack( files ).
+    result = zabapdoc_cl_adoc_docx_context=>zip_pack( files ).
 
   ENDMETHOD.
 
   METHOD utf8.
 
-    result = zabaputil_cl_util_docx_context=>conv_get_xstring_by_string( val ).
+    result = zabapdoc_cl_adoc_docx_context=>conv_get_xstring_by_string( val ).
 
   ENDMETHOD.
 
   METHOD load_parts.
 
-    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
 
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabaputil_cl_util_docx_pkg=>ty_t_part( ( name = `_rels/.rels`        content_type = c_rels )
+        exp = VALUE zabapdoc_cl_adoc_docx_pkg=>ty_t_part( ( name = `_rels/.rels`        content_type = c_rels )
                                                            ( name = `word/document.xml` content_type = c_main ) )
         act = lo_pkg->parts( ) ).
 
@@ -430,9 +430,9 @@ CLASS ltcl_pkg IMPLEMENTATION.
   METHOD load_no_zip.
 
     TRY.
-        zabaputil_cl_util_docx_pkg=>load( utf8( `<w:document/>` ) ).
+        zabapdoc_cl_adoc_docx_pkg=>load( utf8( `<w:document/>` ) ).
         cl_abap_unit_assert=>fail( `no exception for bytes that are no ZIP` ).
-      CATCH zabaputil_cx_util_docx_error INTO DATA(lx).
+      CATCH zabapdoc_cx_adoc_docx_error INTO DATA(lx).
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*no ZIP*` ).
     ENDTRY.
@@ -442,9 +442,9 @@ CLASS ltcl_pkg IMPLEMENTATION.
   METHOD load_no_content_types.
 
     TRY.
-        zabaputil_cl_util_docx_pkg=>load( zip( VALUE #( ( name = `a.xml` content = utf8( `<a/>` ) ) ) ) ).
+        zabapdoc_cl_adoc_docx_pkg=>load( zip( VALUE #( ( name = `a.xml` content = utf8( `<a/>` ) ) ) ) ).
         cl_abap_unit_assert=>fail( `no exception for a ZIP without [Content_Types].xml` ).
-      CATCH zabaputil_cx_util_docx_error INTO DATA(lx).
+      CATCH zabapdoc_cx_adoc_docx_error INTO DATA(lx).
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*[Content_Types].xml*` ).
     ENDTRY.
@@ -453,7 +453,7 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
   METHOD get_part.
 
-    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
 
     DATA(lv_xml) = lo_pkg->get_text( `word/document.xml` ).
     cl_abap_unit_assert=>assert_char_cp( act = lv_xml
@@ -461,14 +461,14 @@ CLASS ltcl_pkg IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( act = lo_pkg->get( `word/document.xml` )
                                         exp = utf8( lv_xml ) ).
     cl_abap_unit_assert=>assert_char_cp(
-        act = lo_pkg->get_text( zabaputil_cl_util_docx_pkg=>content_types )
+        act = lo_pkg->get_text( zabapdoc_cl_adoc_docx_pkg=>content_types )
         exp = `*<Types *` ).
 
   ENDMETHOD.
 
   METHOD get_any_case.
 
-    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
 
     cl_abap_unit_assert=>assert_equals( act = lo_pkg->get( `/WORD/Document.xml` )
                                         exp = lo_pkg->get( `word/document.xml` ) ).
@@ -479,12 +479,12 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
   METHOD get_missing.
 
-    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
 
     TRY.
         lo_pkg->get( `word/styles.xml` ).
         cl_abap_unit_assert=>fail( `no exception for a part the package does not have` ).
-      CATCH zabaputil_cx_util_docx_error INTO DATA(lx).
+      CATCH zabapdoc_cx_adoc_docx_error INTO DATA(lx).
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*word/styles.xml*` ).
     ENDTRY.
@@ -493,10 +493,10 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
   METHOD rels_package.
 
-    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
 
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabaputil_cl_util_docx_pkg=>ty_t_rel( ( id       = `rId1`
+        exp = VALUE zabapdoc_cl_adoc_docx_pkg=>ty_t_rel( ( id       = `rId1`
                                                             type     = c_office
                                                             target   = `word/document.xml`
                                                             external = abap_false
@@ -514,13 +514,13 @@ CLASS ltcl_pkg IMPLEMENTATION.
                  && `<Relationship Id="rId3" Type="urn:t:link" Target="https://example.com/?a=1&amp;b=2" TargetMode="External"/>`
                  && `<Relationship Id='rId4' Type='urn:t:abs' Target='/word/./theme/theme1.xml'/>`
                  && `</Relationships>`.
-    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( zip( VALUE #(
+    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( zip( VALUE #(
         ( name = `[Content_Types].xml` content = utf8( `<Types/>` ) )
         ( name = `word/document.xml`   content = utf8( `<w:document/>` ) )
         ( name = `word/_rels/document.xml.rels` content = utf8( lv_rels ) ) ) ) ).
 
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabaputil_cl_util_docx_pkg=>ty_t_rel(
+        exp = VALUE zabapdoc_cl_adoc_docx_pkg=>ty_t_rel(
                   ( id = `rId2` type = `urn:t:image` target = `media/a.png` part = `word/media/a.png` )
                   ( id = `rId1` type = `urn:t:xml` target = `../customXml/item1.xml` part = `customXml/item1.xml` )
                   ( id = `rId3` type = `urn:t:link` target = `https://example.com/?a=1&b=2` external = abap_true )
@@ -531,7 +531,7 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
   METHOD rels_none.
 
-    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
 
     cl_abap_unit_assert=>assert_initial( lo_pkg->rels( `word/document.xml` ) ).
 
@@ -540,11 +540,11 @@ CLASS ltcl_pkg IMPLEMENTATION.
   METHOD rels_name.
 
     cl_abap_unit_assert=>assert_equals( exp = `_rels/.rels`
-                                        act = zabaputil_cl_util_docx_pkg=>rels_name( `` ) ).
+                                        act = zabapdoc_cl_adoc_docx_pkg=>rels_name( `` ) ).
     cl_abap_unit_assert=>assert_equals( exp = `word/_rels/document.xml.rels`
-                                        act = zabaputil_cl_util_docx_pkg=>rels_name( `word/document.xml` ) ).
+                                        act = zabapdoc_cl_adoc_docx_pkg=>rels_name( `word/document.xml` ) ).
     cl_abap_unit_assert=>assert_equals( exp = `_rels/a.xml.rels`
-                                        act = zabaputil_cl_util_docx_pkg=>rels_name( `a.xml` ) ).
+                                        act = zabapdoc_cl_adoc_docx_pkg=>rels_name( `a.xml` ) ).
 
   ENDMETHOD.
 
@@ -555,7 +555,7 @@ CLASS ltcl_pkg IMPLEMENTATION.
                   && `<Default Extension="xml" ContentType="application/xml"/>`
                   && `<Override PartName="/Word/Document.xml" ContentType="urn:main"/>`
                   && `</Types>`.
-    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( zip( VALUE #(
+    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( zip( VALUE #(
         ( name = `[Content_Types].xml` content = utf8( lv_types ) )
         ( name = `word/document.xml`   content = utf8( `<w:document/>` ) )
         ( name = `word/media/`         content = VALUE #( ) )
@@ -564,7 +564,7 @@ CLASS ltcl_pkg IMPLEMENTATION.
         ( name = `word/media/b.emf`    content = utf8( `emf` ) ) ) ) ).
 
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabaputil_cl_util_docx_pkg=>ty_t_part( ( name = `word/document.xml` content_type = `urn:main` )
+        exp = VALUE zabapdoc_cl_adoc_docx_pkg=>ty_t_part( ( name = `word/document.xml` content_type = `urn:main` )
                                                            ( name = `word/media/a.png`  content_type = `image/png` )
                                                            ( name = `word/settings.xml` content_type = `application/xml` )
                                                            ( name = `word/media/b.emf`  content_type = `` ) )
@@ -576,7 +576,7 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
     " every document saved by Word (test/README.md) is opened - none until they are there
     LOOP AT ltcl_files=>word_names( ) INTO DATA(lv_name).
-      DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ltcl_files=>word( lv_name ) ).
+      DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>word( lv_name ) ).
       DATA(lt_rel) = lo_pkg->rels( ).
       cl_abap_unit_assert=>assert_equals( exp = abap_true
                                           act = xsdbool( line_exists( lt_rel[ type = c_office ] ) )
@@ -605,7 +605,7 @@ CLASS ltcl_pkg IMPLEMENTATION.
                      && `<Relationship Id="rId3" Type="urn:t:image" Target="/word/media/A.png"></Relationship>`
                      && `<Relationship Id="rId4" Type="urn:t:styles" Target="styles.xml"/>`
                      && `</Relationships>`.
-    result = zabaputil_cl_util_docx_pkg=>load( zip( VALUE #(
+    result = zabapdoc_cl_adoc_docx_pkg=>load( zip( VALUE #(
         ( name = `[Content_Types].xml`          content = utf8( lv_types ) )
         ( name = `_rels/.rels`                  content = utf8( lv_rels ) )
         ( name = `word/document.xml`            content = utf8( `<w:document/>` ) )
@@ -617,7 +617,7 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
   METHOD set_part.
 
-    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
 
     lo_pkg->set( name    = `word/document.xml`
                  content = utf8( `<w:document/>` ) ).
@@ -634,13 +634,13 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
   METHOD set_missing.
 
-    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
 
     TRY.
         lo_pkg->set( name    = `word/styles.xml`
                      content = utf8( `<w:styles/>` ) ).
         cl_abap_unit_assert=>fail( `no exception for a part the package does not have` ).
-      CATCH zabaputil_cx_util_docx_error INTO DATA(lx).
+      CATCH zabapdoc_cx_adoc_docx_error INTO DATA(lx).
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*word/styles.xml*` ).
     ENDTRY.
@@ -649,7 +649,7 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
   METHOD add_override.
 
-    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
 
     lo_pkg->add( name         = `word/media/image1.png`
                  content      = utf8( `png` )
@@ -658,20 +658,20 @@ CLASS ltcl_pkg IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( exp = utf8( `png` )
                                         act = lo_pkg->get( `word/media/image1.png` ) ).
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabaputil_cl_util_docx_pkg=>ty_t_part( ( name = `_rels/.rels`            content_type = c_rels )
+        exp = VALUE zabapdoc_cl_adoc_docx_pkg=>ty_t_part( ( name = `_rels/.rels`            content_type = c_rels )
                                                            ( name = `word/document.xml`     content_type = c_main )
                                                            ( name = `word/media/image1.png` content_type = `image/png` ) )
         act = lo_pkg->parts( ) ).
     cl_abap_unit_assert=>assert_char_cp(
-        act = lo_pkg->get_text( zabaputil_cl_util_docx_pkg=>content_types )
+        act = lo_pkg->get_text( zabapdoc_cl_adoc_docx_pkg=>content_types )
         exp = `*document.main+xml"/><Override PartName="/word/media/image1.png" ContentType="image/png"/></Types>*` ).
 
   ENDMETHOD.
 
   METHOD add_default.
 
-    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
-    DATA(lv_types) = lo_pkg->get( zabaputil_cl_util_docx_pkg=>content_types ).
+    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+    DATA(lv_types) = lo_pkg->get( zabapdoc_cl_adoc_docx_pkg=>content_types ).
 
     lo_pkg->add( name         = `/customXml/item1.xml`
                  content      = utf8( `<a/>` )
@@ -679,7 +679,7 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
     " the Default of xml gives the type: [Content_Types].xml stays as it is
     cl_abap_unit_assert=>assert_equals( exp = lv_types
-                                        act = lo_pkg->get( zabaputil_cl_util_docx_pkg=>content_types ) ).
+                                        act = lo_pkg->get( zabapdoc_cl_adoc_docx_pkg=>content_types ) ).
     DATA(lt_part) = lo_pkg->parts( ).
     cl_abap_unit_assert=>assert_equals( exp = `customXml/item1.xml`
                                         act = lt_part[ 3 ]-name ).
@@ -688,14 +688,14 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
   METHOD add_twice.
 
-    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
 
     TRY.
         lo_pkg->add( name         = `Word/Document.xml`
                      content      = utf8( `<w:document/>` )
                      content_type = c_main ).
         cl_abap_unit_assert=>fail( `no exception for a part that is there` ).
-      CATCH zabaputil_cx_util_docx_error INTO DATA(lx).
+      CATCH zabapdoc_cx_adoc_docx_error INTO DATA(lx).
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*already*` ).
     ENDTRY.
@@ -704,7 +704,7 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
   METHOD add_rel_new.
 
-    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
 
     cl_abap_unit_assert=>assert_equals( exp = `rId1`
                                         act = lo_pkg->add_rel( part   = `word/document.xml`
@@ -717,13 +717,13 @@ CLASS ltcl_pkg IMPLEMENTATION.
                                                                external = abap_true ) ).
 
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabaputil_cl_util_docx_pkg=>ty_t_rel(
+        exp = VALUE zabapdoc_cl_adoc_docx_pkg=>ty_t_rel(
                   ( id = `rId1` type = `urn:t:image` target = `media/image1.png` part = `word/media/image1.png` )
                   ( id = `rId2` type = `urn:t:link` target = `https://example.com/?a=1&b=2` external = abap_true ) )
         act = lo_pkg->rels( `word/document.xml` ) ).
     DATA(lt_part) = lo_pkg->parts( ).
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabaputil_cl_util_docx_pkg=>ty_s_part( name = `word/_rels/document.xml.rels` content_type = c_rels )
+        exp = VALUE zabapdoc_cl_adoc_docx_pkg=>ty_s_part( name = `word/_rels/document.xml.rels` content_type = c_rels )
         act = lt_part[ 3 ] ).
     cl_abap_unit_assert=>assert_char_cp(
         act = lo_pkg->get_text( `word/_rels/document.xml.rels` )
@@ -751,14 +751,14 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
   METHOD add_rel_no_source.
 
-    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
 
     TRY.
         lo_pkg->add_rel( part   = `word/styles.xml`
                          type   = `urn:t:image`
                          target = `media/image1.png` ).
         cl_abap_unit_assert=>fail( `no exception for a source the package does not have` ).
-      CATCH zabaputil_cx_util_docx_error INTO DATA(lx).
+      CATCH zabapdoc_cx_adoc_docx_error INTO DATA(lx).
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*word/styles.xml*` ).
     ENDTRY.
@@ -774,7 +774,7 @@ CLASS ltcl_pkg IMPLEMENTATION.
     cl_abap_unit_assert=>assert_false( lo_pkg->has( `word/media/a.png` ) ).
     " the relationships that target it went, the external one with the same target stayed
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabaputil_cl_util_docx_pkg=>ty_t_rel(
+        exp = VALUE zabapdoc_cl_adoc_docx_pkg=>ty_t_rel(
                   ( id = `rId1` type = `urn:t:link` target = `media/a.png` external = abap_true )
                   ( id = `rId4` type = `urn:t:styles` target = `styles.xml` part = `word/styles.xml` ) )
         act = lo_pkg->rels( `word/document.xml` ) ).
@@ -784,7 +784,7 @@ CLASS ltcl_pkg IMPLEMENTATION.
            && `<Relationship Id="rId4" Type="urn:t:styles" Target="styles.xml"/>`
            && `</Relationships>`
         act = lo_pkg->get_text( `word/_rels/document.xml.rels` ) ).
-    cl_abap_unit_assert=>assert_char_np( act = lo_pkg->get_text( zabaputil_cl_util_docx_pkg=>content_types )
+    cl_abap_unit_assert=>assert_char_np( act = lo_pkg->get_text( zabapdoc_cl_adoc_docx_pkg=>content_types )
                                          exp = `*a.png*` ).
 
   ENDMETHOD.
@@ -796,7 +796,7 @@ CLASS ltcl_pkg IMPLEMENTATION.
     lo_pkg->remove( `word/document.xml` ).
 
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabaputil_cl_util_docx_pkg=>ty_t_part( ( name = `_rels/.rels`       content_type = c_rels )
+        exp = VALUE zabapdoc_cl_adoc_docx_pkg=>ty_t_part( ( name = `_rels/.rels`       content_type = c_rels )
                                                            ( name = `word/styles.xml`  content_type = `application/xml` )
                                                            ( name = `word/media/a.png` content_type = `image/png` ) )
         act = lo_pkg->parts( ) ).
@@ -809,16 +809,16 @@ CLASS ltcl_pkg IMPLEMENTATION.
     DATA(lo_pkg) = with_image( ).
 
     TRY.
-        lo_pkg->remove( zabaputil_cl_util_docx_pkg=>content_types ).
+        lo_pkg->remove( zabapdoc_cl_adoc_docx_pkg=>content_types ).
         cl_abap_unit_assert=>fail( `no exception for [Content_Types].xml` ).
-      CATCH zabaputil_cx_util_docx_error INTO DATA(lx).
+      CATCH zabapdoc_cx_adoc_docx_error INTO DATA(lx).
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*cannot be removed*` ).
     ENDTRY.
     TRY.
         lo_pkg->remove( `word/numbering.xml` ).
         cl_abap_unit_assert=>fail( `no exception for a part the package does not have` ).
-      CATCH zabaputil_cx_util_docx_error INTO lx.
+      CATCH zabapdoc_cx_adoc_docx_error INTO lx.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*word/numbering.xml*` ).
     ENDTRY.
@@ -830,8 +830,8 @@ CLASS ltcl_pkg IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( exp = expected->parts( )
                                         act = actual->parts( )
                                         msg = msg ).
-    cl_abap_unit_assert=>assert_equals( exp = expected->get( zabaputil_cl_util_docx_pkg=>content_types )
-                                        act = actual->get( zabaputil_cl_util_docx_pkg=>content_types )
+    cl_abap_unit_assert=>assert_equals( exp = expected->get( zabapdoc_cl_adoc_docx_pkg=>content_types )
+                                        act = actual->get( zabapdoc_cl_adoc_docx_pkg=>content_types )
                                         msg = msg ).
     LOOP AT expected->parts( ) INTO DATA(ls_part).
       cl_abap_unit_assert=>assert_equals( exp = expected->get( ls_part-name )
@@ -844,9 +844,9 @@ CLASS ltcl_pkg IMPLEMENTATION.
   METHOD render_unchanged.
 
     LOOP AT VALUE string_table( ( `placeholder` ) ( `split` ) ( `table-row` ) ) INTO DATA(lv_name).
-      DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ltcl_files=>docx( lv_name ) ).
+      DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( lv_name ) ).
       assert_same_parts( expected = lo_pkg
-                         actual   = zabaputil_cl_util_docx_pkg=>load( lo_pkg->render( ) )
+                         actual   = zabapdoc_cl_adoc_docx_pkg=>load( lo_pkg->render( ) )
                          msg      = lv_name ).
     ENDLOOP.
 
@@ -855,7 +855,7 @@ CLASS ltcl_pkg IMPLEMENTATION.
   METHOD render_content_types_first.
 
     " the test file has its parts in another order: _rels/.rels comes first
-    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( zip( VALUE #(
+    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( zip( VALUE #(
         ( name = `_rels/.rels`         content = utf8( `<Relationships/>` ) )
         ( name = `[Content_Types].xml` content = utf8( `<Types/>` ) )
         ( name = `word/document.xml`   content = utf8( `<w:document/>` ) ) ) ) ).
@@ -864,9 +864,9 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
     " the name of the first local file header, at byte 30
     DATA(lv_first) = lv_zip+30(19).
-    cl_abap_unit_assert=>assert_equals( exp = utf8( zabaputil_cl_util_docx_pkg=>content_types )
+    cl_abap_unit_assert=>assert_equals( exp = utf8( zabapdoc_cl_adoc_docx_pkg=>content_types )
                                         act = lv_first ).
-    DATA(lt_file) = zabaputil_cl_util_docx_context=>zip_unpack( lv_zip ).
+    DATA(lt_file) = zabapdoc_cl_adoc_docx_context=>zip_unpack( lv_zip ).
     cl_abap_unit_assert=>assert_equals( exp = `_rels/.rels`
                                         act = lt_file[ 2 ]-name ).
     cl_abap_unit_assert=>assert_equals( exp = `word/document.xml`
@@ -882,7 +882,7 @@ CLASS ltcl_pkg IMPLEMENTATION.
     lo_pkg->add( name         = `custom/unknown.bin`
                  content      = lv_unknown
                  content_type = `application/octet-stream` ).
-    DATA(lo_first) = zabaputil_cl_util_docx_pkg=>load( lo_pkg->render( ) ).
+    DATA(lo_first) = zabapdoc_cl_adoc_docx_pkg=>load( lo_pkg->render( ) ).
 
     " a change elsewhere: the unknown part and every other one keep their bytes
     lo_first->set_text( name = `word/document.xml`
@@ -890,7 +890,7 @@ CLASS ltcl_pkg IMPLEMENTATION.
     lo_first->add_rel( part   = `word/document.xml`
                        type   = `urn:t:header`
                        target = `header1.xml` ).
-    DATA(lo_second) = zabaputil_cl_util_docx_pkg=>load( lo_first->render( ) ).
+    DATA(lo_second) = zabapdoc_cl_adoc_docx_pkg=>load( lo_first->render( ) ).
 
     cl_abap_unit_assert=>assert_equals( exp = lv_unknown
                                         act = lo_second->get( `custom/unknown.bin` ) ).
@@ -909,9 +909,9 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
     " every document saved by Word comes back with the same parts and bytes
     LOOP AT ltcl_files=>word_names( ) INTO DATA(lv_name).
-      DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( ltcl_files=>word( lv_name ) ).
+      DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>word( lv_name ) ).
       assert_same_parts( expected = lo_pkg
-                         actual   = zabaputil_cl_util_docx_pkg=>load( lo_pkg->render( ) )
+                         actual   = zabapdoc_cl_adoc_docx_pkg=>load( lo_pkg->render( ) )
                          msg      = lv_name ).
     ENDLOOP.
 
@@ -922,13 +922,13 @@ CLASS ltcl_pkg IMPLEMENTATION.
     DATA(lv_xml) = `<?xml version="1.0"?><!-- a <b> --><a x="1"><b/>text<![CDATA[<c>]]></a>`.
 
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabaputil_cl_util_docx_pkg=>ty_t_tag( ( offset = 0  length = 21 kind = `other` )
+        exp = VALUE zabapdoc_cl_adoc_docx_pkg=>ty_t_tag( ( offset = 0  length = 21 kind = `other` )
                                                           ( offset = 21 length = 14 kind = `other` )
                                                           ( offset = 35 length = 9  kind = `open`  name = `a` )
                                                           ( offset = 44 length = 4  kind = `empty` name = `b` )
                                                           ( offset = 52 length = 15 kind = `other` )
                                                           ( offset = 67 length = 4  kind = `close` name = `a` ) )
-        act = zabaputil_cl_util_docx_pkg=>xml_tags( lv_xml ) ).
+        act = zabapdoc_cl_adoc_docx_pkg=>xml_tags( lv_xml ) ).
 
   ENDMETHOD.
 
@@ -937,19 +937,19 @@ CLASS ltcl_pkg IMPLEMENTATION.
     DATA(lv_xml) = |<w:p a=">" b='/>'\n c="x"><w:r\t/></w:p >|.
 
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabaputil_cl_util_docx_pkg=>ty_t_tag( ( offset = 0  length = 25 kind = `open`  name = `w:p` )
+        exp = VALUE zabapdoc_cl_adoc_docx_pkg=>ty_t_tag( ( offset = 0  length = 25 kind = `open`  name = `w:p` )
                                                           ( offset = 25 length = 7  kind = `empty` name = `w:r` )
                                                           ( offset = 32 length = 7  kind = `close` name = `w:p` ) )
-        act = zabaputil_cl_util_docx_pkg=>xml_tags( lv_xml ) ).
+        act = zabapdoc_cl_adoc_docx_pkg=>xml_tags( lv_xml ) ).
 
   ENDMETHOD.
 
   METHOD tags_not_closed.
 
     TRY.
-        zabaputil_cl_util_docx_pkg=>xml_tags( `<a><b x="1"` ).
+        zabapdoc_cl_adoc_docx_pkg=>xml_tags( `<a><b x="1"` ).
         cl_abap_unit_assert=>fail( `no exception for a tag that is not closed` ).
-      CATCH zabaputil_cx_util_docx_error INTO DATA(lx).
+      CATCH zabapdoc_cx_adoc_docx_error INTO DATA(lx).
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*not closed*` ).
     ENDTRY.
@@ -959,7 +959,7 @@ CLASS ltcl_pkg IMPLEMENTATION.
   METHOD nodes.
 
     " 1 <a>, 2 <b/>, 3 <c>, 4 </c>, 5 </a>
-    DATA(lt_node) = zabaputil_cl_util_docx_pkg=>xml_nodes( `<a><b/><c>x</c></a>` ).
+    DATA(lt_node) = zabapdoc_cl_adoc_docx_pkg=>xml_nodes( `<a><b/><c>x</c></a>` ).
 
     cl_abap_unit_assert=>assert_equals( exp = 5
                                         act = lines( lt_node ) ).
@@ -981,7 +981,7 @@ CLASS ltcl_pkg IMPLEMENTATION.
   METHOD nodes_of_a_piece.
 
     " a piece of a document: the close tags of what is open before it have no match
-    DATA(lt_node) = zabaputil_cl_util_docx_pkg=>xml_nodes( `x</t></r><r><t>y</t></r></p>` ).
+    DATA(lt_node) = zabapdoc_cl_adoc_docx_pkg=>xml_nodes( `x</t></r><r><t>y</t></r></p>` ).
 
     cl_abap_unit_assert=>assert_equals( exp = 0
                                         act = lt_node[ 1 ]-match ).
@@ -1000,16 +1000,16 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
     cl_abap_unit_assert=>assert_equals(
         exp = `x:`
-        act = zabaputil_cl_util_docx_pkg=>xml_prefix( xml       = |<?xml version="1.0"?><x:a xmlns:y="urn:y" xmlns:x="{ lv_ns }"/>|
+        act = zabapdoc_cl_adoc_docx_pkg=>xml_prefix( xml       = |<?xml version="1.0"?><x:a xmlns:y="urn:y" xmlns:x="{ lv_ns }"/>|
                                                       namespace = lv_ns ) ).
     cl_abap_unit_assert=>assert_equals(
         exp = ``
-        act = zabaputil_cl_util_docx_pkg=>xml_prefix( xml       = |<a xmlns="{ lv_ns }"><b/></a>|
+        act = zabapdoc_cl_adoc_docx_pkg=>xml_prefix( xml       = |<a xmlns="{ lv_ns }"><b/></a>|
                                                       namespace = lv_ns
                                                       fallback  = `w:` ) ).
     cl_abap_unit_assert=>assert_equals(
         exp = `w:`
-        act = zabaputil_cl_util_docx_pkg=>xml_prefix( xml       = `<w:p><w:r/></w:p>`
+        act = zabapdoc_cl_adoc_docx_pkg=>xml_prefix( xml       = `<w:p><w:r/></w:p>`
                                                       namespace = lv_ns
                                                       fallback  = `w:` ) ).
 
@@ -1020,15 +1020,15 @@ CLASS ltcl_pkg IMPLEMENTATION.
     DATA(lv_tag) = |<w:t xml:space = "preserve" w:val='a &amp; "b"'\nId="x&lt;y"/>|.
 
     cl_abap_unit_assert=>assert_equals( exp = `preserve`
-                                        act = zabaputil_cl_util_docx_pkg=>xml_attr( tag  = lv_tag
+                                        act = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = lv_tag
                                                                                     name = `xml:space` ) ).
     cl_abap_unit_assert=>assert_equals( exp = `a & "b"`
-                                        act = zabaputil_cl_util_docx_pkg=>xml_attr( tag  = lv_tag
+                                        act = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = lv_tag
                                                                                     name = `w:val` ) ).
     cl_abap_unit_assert=>assert_equals( exp = `x<y`
-                                        act = zabaputil_cl_util_docx_pkg=>xml_attr( tag  = lv_tag
+                                        act = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = lv_tag
                                                                                     name = `Id` ) ).
-    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_docx_pkg=>xml_attr( tag  = lv_tag
+    cl_abap_unit_assert=>assert_initial( zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = lv_tag
                                                                                name = `val` ) ).
 
   ENDMETHOD.

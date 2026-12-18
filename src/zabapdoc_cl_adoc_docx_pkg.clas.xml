@@ -3,9 +3,9 @@
  <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">
   <asx:values>
    <VSEOCLASS>
-    <CLSNAME>ZABAPUTIL_CL_UTIL_DOCX_TPL</CLSNAME>
+    <CLSNAME>ZABAPDOC_CL_ADOC_DOCX_PKG</CLSNAME>
     <LANGU>E</LANGU>
-    <DESCRIPT>docx - fill a template</DESCRIPT>
+    <DESCRIPT>docx - the package: ZIP, parts, relationships</DESCRIPT>
     <STATE>1</STATE>
     <CLSCCINCL>X</CLSCCINCL>
     <FIXPT>X</FIXPT>

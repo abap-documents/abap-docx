@@ -34,17 +34,17 @@ CLASS ltcl_output IMPLEMENTATION.
 
   METHOD expected.
 
-    DATA(ls_data) = zabaputil_cl_util_docx_demo=>data( ).
+    DATA(ls_data) = zabapdoc_cl_adoc_docx_demo=>data( ).
     result = VALUE #( ( |{ ls_data-customer-name }\\n{ ls_data-customer-street }\\n{ ls_data-customer-city }| )
-                      ( |Example Town, { zabaputil_cl_util_docx_context=>conv_get_text_by_user( ls_data-date ) }| )
+                      ( |Example Town, { zabapdoc_cl_adoc_docx_context=>conv_get_text_by_user( ls_data-date ) }| )
                       ( |Delivery note { ls_data-number }| )
                       ( `Dear customer,` )
                       ( `we deliver the following items:` )
                       ( `| Item | Material | Quantity | Amount |` ) ).
     LOOP AT ls_data-t_items INTO DATA(ls_item).
-      DATA(lv_quantity) = zabaputil_cl_util_docx_context=>conv_get_text_by_user( val  = ls_item-menge
+      DATA(lv_quantity) = zabapdoc_cl_adoc_docx_context=>conv_get_text_by_user( val  = ls_item-menge
                                                                                unit = ls_item-meins ).
-      DATA(lv_amount) = zabaputil_cl_util_docx_context=>conv_get_text_by_user( val      = ls_item-netwr
+      DATA(lv_amount) = zabapdoc_cl_adoc_docx_context=>conv_get_text_by_user( val      = ls_item-netwr
                                                                              currency = ls_item-waers ).
       INSERT |\| { ls_item-posnr } \| { ls_item-matnr } \| { lv_quantity } { ls_item-meins } \| { lv_amount } { ls_item-waers } \||
              INTO TABLE result.
@@ -56,9 +56,9 @@ CLASS ltcl_output IMPLEMENTATION.
   METHOD documents.
 
     INSERT VALUE #( name = `demo-template`
-                    docx = zabaputil_cl_util_docx_demo=>template( ) ) INTO TABLE result.
+                    docx = zabapdoc_cl_adoc_docx_demo=>template( ) ) INTO TABLE result.
     INSERT VALUE #( name = `demo-document`
-                    docx = zabaputil_cl_util_docx_demo=>document( )
+                    docx = zabapdoc_cl_adoc_docx_demo=>document( )
                     text = expected( ) ) INTO TABLE result.
 
   ENDMETHOD.
@@ -66,7 +66,7 @@ CLASS ltcl_output IMPLEMENTATION.
   METHOD every_document_reads.
 
     LOOP AT documents( ) INTO DATA(ls_document).
-      cl_abap_unit_assert=>assert_not_initial( act = zabaputil_cl_util_docx=>read( ls_document-docx )->paragraphs( )
+      cl_abap_unit_assert=>assert_not_initial( act = zabapdoc_cl_adoc_docx=>read( ls_document-docx )->paragraphs( )
                                                msg = ls_document-name ).
     ENDLOOP.
 
@@ -93,7 +93,7 @@ CLASS ltcl_demo IMPLEMENTATION.
 
   METHOD template_asks.
 
-    DATA(lt_placeholder) = zabaputil_cl_util_docx=>read( zabaputil_cl_util_docx_demo=>template( ) )->placeholders( ).
+    DATA(lt_placeholder) = zabapdoc_cl_adoc_docx=>read( zabapdoc_cl_adoc_docx_demo=>template( ) )->placeholders( ).
 
     cl_abap_unit_assert=>assert_true( xsdbool( line_exists( lt_placeholder[ name = `T_ITEMS` kind = `repeat` ] ) ) ).
     cl_abap_unit_assert=>assert_true( xsdbool( line_exists( lt_placeholder[ name   = `NETWR`
@@ -107,14 +107,14 @@ CLASS ltcl_demo IMPLEMENTATION.
   METHOD data_has_all.
 
     " every placeholder of the template gets its value
-    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_docx=>fill_with_log( template = zabaputil_cl_util_docx_demo=>template( )
-                                                                                data     = zabaputil_cl_util_docx_demo=>data( ) )->missing( ) ).
+    cl_abap_unit_assert=>assert_initial( zabapdoc_cl_adoc_docx=>fill_with_log( template = zabapdoc_cl_adoc_docx_demo=>template( )
+                                                                                data     = zabapdoc_cl_adoc_docx_demo=>data( ) )->missing( ) ).
 
   ENDMETHOD.
 
   METHOD document_text.
 
-    DATA(lt_paragraph) = zabaputil_cl_util_docx=>read( zabaputil_cl_util_docx_demo=>document( ) )->paragraphs( ).
+    DATA(lt_paragraph) = zabapdoc_cl_adoc_docx=>read( zabapdoc_cl_adoc_docx_demo=>document( ) )->paragraphs( ).
     DATA(lt_expected) = ltcl_output=>expected( ).
 
     cl_abap_unit_assert=>assert_equals( exp = replace( val  = lt_expected[ 1 ]
@@ -133,7 +133,7 @@ CLASS ltcl_demo IMPLEMENTATION.
 
   METHOD document_table.
 
-    DATA(lt_table) = zabaputil_cl_util_docx=>read( zabaputil_cl_util_docx_demo=>document( ) )->tables( ).
+    DATA(lt_table) = zabapdoc_cl_adoc_docx=>read( zabapdoc_cl_adoc_docx_demo=>document( ) )->tables( ).
 
     cl_abap_unit_assert=>assert_equals( exp = 1
                                         act = lines( lt_table ) ).
@@ -149,7 +149,7 @@ CLASS ltcl_demo IMPLEMENTATION.
   METHOD footer_filled.
 
     cl_abap_unit_assert=>assert_char_cp(
-        act = zabaputil_cl_util_docx_pkg=>load( zabaputil_cl_util_docx_demo=>document( ) )->get_text( `word/footer1.xml` )
+        act = zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx_demo=>document( ) )->get_text( `word/footer1.xml` )
         exp = `*>Delivery note DN-2027-0042 - page <*` ).
 
   ENDMETHOD.

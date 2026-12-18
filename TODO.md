@@ -23,13 +23,13 @@ without further questions.
 
 | Object | Name | Contents |
 | --- | --- | --- |
-| Facade | `zabaputil_cl_util_docx` | `fill( )`, `create( )`, `read( )` |
-| Package | `zabaputil_cl_util_docx_pkg` | The ZIP, parts, relationships, content types |
-| Template | `zabaputil_cl_util_docx_tpl` | Placeholders, repeating, conditions |
-| Document | `zabaputil_cl_util_docx_doc` | A new document |
-| Reader | `zabaputil_cl_util_docx_reader` | Text, tables, placeholders, properties |
-| Context | `zabaputil_cl_util_docx_context` | Copy of the context class of abap-util/technical-api |
-| Exception | `zabaputil_cx_util_docx_error` | Copy of the exception of abap-util/technical-api |
+| Facade | `zabapdoc_cl_adoc_docx` | `fill( )`, `create( )`, `read( )` |
+| Package | `zabapdoc_cl_adoc_docx_pkg` | The ZIP, parts, relationships, content types |
+| Template | `zabapdoc_cl_adoc_docx_tpl` | Placeholders, repeating, conditions |
+| Document | `zabapdoc_cl_adoc_docx_doc` | A new document |
+| Reader | `zabapdoc_cl_adoc_docx_reader` | Text, tables, placeholders, properties |
+| Context | `zabapdoc_cl_adoc_docx_context` | Copy of the context class of abap-util/technical-api |
+| Exception | `zabapdoc_cx_adoc_docx_error` | Copy of the exception of abap-util/technical-api |
 
 A class name has at most 30 characters. The prefix can be swapped as a whole later
 (`npm run rename` checks that every class still lints after the swap) - so build with these.
@@ -40,7 +40,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
    commit to `702`, never commit downported source to `main`.
 2. Never `RETURNING` together with `EXPORTING` or `CHANGING` in one method.
 3. **No SAP API in the classes.** Everything system-specific goes through
-   `zabaputil_cl_util_docx_context` (`zip_pack`, `zip_unpack`, `zip_get`, the XML reader, the
+   `zabapdoc_cl_adoc_docx_context` (`zip_pack`, `zip_unpack`, `zip_get`, the XML reader, the
    conversions, the user's formats). A method it lacks is added in technical-api first, with
    its test there, and then taken over.
 4. **No dependency.** abapGit installs this repository alone.
@@ -66,8 +66,8 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
   transpiled unit tests as `main` ships and after the downport, the push of the downport to the
   branch `702`, the lint of `702`. Every action pinned to a commit sha with the tag as a
   comment.
-- [x] **0.3 The context class.** Take over `zabaputil_cl_util_docx_context` and
-  `zabaputil_cx_util_docx_error` as copies from abap-util/technical-api, trimmed to the methods
+- [x] **0.3 The context class.** Take over `zabapdoc_cl_adoc_docx_context` and
+  `zabapdoc_cx_adoc_docx_error` as copies from abap-util/technical-api, trimmed to the methods
   the classes here name - with `.github/scripts/vendor-context.mjs`, `.github/abap-util.json`
   and the workflow `sync` as in abap-pdf. The copies are never edited here.
 - [x] **0.4 `LICENSES-THIRD-PARTY.txt`.** The notice and licence of technical-api for the copies.
@@ -84,7 +84,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
 
 ## 1 - The package
 
-- [x] **1.1 `zabaputil_cl_util_docx_pkg=>load( xstring )`** opens the ZIP: `parts( )` lists the
+- [x] **1.1 `zabapdoc_cl_adoc_docx_pkg=>load( xstring )`** opens the ZIP: `parts( )` lists the
   parts with their content type, `get( name )` returns the bytes of one, `rels( name )` the
   relationships of a part (id, type, target, external or not).
 - [x] **1.2 Changing.** `set( name content )`, `add( name content content_type )`,
@@ -115,7 +115,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
   not touched. Proofing marks between the pieces are dropped.
   *Done when:* the split placeholder of 0.6 is found as one, and a paragraph without a
   placeholder is byte for byte what it was.
-- [x] **3.2 `{NAME}`.** `zabaputil_cl_util_docx=>fill( template data )` with `data` a structure
+- [x] **3.2 `{NAME}`.** `zabapdoc_cl_adoc_docx=>fill( template data )` with `data` a structure
   or an object: every `{NAME}` in the body, in headers, footers, footnotes and text boxes is
   replaced by the value of the component, escaped for XML. A line break in the value becomes a
   line break of the document. A name with a dash reaches a component of a nested structure
@@ -153,7 +153,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
 
 ## 5 - Read
 
-- [x] **5.1 `zabaputil_cl_util_docx=>read( xstring )`** returns the reader. `paragraphs( )`: the
+- [x] **5.1 `zabapdoc_cl_adoc_docx=>read( xstring )`** returns the reader. `paragraphs( )`: the
   text of every paragraph of the body in order, with the name of its style. `text( )`: all of
   it as one string with line feeds.
 - [x] **5.2 `tables( )`**: every table as rows of cells of text; merged cells give their text
@@ -166,7 +166,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
 
 ## 6 - Create
 
-- [x] **6.1 `zabaputil_cl_util_docx=>create( )`** returns `zabaputil_cl_util_docx_doc`; its
+- [x] **6.1 `zabapdoc_cl_adoc_docx=>create( )`** returns `zabapdoc_cl_adoc_docx_doc`; its
   `render( )` returns a valid, empty document with the page size A4 and the styles `Normal`,
   `Heading 1` to `Heading 3`, `Title` and a table style - all defined in the document itself,
   with a font every system has a substitute for.
@@ -188,5 +188,5 @@ test expects.
 
 - [x] **7.1 README.** Replace the plan by the documentation of what exists: fill, create, read,
   the placeholders, what is kept and what is not supported.
-- [x] **7.2 A sample.** `zabaputil_cl_util_docx_demo`: a template built by the classes
+- [x] **7.2 A sample.** `zabapdoc_cl_adoc_docx_demo`: a template built by the classes
   themselves, its data, and the filled document - to try the library without a file.

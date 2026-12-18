@@ -3,9 +3,9 @@
  <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">
   <asx:values>
    <VSEOCLASS>
-    <CLSNAME>ZABAPUTIL_CL_UTIL_DOCX</CLSNAME>
+    <CLSNAME>ZABAPDOC_CL_ADOC_DOCX_TPL</CLSNAME>
     <LANGU>E</LANGU>
-    <DESCRIPT>docx - fill, create and read Word documents</DESCRIPT>
+    <DESCRIPT>docx - fill a template</DESCRIPT>
     <STATE>1</STATE>
     <CLSCCINCL>X</CLSCCINCL>
     <FIXPT>X</FIXPT>

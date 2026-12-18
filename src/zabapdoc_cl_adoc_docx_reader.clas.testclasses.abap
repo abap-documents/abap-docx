@@ -47,7 +47,7 @@ CLASS ltcl_files IMPLEMENTATION.
     DATA(lv_base64) = docx_base64( name ).
     cl_abap_unit_assert=>assert_not_initial( act = lv_base64
                                              msg = |no document { name } in test/| ).
-    result = zabaputil_cl_util_docx_context=>conv_decode_x_base64( lv_base64 ).
+    result = zabapdoc_cl_adoc_docx_context=>conv_decode_x_base64( lv_base64 ).
 
   ENDMETHOD.
 
@@ -62,7 +62,7 @@ CLASS ltcl_files IMPLEMENTATION.
 
   METHOD word.
 
-    result = zabaputil_cl_util_docx_context=>conv_decode_x_base64( word_base64( name ) ).
+    result = zabapdoc_cl_adoc_docx_context=>conv_decode_x_base64( word_base64( name ) ).
 
   ENDMETHOD.
 
@@ -258,11 +258,11 @@ CLASS ltcl_paragraphs IMPLEMENTATION.
 
   METHOD paragraphs.
 
-    DATA(lt_paragraph) = zabaputil_cl_util_docx_reader=>load( ltcl_files=>docx( `read` ) )->paragraphs( ).
+    DATA(lt_paragraph) = zabapdoc_cl_adoc_docx_reader=>load( ltcl_files=>docx( `read` ) )->paragraphs( ).
 
     " the paragraphs of the body; the text box, the table and the paragraph in it are none
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabaputil_cl_util_docx_reader=>ty_t_paragraph(
+        exp = VALUE zabapdoc_cl_adoc_docx_reader=>ty_t_paragraph(
                   ( text = `Delivery note`                                  style = `Title` )
                   ( text = `ACME GmbH`                                      style = `heading 1` )
                   ( text = |Name:\tExample AG\nMain Street 1 & 2|         style = `Normal` )
@@ -277,14 +277,14 @@ CLASS ltcl_paragraphs IMPLEMENTATION.
 
     cl_abap_unit_assert=>assert_equals(
         exp = |Delivery note\nACME GmbH\nName:\tExample AG\nMain Street 1 & 2\nSee the site.\nRegards\n|
-        act = zabaputil_cl_util_docx_reader=>load( ltcl_files=>docx( `read` ) )->text( ) ).
+        act = zabapdoc_cl_adoc_docx_reader=>load( ltcl_files=>docx( `read` ) )->text( ) ).
 
   ENDMETHOD.
 
   METHOD default_style.
 
     " a paragraph without a style has the default paragraph style
-    DATA(lt_paragraph) = zabaputil_cl_util_docx_reader=>load( ltcl_files=>docx( `read` ) )->paragraphs( ).
+    DATA(lt_paragraph) = zabapdoc_cl_adoc_docx_reader=>load( ltcl_files=>docx( `read` ) )->paragraphs( ).
     cl_abap_unit_assert=>assert_equals( exp = `Normal`
                                         act = lt_paragraph[ 3 ]-style ).
 
@@ -294,20 +294,20 @@ CLASS ltcl_paragraphs IMPLEMENTATION.
 
     " no styles.xml: no name of a style
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabaputil_cl_util_docx_reader=>ty_t_paragraph( ( text = `Dear {NAME},` )
+        exp = VALUE zabapdoc_cl_adoc_docx_reader=>ty_t_paragraph( ( text = `Dear {NAME},` )
                                                                    ( text = `Thank you for your order.` ) )
-        act = zabaputil_cl_util_docx_reader=>load( ltcl_files=>docx( `placeholder` ) )->paragraphs( ) ).
+        act = zabapdoc_cl_adoc_docx_reader=>load( ltcl_files=>docx( `placeholder` ) )->paragraphs( ) ).
 
   ENDMETHOD.
 
   METHOD no_document.
 
     TRY.
-        zabaputil_cl_util_docx_reader=>load( zabaputil_cl_util_docx_context=>zip_pack( VALUE #(
+        zabapdoc_cl_adoc_docx_reader=>load( zabapdoc_cl_adoc_docx_context=>zip_pack( VALUE #(
             ( name    = `[Content_Types].xml`
-              content = zabaputil_cl_util_docx_context=>conv_get_xstring_by_string( `<Types/>` ) ) ) ) ).
+              content = zabapdoc_cl_adoc_docx_context=>conv_get_xstring_by_string( `<Types/>` ) ) ) ) ).
         cl_abap_unit_assert=>fail( `no exception for a package without a main document` ).
-      CATCH zabaputil_cx_util_docx_error INTO DATA(lx).
+      CATCH zabapdoc_cx_adoc_docx_error INTO DATA(lx).
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*main document*` ).
     ENDTRY.
@@ -321,7 +321,7 @@ CLASS ltcl_paragraphs IMPLEMENTATION.
     IF NOT line_exists( lt_name[ table_line = `read` ] ).
       RETURN.
     ENDIF.
-    DATA(lt_paragraph) = zabaputil_cl_util_docx_reader=>load( ltcl_files=>word( `read` ) )->paragraphs( ).
+    DATA(lt_paragraph) = zabapdoc_cl_adoc_docx_reader=>load( ltcl_files=>word( `read` ) )->paragraphs( ).
     cl_abap_unit_assert=>assert_equals( exp = `Title`
                                         act = lt_paragraph[ 1 ]-style ).
 
@@ -347,17 +347,17 @@ CLASS ltcl_tables IMPLEMENTATION.
   METHOD merged_cells.
 
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabaputil_cl_util_docx_reader=>ty_t_tables(
+        exp = VALUE zabapdoc_cl_adoc_docx_reader=>ty_t_tables(
                   ( VALUE #( ( VALUE #( ( `Item and material` ) ( `` ) ( `Quantity` ) ) )
                              ( VALUE #( ( `10` ) ( `A-100` ) ( `3` ) ) )
                              ( VALUE #( ( `` ) ( `B-200` ) ( |7\npieces| ) ) ) ) ) )
-        act = zabaputil_cl_util_docx_reader=>load( ltcl_files=>docx( `read` ) )->tables( ) ).
+        act = zabapdoc_cl_adoc_docx_reader=>load( ltcl_files=>docx( `read` ) )->tables( ) ).
 
   ENDMETHOD.
 
   METHOD none.
 
-    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_docx_reader=>load( ltcl_files=>docx( `placeholder` ) )->tables( ) ).
+    cl_abap_unit_assert=>assert_initial( zabapdoc_cl_adoc_docx_reader=>load( ltcl_files=>docx( `placeholder` ) )->tables( ) ).
 
   ENDMETHOD.
 
@@ -375,16 +375,16 @@ CLASS ltcl_tables IMPLEMENTATION.
            END OF ty_s_data.
 
     " what fill( ) wrote is read back as it was meant
-    DATA(lv_docx) = zabaputil_cl_util_docx=>fill(
+    DATA(lv_docx) = zabapdoc_cl_adoc_docx=>fill(
                         template = ltcl_files=>docx( `table-row` )
                         data     = VALUE ty_s_data( number  = `1`
                                                     t_items = VALUE #( ( posnr = `10` matnr = `A-100` menge = `3` ) ) ) ).
 
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabaputil_cl_util_docx_reader=>ty_t_tables(
+        exp = VALUE zabapdoc_cl_adoc_docx_reader=>ty_t_tables(
                   ( VALUE #( ( VALUE #( ( `Item` ) ( `Material` ) ( `Quantity` ) ) )
                              ( VALUE #( ( `10` ) ( `A-100` ) ( `3` ) ) ) ) ) )
-        act = zabaputil_cl_util_docx=>read( lv_docx )->tables( ) ).
+        act = zabapdoc_cl_adoc_docx=>read( lv_docx )->tables( ) ).
 
   ENDMETHOD.
 
@@ -411,8 +411,8 @@ CLASS ltcl_placeholders IMPLEMENTATION.
 
     " the placeholder of split.docx stands in three runs: it is found as one
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabaputil_cl_util_docx_reader=>ty_t_placeholder( ( name = `NAME` kind = `value` ) )
-        act = zabaputil_cl_util_docx_reader=>load( ltcl_files=>docx( `split` ) )->placeholders( ) ).
+        exp = VALUE zabapdoc_cl_adoc_docx_reader=>ty_t_placeholder( ( name = `NAME` kind = `value` ) )
+        act = zabapdoc_cl_adoc_docx_reader=>load( ltcl_files=>docx( `split` ) )->placeholders( ) ).
 
   ENDMETHOD.
 
@@ -420,23 +420,23 @@ CLASS ltcl_placeholders IMPLEMENTATION.
 
     " body, footnote, header and footer; the text box is in the body
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabaputil_cl_util_docx_reader=>ty_t_placeholder( ( name = `NUMBER`        kind = `value` )
+        exp = VALUE zabapdoc_cl_adoc_docx_reader=>ty_t_placeholder( ( name = `NUMBER`        kind = `value` )
                                                                      ( name = `CUSTOMER-NAME` kind = `value` )
                                                                      ( name = `NAME`          kind = `value` )
                                                                      ( name = `NOTE`          kind = `value` )
                                                                      ( name = `ADDRESS`       kind = `value` ) )
-        act = zabaputil_cl_util_docx_reader=>load( ltcl_files=>docx( `values` ) )->placeholders( ) ).
+        act = zabapdoc_cl_adoc_docx_reader=>load( ltcl_files=>docx( `values` ) )->placeholders( ) ).
 
   ENDMETHOD.
 
   METHOD repeat_and_images.
 
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabaputil_cl_util_docx_reader=>ty_t_placeholder( ( name = `LOGO`    kind = `image` )
+        exp = VALUE zabapdoc_cl_adoc_docx_reader=>ty_t_placeholder( ( name = `LOGO`    kind = `image` )
                                                                      ( name = `T_ITEMS` kind = `repeat` )
                                                                      ( name = `MATNR`   kind = `value` table = `T_ITEMS` )
                                                                      ( name = `IMAGE`   kind = `image` table = `T_ITEMS` ) )
-        act = zabaputil_cl_util_docx_reader=>load( ltcl_files=>docx( `image` ) )->placeholders( ) ).
+        act = zabapdoc_cl_adoc_docx_reader=>load( ltcl_files=>docx( `image` ) )->placeholders( ) ).
 
   ENDMETHOD.
 
@@ -453,13 +453,13 @@ CLASS ltcl_placeholders IMPLEMENTATION.
                 && `<w:p><w:r><w:t>{!T_SERIALS}none{/T_SERIALS}{#T_SERIALS}{SERNR}{/T_SERIALS}{MATNR}{/T_ITEMS}</w:t></w:r></w:p>`
                 && `<w:p><w:r><w:t>{MATNR} {/X}</w:t></w:r></w:p>`
                 && `</w:body></w:document>`.
-    DATA(lv_docx) = zabaputil_cl_util_docx_context=>zip_pack( VALUE #(
-        ( name = `[Content_Types].xml` content = zabaputil_cl_util_docx_context=>conv_get_xstring_by_string( lv_ct ) )
-        ( name = `_rels/.rels`         content = zabaputil_cl_util_docx_context=>conv_get_xstring_by_string( lv_rels ) )
-        ( name = `word/document.xml`   content = zabaputil_cl_util_docx_context=>conv_get_xstring_by_string( lv_doc ) ) ) ).
+    DATA(lv_docx) = zabapdoc_cl_adoc_docx_context=>zip_pack( VALUE #(
+        ( name = `[Content_Types].xml` content = zabapdoc_cl_adoc_docx_context=>conv_get_xstring_by_string( lv_ct ) )
+        ( name = `_rels/.rels`         content = zabapdoc_cl_adoc_docx_context=>conv_get_xstring_by_string( lv_rels ) )
+        ( name = `word/document.xml`   content = zabapdoc_cl_adoc_docx_context=>conv_get_xstring_by_string( lv_doc ) ) ) ).
 
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabaputil_cl_util_docx_reader=>ty_t_placeholder(
+        exp = VALUE zabapdoc_cl_adoc_docx_reader=>ty_t_placeholder(
                   ( name = `NOTE`      kind = `condition` )
                   ( name = `NOTE`      kind = `value` )
                   ( name = `DATE`      kind = `value` format = `date` )
@@ -470,13 +470,13 @@ CLASS ltcl_placeholders IMPLEMENTATION.
                   ( name = `T_SERIALS` kind = `repeat` table = `T_ITEMS` )
                   ( name = `SERNR`     kind = `value` table = `T_SERIALS` )
                   ( name = `MATNR`     kind = `value` ) )
-        act = zabaputil_cl_util_docx=>read( lv_docx )->placeholders( ) ).
+        act = zabapdoc_cl_adoc_docx=>read( lv_docx )->placeholders( ) ).
 
   ENDMETHOD.
 
   METHOD none.
 
-    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_docx_reader=>load( ltcl_files=>docx( `read` ) )->placeholders( ) ).
+    cl_abap_unit_assert=>assert_initial( zabapdoc_cl_adoc_docx_reader=>load( ltcl_files=>docx( `read` ) )->placeholders( ) ).
 
   ENDMETHOD.
 
@@ -491,7 +491,7 @@ CLASS ltcl_properties DEFINITION FINAL
     "! The properties the tests set
     CLASS-METHODS sample
       RETURNING
-        VALUE(result) TYPE zabaputil_cl_util_docx_reader=>ty_s_properties.
+        VALUE(result) TYPE zabapdoc_cl_adoc_docx_reader=>ty_s_properties.
 
   PRIVATE SECTION.
 
@@ -519,34 +519,34 @@ CLASS ltcl_properties IMPLEMENTATION.
   METHOD read.
 
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabaputil_cl_util_docx_reader=>ty_s_properties( title   = `Delivery note`
+        exp = VALUE zabapdoc_cl_adoc_docx_reader=>ty_s_properties( title   = `Delivery note`
                                                                     author  = `Example AG`
                                                                     created = `20261102081500`
                                                                     changed = `20261201163045` )
-        act = zabaputil_cl_util_docx_reader=>load( ltcl_files=>docx( `read` ) )->properties( ) ).
+        act = zabapdoc_cl_adoc_docx_reader=>load( ltcl_files=>docx( `read` ) )->properties( ) ).
 
   ENDMETHOD.
 
   METHOD none.
 
-    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_docx_reader=>load( ltcl_files=>docx( `placeholder` ) )->properties( ) ).
+    cl_abap_unit_assert=>assert_initial( zabapdoc_cl_adoc_docx_reader=>load( ltcl_files=>docx( `placeholder` ) )->properties( ) ).
 
   ENDMETHOD.
 
   METHOD set_new_part.
 
     " a document without core properties: the part, its type and its relationship are made
-    DATA(lv_docx) = zabaputil_cl_util_docx=>set_properties( docx       = ltcl_files=>docx( `placeholder` )
+    DATA(lv_docx) = zabapdoc_cl_adoc_docx=>set_properties( docx       = ltcl_files=>docx( `placeholder` )
                                                             properties = sample( ) ).
 
     cl_abap_unit_assert=>assert_equals( exp = sample( )
-                                        act = zabaputil_cl_util_docx=>read( lv_docx )->properties( ) ).
-    DATA(lo_pkg) = zabaputil_cl_util_docx_pkg=>load( lv_docx ).
+                                        act = zabapdoc_cl_adoc_docx=>read( lv_docx )->properties( ) ).
+    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( lv_docx ).
     DATA(lt_part) = lo_pkg->parts( ).
-    cl_abap_unit_assert=>assert_equals( exp = zabaputil_cl_util_docx_reader=>cs_core-content_type
+    cl_abap_unit_assert=>assert_equals( exp = zabapdoc_cl_adoc_docx_reader=>cs_core-content_type
                                         act = lt_part[ name = `docProps/core.xml` ]-content_type ).
     cl_abap_unit_assert=>assert_equals( exp = `docProps/core.xml`
-                                        act = zabaputil_cl_util_docx_reader=>core_part( lo_pkg ) ).
+                                        act = zabapdoc_cl_adoc_docx_reader=>core_part( lo_pkg ) ).
     cl_abap_unit_assert=>assert_char_cp(
         act = lo_pkg->get_text( `docProps/core.xml` )
         exp = `*<dc:title xmlns:dc="http://purl.org/dc/elements/1.1/">Order confirmation</dc:title>*`
@@ -556,14 +556,14 @@ CLASS ltcl_properties IMPLEMENTATION.
 
   METHOD set_replaces.
 
-    DATA(lv_docx) = zabaputil_cl_util_docx=>set_properties( docx       = ltcl_files=>docx( `read` )
+    DATA(lv_docx) = zabapdoc_cl_adoc_docx=>set_properties( docx       = ltcl_files=>docx( `read` )
                                                             properties = sample( ) ).
 
     cl_abap_unit_assert=>assert_equals( exp = sample( )
-                                        act = zabaputil_cl_util_docx=>read( lv_docx )->properties( ) ).
+                                        act = zabapdoc_cl_adoc_docx=>read( lv_docx )->properties( ) ).
     " the elements of the part are changed in place
     cl_abap_unit_assert=>assert_char_cp(
-        act = zabaputil_cl_util_docx_pkg=>load( lv_docx )->get_text( `docProps/core.xml` )
+        act = zabapdoc_cl_adoc_docx_pkg=>load( lv_docx )->get_text( `docProps/core.xml` )
         exp = `*<dc:title>Order confirmation</dc:title><dc:creator>ACME GmbH</dc:creator>`
            && `<dcterms:created xsi:type="dcterms:W3CDTF">2027-01-04T09:00:00Z</dcterms:created>*` ).
 
@@ -572,25 +572,25 @@ CLASS ltcl_properties IMPLEMENTATION.
   METHOD set_keeps_others.
 
     " only the title: the rest stays as it was
-    DATA(lv_docx) = zabaputil_cl_util_docx=>set_properties( docx       = ltcl_files=>docx( `read` )
+    DATA(lv_docx) = zabapdoc_cl_adoc_docx=>set_properties( docx       = ltcl_files=>docx( `read` )
                                                             properties = VALUE #( title = `New title` ) ).
 
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabaputil_cl_util_docx_reader=>ty_s_properties( title   = `New title`
+        exp = VALUE zabapdoc_cl_adoc_docx_reader=>ty_s_properties( title   = `New title`
                                                                     author  = `Example AG`
                                                                     created = `20261102081500`
                                                                     changed = `20261201163045` )
-        act = zabaputil_cl_util_docx=>read( lv_docx )->properties( ) ).
+        act = zabapdoc_cl_adoc_docx=>read( lv_docx )->properties( ) ).
 
   ENDMETHOD.
 
   METHOD set_escapes.
 
-    DATA(lv_docx) = zabaputil_cl_util_docx=>set_properties( docx       = ltcl_files=>docx( `read` )
+    DATA(lv_docx) = zabapdoc_cl_adoc_docx=>set_properties( docx       = ltcl_files=>docx( `read` )
                                                             properties = VALUE #( author = `Smith & Sons <Ltd>` ) ).
 
     cl_abap_unit_assert=>assert_equals( exp = `Smith & Sons <Ltd>`
-                                        act = zabaputil_cl_util_docx=>read( lv_docx )->properties( )-author ).
+                                        act = zabapdoc_cl_adoc_docx=>read( lv_docx )->properties( )-author ).
 
   ENDMETHOD.
 
@@ -632,12 +632,12 @@ CLASS ltcl_output IMPLEMENTATION.
 
     DATA(ls_sample) = ltcl_properties=>sample( ).
     INSERT VALUE #( name       = `reader-properties-new`
-                    docx       = zabaputil_cl_util_docx=>set_properties( docx       = ltcl_files=>docx( `placeholder` )
+                    docx       = zabapdoc_cl_adoc_docx=>set_properties( docx       = ltcl_files=>docx( `placeholder` )
                                                                          properties = ls_sample )
                     text       = VALUE #( ( `Dear {NAME},` ) ( `Thank you for your order.` ) )
                     properties = VALUE #( ( |title={ ls_sample-title }| ) ( |author={ ls_sample-author }| ) ) ) INTO TABLE result.
     INSERT VALUE #( name       = `reader-properties-set`
-                    docx       = zabaputil_cl_util_docx=>set_properties( docx       = ltcl_files=>docx( `read` )
+                    docx       = zabapdoc_cl_adoc_docx=>set_properties( docx       = ltcl_files=>docx( `read` )
                                                                          properties = VALUE #( author = `Smith & Sons <Ltd>` ) )
                     original   = ltcl_files=>docx( `read` )
                     properties = VALUE #( ( `title=Delivery note` ) ( `author=Smith & Sons <Ltd>` ) ) ) INTO TABLE result.
@@ -647,7 +647,7 @@ CLASS ltcl_output IMPLEMENTATION.
   METHOD every_document_reads.
 
     LOOP AT documents( ) INTO DATA(ls_document).
-      cl_abap_unit_assert=>assert_not_initial( act = zabaputil_cl_util_docx=>read( ls_document-docx )->properties( )-title
+      cl_abap_unit_assert=>assert_not_initial( act = zabapdoc_cl_adoc_docx=>read( ls_document-docx )->properties( )-title
                                                msg = ls_document-name ).
     ENDLOOP.
 

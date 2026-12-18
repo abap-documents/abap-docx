@@ -1,4 +1,4 @@
-CLASS zabaputil_cl_util_docx_context DEFINITION
+CLASS zabapdoc_cl_adoc_docx_context DEFINITION
   PUBLIC
   CREATE PUBLIC.
 
@@ -930,7 +930,7 @@ CLASS zabaputil_cl_util_docx_context DEFINITION
     CLASS-DATA gv_check_cloud_cached TYPE abap_bool.
 
     " Guards uuid_get_c32 against re-entering itself through the exception it
-    " raises (zabaputil_cx_util_docx_error reads a uuid for its full report).
+    " raises (zabapdoc_cx_adoc_docx_error reads a uuid for its full report).
     CLASS-DATA gv_uuid_failed TYPE abap_bool.
 
     CLASS-METHODS check_msg_container
@@ -986,7 +986,7 @@ CLASS zabaputil_cl_util_docx_context DEFINITION
 
 ENDCLASS.
 
-CLASS zabaputil_cl_util_docx_context IMPLEMENTATION.
+CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
 
   METHOD class_constructor.
 
@@ -1071,7 +1071,7 @@ CLASS zabaputil_cl_util_docx_context IMPLEMENTATION.
     TRY.
         sdescr ?= type.
       CATCH cx_sy_move_cast_error INTO DATA(lx_cast).
-        RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+        RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
           EXPORTING
             val      = |Include type '{ type->absolute_name }' is not a structure|
             previous = lx_cast.
@@ -1087,7 +1087,7 @@ CLASS zabaputil_cl_util_docx_context IMPLEMENTATION.
     " readable error instead of a stack-overflow dump. 16 nested include
     " levels is far beyond any real DDIC structure
     IF depth > 16.
-      RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+      RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
         EXPORTING
           val = `RTTI_INCLUDE_RECURSION - include expansion exceeded 16 levels (cyclic include?)`.
     ENDIF.
@@ -1125,7 +1125,7 @@ CLASS zabaputil_cl_util_docx_context IMPLEMENTATION.
                                                  EXCEPTIONS reference_is_initial = 1
                                                             OTHERS               = 2 ).
     IF sy-subrc <> 0.
-      RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+      RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
         EXPORTING
           val = `RTTI_REFERENCE_IS_INITIAL`.
     ENDIF.
@@ -1153,7 +1153,7 @@ CLASS zabaputil_cl_util_docx_context IMPLEMENTATION.
                                                EXCEPTIONS reference_is_initial = 1
                                                           OTHERS               = 2 ).
       IF sy-subrc <> 0.
-        RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+        RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
           EXPORTING
             val = `RTTI_REFERENCE_IS_INITIAL`.
       ENDIF.
@@ -1172,7 +1172,7 @@ CLASS zabaputil_cl_util_docx_context IMPLEMENTATION.
             lo_struct ?= lo_type.
         ENDCASE.
       CATCH cx_sy_move_cast_error INTO DATA(lx_cast).
-        RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+        RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
           EXPORTING
             val      = `RTTI_GET_T_ATTRI_BY_ANY: val is no structure and no table of structures`
             previous = lx_cast.
@@ -1211,7 +1211,7 @@ CLASS zabaputil_cl_util_docx_context IMPLEMENTATION.
                                               secs  = seconds ).
       CATCH cx_root INTO DATA(lx_root).
         " what the class raises for a time stamp that is none
-        RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+        RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
           EXPORTING
             previous = lx_root.
     ENDTRY.
@@ -1419,7 +1419,7 @@ CLASS zabaputil_cl_util_docx_context IMPLEMENTATION.
                                      secs  = seconds ).
       CATCH cx_root INTO DATA(lx_root).
         " what the class raises for a time stamp that is none
-        RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+        RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
           EXPORTING
             previous = lx_root.
     ENDTRY.
@@ -2194,7 +2194,7 @@ CLASS zabaputil_cl_util_docx_context IMPLEMENTATION.
                                    IMPORTING result   = result
                                              invalid  = lv_invalid ).
     IF lv_invalid = abap_true.
-      RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+      RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
         EXPORTING
           val = `INVALID_UTF8 - the bytes are no valid UTF-8`.
     ENDIF.
@@ -2245,7 +2245,7 @@ CLASS zabaputil_cl_util_docx_context IMPLEMENTATION.
             buffer = result.
 
       CATCH cx_root.
-        RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+        RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
           EXPORTING
             val      = |UNSUPPORTED_CODEPAGE_API - neither CL_ABAP_CONV_CODEPAGE | &&
                        |nor CL_ABAP_CONV_OUT_CE could convert here|
@@ -2280,7 +2280,7 @@ CLASS zabaputil_cl_util_docx_context IMPLEMENTATION.
                 error_message = 1
                 OTHERS        = 2.
             IF sy-subrc <> 0.
-              RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+              RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
                 EXPORTING
                   val = `GUID_CREATE_FAILED`.
             ENDIF.
@@ -2294,7 +2294,7 @@ CLASS zabaputil_cl_util_docx_context IMPLEMENTATION.
         " consumer's single top-level catch can turn it into a handled error.
         " ASSERT would raise the uncatchable ASSERTION_FAILED and bypass that
         " catch (short dump instead of a handled error response).
-        " zabaputil_cx_util_docx_error reads a uuid when it renders its full report,
+        " zabapdoc_cx_adoc_docx_error reads a uuid when it renders its full report,
         " so a renderer running while the raise below is on its way would
         " re-enter this method. gv_uuid_failed makes that nested call return an
         " empty UUID instead of raising again.
@@ -2303,7 +2303,7 @@ CLASS zabaputil_cl_util_docx_context IMPLEMENTATION.
         ENDIF.
         gv_uuid_failed = abap_true.
         TRY.
-            RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+            RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
               EXPORTING
                 val = lx_uuid.
           CLEANUP.
@@ -2899,7 +2899,7 @@ CLASS zabaputil_cl_util_docx_context IMPLEMENTATION.
             zip = result.
 
       CATCH cx_root INTO DATA(x).
-        RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error EXPORTING val = x.
+        RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error EXPORTING val = x.
     ENDTRY.
 
   ENDMETHOD.
@@ -2920,7 +2920,7 @@ CLASS zabaputil_cl_util_docx_context IMPLEMENTATION.
     " on every runtime: what the ZIP class does with other bytes differs,
     " and the transpiled one takes them without a word
     IF xstrlen( val ) < 4 OR val(2) <> lc_signature.
-      RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+      RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
         EXPORTING
           val = `ZIP_PARSE_ERROR - the data is no ZIP archive`.
     ENDIF.
@@ -2964,7 +2964,7 @@ CLASS zabaputil_cl_util_docx_context IMPLEMENTATION.
         ENDIF.
 
       CATCH cx_root INTO DATA(x).
-        RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+        RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
           EXPORTING
             val      = `ZIP_PARSE_ERROR - the ZIP archive cannot be read`
             previous = x.
@@ -2973,7 +2973,7 @@ CLASS zabaputil_cl_util_docx_context IMPLEMENTATION.
     " raised behind the TRY: in it, the handler above would wrap it again
     IF lv_error IS NOT INITIAL.
       CLEAR result.
-      RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+      RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
         EXPORTING
           val = lv_error.
     ENDIF.
@@ -3124,7 +3124,7 @@ CLASS zabaputil_cl_util_docx_context IMPLEMENTATION.
     ENDLOOP.
     TRY.
         result = conv_get_string_by_xstring( CONV xstring( lv_hex ) ).
-      CATCH zabaputil_cx_util_docx_error.
+      CATCH zabapdoc_cx_adoc_docx_error.
         " no codepage API: the reference stays as it is written
         CLEAR result.
     ENDTRY.
@@ -3148,7 +3148,7 @@ CLASS zabaputil_cl_util_docx_context IMPLEMENTATION.
           gv_xml_escape_controls = conv_get_string_by_xstring(
               CONV xstring( `000102030405060708` && `0B0C` && `0E0F101112131415161718191A1B1C1D1E1F`
                             && `EFBFBE` && `EFBFBF` ) ).
-        CATCH zabaputil_cx_util_docx_error.
+        CATCH zabapdoc_cx_adoc_docx_error.
           " No codepage API here (UNSUPPORTED_CODEPAGE_API). Degrade instead of
           " failing: the set stays empty, the CA scan below then matches no
           " control character and the drop loop never runs, while `&`, `<`, `>`,
@@ -3695,7 +3695,7 @@ CLASS zabaputil_cl_util_docx_context IMPLEMENTATION.
         invalid = abap_true.
 
       CATCH cx_root.
-        RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+        RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
           EXPORTING
             val      = |UNSUPPORTED_CODEPAGE_API - neither CL_ABAP_CONV_CODEPAGE | &&
                        |nor CL_ABAP_CONV_IN_CE could convert here|
@@ -3762,7 +3762,7 @@ CLASS zabaputil_cl_util_docx_context IMPLEMENTATION.
     DATA(lv_error) = |TIME_GET_STAMPL_BY_ISO: { lv_val } is no point in time of the form YYYY-MM-DDThh:mm:ssZ|.
 
     IF lv_len < 20.
-      RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+      RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
         EXPORTING
           val = lv_error.
     ENDIF.
@@ -3794,7 +3794,7 @@ CLASS zabaputil_cl_util_docx_context IMPLEMENTATION.
         OR lv_digits_time(2) > `23`
         OR lv_digits_time+2(2) > `59`
         OR lv_digits_time+4(2) > `59`.
-      RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+      RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
         EXPORTING
           val = lv_error.
     ENDIF.
@@ -3821,7 +3821,7 @@ CLASS zabaputil_cl_util_docx_context IMPLEMENTATION.
         lv_pos = lv_pos + 1.
       ENDDO.
       IF lv_fraction IS INITIAL.
-        RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+        RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
           EXPORTING
             val = lv_error.
       ENDIF.
@@ -3833,7 +3833,7 @@ CLASS zabaputil_cl_util_docx_context IMPLEMENTATION.
     IF lv_zone = `Z` OR lv_zone = `z`.
       lv_offset = 0.
     ELSEIF lv_zone IS INITIAL.
-      RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+      RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
         EXPORTING
           val = |TIME_GET_STAMPL_BY_ISO: { lv_val } has no time zone - Z or an offset|.
     ELSE.
@@ -3847,7 +3847,7 @@ CLASS zabaputil_cl_util_docx_context IMPLEMENTATION.
       IF ( lv_sign <> `+` AND lv_sign <> `-` )
           OR lv_digits_zone CN `0123456789`
           OR ( strlen( lv_digits_zone ) <> 2 AND strlen( lv_digits_zone ) <> 4 ).
-        RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+        RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
           EXPORTING
             val = lv_error.
       ENDIF.
@@ -3855,7 +3855,7 @@ CLASS zabaputil_cl_util_docx_context IMPLEMENTATION.
         lv_digits_zone = lv_digits_zone && `00`.
       ENDIF.
       IF lv_digits_zone(2) > `23` OR lv_digits_zone+2(2) > `59`.
-        RAISE EXCEPTION TYPE zabaputil_cx_util_docx_error
+        RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
           EXPORTING
             val = lv_error.
       ENDIF.
