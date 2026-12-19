@@ -357,7 +357,7 @@ CLASS ltcl_table IMPLEMENTATION.
 
     DATA(lv_body) = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->table(
                                          data   = items( )
-                                         widths = VALUE #( ( 15 ) ( `40.5` ) ) ) ).
+                                         widths = VALUE #( ( `15` ) ( `40.5` ) ) ) ).
 
     " 15 mm and 40.5 mm; the others share the 160 mm as if no width were given
     cl_abap_unit_assert=>assert_char_cp(
@@ -849,7 +849,7 @@ CLASS ltcl_output IMPLEMENTATION.
     lo_table->heading( `Items` ).
     lo_table->table( data       = ltcl_table=>items( )
                      titles     = VALUE #( ( `Item` ) ( `Material` ) ( `Quantity` ) ( `Date` ) ( `Price` ) )
-                     widths     = VALUE #( ( 20 ) ( 50 ) ( 30 ) ( 30 ) ( 30 ) )
+                     widths     = VALUE #( ( `20` ) ( `50` ) ( `30` ) ( `30` ) ( `30` ) )
                      alignments = VALUE #( ( `center` ) ) ).
     DATA(lt_text) = VALUE string_table( ( `Items` ) ( `| Item | Material | Quantity | Date | Price |` ) ).
     INSERT LINES OF lt_rows INTO TABLE lt_text.

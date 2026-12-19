@@ -44,9 +44,7 @@ CLASS zabapdoc_cl_adoc_docx_demo DEFINITION
     "! @raising zabapdoc_cx_adoc_docx_error | the document cannot be written
     CLASS-METHODS template
       RETURNING
-        VALUE(result) TYPE xstring
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE xstring.
 
     "! Made-up data for the template.
     "! @parameter result | a delivery of ACME GmbH to Example AG, of two items
@@ -59,9 +57,7 @@ CLASS zabapdoc_cl_adoc_docx_demo DEFINITION
     "! @raising zabapdoc_cx_adoc_docx_error | the document cannot be written
     CLASS-METHODS document
       RETURNING
-        VALUE(result) TYPE xstring
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE xstring.
 
   PROTECTED SECTION.
 
@@ -102,7 +98,7 @@ CLASS zabapdoc_cl_adoc_docx_demo IMPLEMENTATION.
                                                   quantity = `{MENGE:quantity:MEINS}`
                                                   amount   = `{NETWR:amount:WAERS}{/T_ITEMS}` ) )
                    titles     = VALUE #( ( `Item` ) ( `Material` ) ( `Quantity` ) ( `Amount` ) )
-                   widths     = VALUE #( ( 20 ) ( 60 ) ( 40 ) ( 40 ) )
+                   widths     = VALUE #( ( `20` ) ( `60` ) ( `40` ) ( `40` ) )
                    alignments = VALUE #( ( `left` ) ( `left` ) ( `right` ) ( `right` ) ) ).
     lo_doc->paragraph( `{?NOTE}<i>Note: {NOTE}</i>{/NOTE}` ).
     lo_doc->paragraph( `Kind regards` ).
