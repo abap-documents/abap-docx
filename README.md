@@ -82,7 +82,7 @@ itself, with the font Arial. Each method returns the document, so that calls can
 | `table( data titles widths alignments )` | Any internal table of flat rows: a column per component, a header row from the titles, widths in millimetres, the values in the user's format by their type |
 | `list( t_text numbered )` | A bulleted or a numbered list |
 | `image( content width height )` | A PNG or a JPEG, its size in millimetres or by its pixels |
-| `header( text )`, `footer( text )` | The header and the footer of every page; `{PAGE}` and `{PAGES}` are the page number and the number of pages |
+| `header( text alignment )`, `footer( text alignment )` | The header and the footer of every page, aligned as a paragraph; `{PAGE}` and `{PAGES}` are the page number and the number of pages |
 
 A text may carry `<b>`, `<i>`, `<u>` and `<br>` - the markup the forms of abap-pdf write. A
 document made here can be the template of `fill( )`: its text may hold placeholders.
