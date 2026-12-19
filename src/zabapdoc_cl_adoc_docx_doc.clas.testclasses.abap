@@ -581,6 +581,7 @@ CLASS ltcl_image DEFINITION FINAL
     METHODS size_by_proportion FOR TESTING.
     METHODS jpeg_size FOR TESTING.
     METHODS no_image FOR TESTING.
+    METHODS size_out_of_range FOR TESTING.
 
 ENDCLASS.
 
@@ -703,6 +704,19 @@ CLASS ltcl_image IMPLEMENTATION.
       CATCH zabapdoc_cx_adoc_docx_error INTO DATA(lx).
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*no PNG and no JPEG*` ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD size_out_of_range.
+
+    " a PNG header whose width does not fit a number of 4 bytes with a sign
+    TRY.
+        zabapdoc_cl_adoc_docx=>create( )->image( CONV xstring( `89504E470D0A1A0A0000000D49484452FFFFFFFF00000003` ) ).
+        cl_abap_unit_assert=>fail( `no exception for a width out of range` ).
+      CATCH zabapdoc_cx_adoc_docx_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
+                                             exp = `*size can be read*` ).
     ENDTRY.
 
   ENDMETHOD.

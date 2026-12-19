@@ -208,7 +208,7 @@ CLASS zabapdoc_cl_adoc_docx_doc DEFINITION
         !width   TYPE i
         !height  TYPE i.
 
-    "! An unsigned number of bytes, the most significant first
+    "! An unsigned number of bytes, the most significant first; 0 when it does not fit an i
     CLASS-METHODS number
       IMPORTING
         !content      TYPE xstring
@@ -536,10 +536,15 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
     DATA lv_byte  TYPE x LENGTH 1.
     DATA lv_value TYPE i.
 
-    " the first of 4 bytes of an image size is never above 127: no overflow
     DO length TIMES.
       DATA(lv_at) = offset + sy-index - 1.
       IF lv_at >= xstrlen( content ).
+        RETURN.
+      ENDIF.
+      " the first of 4 bytes of a valid image size is never above 127; a
+      " number that does not fit an i is no size: 0
+      IF result > 8388607.
+        result = 0.
         RETURN.
       ENDIF.
       lv_byte = content+lv_at(1).
