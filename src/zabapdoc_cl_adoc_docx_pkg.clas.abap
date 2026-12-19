@@ -796,14 +796,10 @@ CLASS zabapdoc_cl_adoc_docx_pkg IMPLEMENTATION.
     ENDIF.
 
     IF ls_root-kind = cs_kind-empty.
-      " <Types .../> becomes <Types ...>element</Types>
+      " <Types .../> becomes <Types ...>element</Types>: the tag without its />
       DATA(lv_open) = substring( val = xml
                                  off = ls_root-offset
                                  len = ls_root-length - 2 ).
-      lv_open = substring( val = lv_open
-                           len = find( val = lv_open
-                                       sub = `/`
-                                       occ = -1 ) ).
       result = substring( val = xml
                           len = ls_root-offset )
             && lv_open && `>` && element && |</{ ls_root-name }>|

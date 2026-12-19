@@ -381,6 +381,7 @@ CLASS ltcl_pkg DEFINITION FINAL
     METHODS add_override FOR TESTING.
     METHODS add_default FOR TESTING.
     METHODS add_twice FOR TESTING.
+    METHODS add_to_empty_root FOR TESTING.
     METHODS add_rel_new FOR TESTING.
     METHODS add_rel_next FOR TESTING.
     METHODS add_rel_no_source FOR TESTING.
@@ -699,6 +700,33 @@ CLASS ltcl_pkg IMPLEMENTATION.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*already*` ).
     ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD add_to_empty_root.
+
+    " [Content_Types].xml and a relationships part may be written as an empty root
+    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( zip( VALUE #(
+        ( name    = `[Content_Types].xml`
+          content = utf8( `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>` ) )
+        ( name    = `_rels/.rels`
+          content = utf8( `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships" />` ) ) ) ) ).
+
+    lo_pkg->add( name         = `word/document.xml`
+                 content      = utf8( `<a/>` )
+                 content_type = c_main ).
+    lo_pkg->add_rel( part   = ``
+                     type   = c_office
+                     target = `word/document.xml` ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">`
+           && `<Override PartName="/word/document.xml" ContentType="` && c_main && `"/></Types>`
+        act = lo_pkg->get_text( zabapdoc_cl_adoc_docx_pkg=>content_types ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships" >`
+           && `<Relationship Id="rId1" Type="` && c_office && `" Target="word/document.xml"/></Relationships>`
+        act = lo_pkg->get_text( `_rels/.rels` ) ).
 
   ENDMETHOD.
 
