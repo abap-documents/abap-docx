@@ -278,7 +278,7 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
     DATA lt_row   TYPE ty_t_row.
     DATA lv_text  TYPE string.
 
-    LOOP AT children( body( ) ) INTO DATA(lv_table) WHERE table_line > 0.
+    LOOP AT children( body( ) ) INTO DATA(lv_table).
       IF mt_node[ lv_table ]-name <> |{ mv_w }tbl|.
         CONTINUE.
       ENDIF.
