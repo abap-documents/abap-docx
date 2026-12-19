@@ -156,7 +156,7 @@ CLASS zabapdoc_cl_adoc_docx IMPLEMENTATION.
     " the element there is: its text replaced
     LOOP AT lt_node INTO DATA(ls_node)
          WHERE ( kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open OR kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-empty ).
-      IF ls_node-name <> |{ lv_prefix }{ local }| OR ( lv_prefix IS INITIAL AND ls_node-name CA `:` ).
+      IF ls_node-name <> |{ lv_prefix }{ local }|.
         CONTINUE.
       ENDIF.
       IF ls_node-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-empty.
