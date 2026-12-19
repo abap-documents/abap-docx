@@ -130,7 +130,8 @@ CLASS zabapdoc_cl_adoc_docx_reader DEFINITION
       RETURNING
         VALUE(result) TYPE ty_t_tables.
 
-    "! The names a template uses, each once, in the order they appear.
+    "! The names a template uses, in the order they appear - each once per
+    "! name, format, kind and table: {NAME} and {NAME:date} are two entries.
     "! @parameter result | name, format, kind and, inside a repeat, the table it belongs to
     "! @raising zabapdoc_cx_adoc_docx_error | a part is no XML that can be read
     METHODS placeholders
