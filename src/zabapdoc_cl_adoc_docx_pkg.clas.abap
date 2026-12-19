@@ -458,7 +458,8 @@ CLASS zabapdoc_cl_adoc_docx_pkg IMPLEMENTATION.
                                 off = ls_tag-offset
                                 len = ls_tag-length ).
       " the local name: a prefix is allowed, though nobody writes one
-      IF ls_tag-name <> `Relationship` AND NOT ls_tag-name CP `*:Relationship`.
+      IF is_named( tag   = ls_tag
+                   local = `Relationship` ) = abap_false.
         CONTINUE.
       ENDIF.
       DATA(ls_rel) = VALUE ty_s_rel( id       = xml_attr( tag  = lv_tag
@@ -526,14 +527,16 @@ CLASS zabapdoc_cl_adoc_docx_pkg IMPLEMENTATION.
       DATA(lv_tag) = substring( val = types
                                 off = ls_tag-offset
                                 len = ls_tag-length ).
-      IF ls_tag-name = `Override` OR ls_tag-name CP `*:Override`.
+      IF is_named( tag   = ls_tag
+                   local = `Override` ) = abap_true.
         IF to_lower( xml_attr( tag  = lv_tag
                                name = `PartName` ) ) = lv_part.
           result = xml_attr( tag  = lv_tag
                              name = `ContentType` ).
           RETURN.
         ENDIF.
-      ELSEIF ( ls_tag-name = `Default` OR ls_tag-name CP `*:Default` ) AND lv_extension IS NOT INITIAL.
+      ELSEIF is_named( tag   = ls_tag
+                       local = `Default` ) = abap_true AND lv_extension IS NOT INITIAL.
         IF to_lower( xml_attr( tag  = lv_tag
                                name = `Extension` ) ) = lv_extension.
           lv_default = xml_attr( tag  = lv_tag
@@ -796,14 +799,10 @@ CLASS zabapdoc_cl_adoc_docx_pkg IMPLEMENTATION.
     ENDIF.
 
     IF ls_root-kind = cs_kind-empty.
-      " <Types .../> becomes <Types ...>element</Types>
+      " <Types .../> becomes <Types ...>element</Types>: the tag without its />
       DATA(lv_open) = substring( val = xml
                                  off = ls_root-offset
                                  len = ls_root-length - 2 ).
-      lv_open = substring( val = lv_open
-                           len = find( val = lv_open
-                                       sub = `/`
-                                       occ = -1 ) ).
       result = substring( val = xml
                           len = ls_root-offset )
             && lv_open && `>` && element && |</{ ls_root-name }>|

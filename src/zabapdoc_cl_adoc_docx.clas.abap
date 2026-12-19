@@ -1,5 +1,6 @@
 "! <p class="shorttext synchronized">docx - fill, create and read Word documents</p>
-"! The facade of the DOCX classes: fill( ) fills a template, read( ) tells
+"! The facade of the DOCX classes: fill( ) fills a template and
+"! fill_with_log( ) tells besides what was not replaced, read( ) tells
 "! what is in a document, set_properties( ) sets its core properties,
 "! create( ) starts a new document without a template.
 CLASS zabapdoc_cl_adoc_docx DEFINITION
@@ -45,7 +46,7 @@ CLASS zabapdoc_cl_adoc_docx DEFINITION
 
     "! Opens a document for reading - see zabapdoc_cl_adoc_docx_reader.
     "! @parameter val    | the DOCX
-    "! @parameter result | the reader: paragraphs( ), text( )
+    "! @parameter result | the reader: paragraphs( ), text( ), tables( ), placeholders( ), properties( )
     "! @raising zabapdoc_cx_adoc_docx_error | the bytes are no package, or it has no main document
     CLASS-METHODS read
       IMPORTING
@@ -155,7 +156,7 @@ CLASS zabapdoc_cl_adoc_docx IMPLEMENTATION.
     " the element there is: its text replaced
     LOOP AT lt_node INTO DATA(ls_node)
          WHERE ( kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open OR kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-empty ).
-      IF ls_node-name <> |{ lv_prefix }{ local }| OR ( lv_prefix IS INITIAL AND ls_node-name CA `:` ).
+      IF ls_node-name <> |{ lv_prefix }{ local }|.
         CONTINUE.
       ENDIF.
       IF ls_node-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-empty.

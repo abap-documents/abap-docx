@@ -1639,7 +1639,6 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
 
     result = xml.
     DATA(lt_node) = nodes( xml ).
-    DATA(lv_p) = |{ prefix }p|.
     DATA(lv_r) = |{ prefix }r|.
     DATA(lv_proof) = |{ prefix }proofErr|.
 
