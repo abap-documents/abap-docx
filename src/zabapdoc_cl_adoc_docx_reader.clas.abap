@@ -107,54 +107,42 @@ CLASS zabapdoc_cl_adoc_docx_reader DEFINITION
       IMPORTING
         val           TYPE xstring
       RETURNING
-        VALUE(result) TYPE REF TO zabapdoc_cl_adoc_docx_reader
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE REF TO zabapdoc_cl_adoc_docx_reader.
 
     "! The paragraphs of the body in their order, with the names of their styles.
     "! @parameter result | text and style of every paragraph
     "! @raising zabapdoc_cx_adoc_docx_error | the main document is no XML that can be read
     METHODS paragraphs
       RETURNING
-        VALUE(result) TYPE ty_t_paragraph
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE ty_t_paragraph.
 
     "! The text of the body: the paragraphs of paragraphs( ), a line feed between two.
     "! @parameter result | the text
     "! @raising zabapdoc_cx_adoc_docx_error | the main document is no XML that can be read
     METHODS text
       RETURNING
-        VALUE(result) TYPE string
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE string.
 
     "! The tables of the body in their order, as rows of cells of text.
     "! @parameter result | every table; a merged cell gives its text once and empty cells for the rest
     "! @raising zabapdoc_cx_adoc_docx_error | the main document is no XML that can be read
     METHODS tables
       RETURNING
-        VALUE(result) TYPE ty_t_tables
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE ty_t_tables.
 
     "! The names a template uses, each once, in the order they appear.
     "! @parameter result | name, format, kind and, inside a repeat, the table it belongs to
     "! @raising zabapdoc_cx_adoc_docx_error | a part is no XML that can be read
     METHODS placeholders
       RETURNING
-        VALUE(result) TYPE ty_t_placeholder
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE ty_t_placeholder.
 
     "! The core properties: title, author, created and changed.
     "! @parameter result | the properties; initial where the document has none or a date cannot be read
     "! @raising zabapdoc_cx_adoc_docx_error | the part of the core properties is no XML that can be read
     METHODS properties
       RETURNING
-        VALUE(result) TYPE ty_s_properties
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE ty_s_properties.
 
     "! The name of the part of the core properties of a package; empty when it has none.
     "! @parameter pkg    | the package
@@ -231,9 +219,7 @@ CLASS zabapdoc_cl_adoc_docx_reader DEFINITION
     "! The paragraph styles of styles.xml; the default one with an empty id
     METHODS styles
       RETURNING
-        VALUE(result) TYPE ty_t_style
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE ty_t_style.
 
 ENDCLASS.
 

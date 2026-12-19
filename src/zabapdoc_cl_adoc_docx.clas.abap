@@ -23,9 +23,7 @@ CLASS zabapdoc_cl_adoc_docx DEFINITION
         !template     TYPE xstring
         !data         TYPE any
       RETURNING
-        VALUE(result) TYPE xstring
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE xstring.
 
     "! Fills a template and tells what was not replaced.
     "! @parameter template | the document with the placeholders
@@ -37,9 +35,7 @@ CLASS zabapdoc_cl_adoc_docx DEFINITION
         !template     TYPE xstring
         !data         TYPE any
       RETURNING
-        VALUE(result) TYPE REF TO zabapdoc_cl_adoc_docx_tpl
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE REF TO zabapdoc_cl_adoc_docx_tpl.
 
     "! A new document without a template - see zabapdoc_cl_adoc_docx_doc.
     "! @parameter result | the document: add its content, then render( )
@@ -55,9 +51,7 @@ CLASS zabapdoc_cl_adoc_docx DEFINITION
       IMPORTING
         val           TYPE xstring
       RETURNING
-        VALUE(result) TYPE REF TO zabapdoc_cl_adoc_docx_reader
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE REF TO zabapdoc_cl_adoc_docx_reader.
 
     "! Sets the core properties of a document: title, author, created and
     "! changed - those that are not initial. The part of the core properties
@@ -71,9 +65,7 @@ CLASS zabapdoc_cl_adoc_docx DEFINITION
         !docx         TYPE xstring
         !properties   TYPE zabapdoc_cl_adoc_docx_reader=>ty_s_properties
       RETURNING
-        VALUE(result) TYPE xstring
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE xstring.
 
   PRIVATE SECTION.
 
@@ -88,9 +80,7 @@ CLASS zabapdoc_cl_adoc_docx DEFINITION
         !text         TYPE string
         !date         TYPE abap_bool DEFAULT abap_false
       RETURNING
-        VALUE(result) TYPE string
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE string.
 
 ENDCLASS.
 

@@ -99,9 +99,7 @@ CLASS zabapdoc_cl_adoc_docx_pkg DEFINITION
       IMPORTING
         val           TYPE xstring
       RETURNING
-        VALUE(result) TYPE REF TO zabapdoc_cl_adoc_docx_pkg
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
 
     "! The parts of the package in the order of the ZIP, [Content_Types].xml not among them.
     "! @parameter result | name and content type of every part
@@ -126,9 +124,7 @@ CLASS zabapdoc_cl_adoc_docx_pkg DEFINITION
       IMPORTING
         !name         TYPE clike
       RETURNING
-        VALUE(result) TYPE xstring
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE xstring.
 
     "! The text of a part of XML, read as UTF-8.
     "! @parameter name   | the name of the part
@@ -138,9 +134,7 @@ CLASS zabapdoc_cl_adoc_docx_pkg DEFINITION
       IMPORTING
         !name         TYPE clike
       RETURNING
-        VALUE(result) TYPE string
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE string.
 
     "! The relationships of a part.
     "! @parameter name   | the name of the part; empty for the relationships of the package
@@ -158,9 +152,7 @@ CLASS zabapdoc_cl_adoc_docx_pkg DEFINITION
     METHODS set
       IMPORTING
         !name    TYPE clike
-        !content TYPE xstring
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        !content TYPE xstring.
 
     "! Replaces the text of a part of XML, written as UTF-8.
     "! @parameter name | the name of the part
@@ -169,9 +161,7 @@ CLASS zabapdoc_cl_adoc_docx_pkg DEFINITION
     METHODS set_text
       IMPORTING
         !name TYPE clike
-        !text TYPE string
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        !text TYPE string.
 
     "! Adds a part.
     "! An Override goes into [Content_Types].xml unless the Default of the
@@ -184,9 +174,7 @@ CLASS zabapdoc_cl_adoc_docx_pkg DEFINITION
       IMPORTING
         !name         TYPE clike
         !content      TYPE xstring
-        !content_type TYPE clike
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        !content_type TYPE clike.
 
     "! Adds a relationship to a part.
     "! The relationships part is created when the part has none.
@@ -203,9 +191,7 @@ CLASS zabapdoc_cl_adoc_docx_pkg DEFINITION
         !target       TYPE clike
         !external     TYPE abap_bool DEFAULT abap_false
       RETURNING
-        VALUE(result) TYPE string
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE string.
 
     "! Removes a part with its relationships.
     "! Its Override, its own relationships part and every relationship of
@@ -214,9 +200,7 @@ CLASS zabapdoc_cl_adoc_docx_pkg DEFINITION
     "! @raising zabapdoc_cx_adoc_docx_error | the package has no such part, or it is [Content_Types].xml
     METHODS remove
       IMPORTING
-        !name TYPE clike
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        !name TYPE clike.
 
     "! The package as a ZIP.
     "! [Content_Types].xml is its first file, the parts follow in the order
@@ -226,9 +210,7 @@ CLASS zabapdoc_cl_adoc_docx_pkg DEFINITION
     "! @raising zabapdoc_cx_adoc_docx_error | the ZIP cannot be written
     METHODS render
       RETURNING
-        VALUE(result) TYPE xstring
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE xstring.
 
     "! The name of the part that holds the relationships of a part.
     "! @parameter name   | the name of the part; empty for the package
@@ -249,9 +231,7 @@ CLASS zabapdoc_cl_adoc_docx_pkg DEFINITION
       IMPORTING
         !xml          TYPE string
       RETURNING
-        VALUE(result) TYPE ty_t_tag
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE ty_t_tag.
 
     "! The tags of an XML text with their place in the tree: for every tag the
     "! index of its counterpart (match) and of the element it stands in
@@ -264,9 +244,7 @@ CLASS zabapdoc_cl_adoc_docx_pkg DEFINITION
       IMPORTING
         !xml          TYPE string
       RETURNING
-        VALUE(result) TYPE ty_t_node
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE ty_t_node.
 
     "! The prefix the root element binds to a namespace, with its colon.
     "! @parameter xml       | the text
@@ -280,9 +258,7 @@ CLASS zabapdoc_cl_adoc_docx_pkg DEFINITION
         !namespace    TYPE string
         !fallback     TYPE string OPTIONAL
       RETURNING
-        VALUE(result) TYPE string
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE string.
 
     "! The value of an attribute of a tag, its references resolved.
     "! @parameter tag    | the tag as written: &lt;w:t xml:space="preserve"&gt;
@@ -345,9 +321,7 @@ CLASS zabapdoc_cl_adoc_docx_pkg DEFINITION
         !xml          TYPE string
         !element      TYPE string
       RETURNING
-        VALUE(result) TYPE string
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE string.
 
     "! True when a tag has the local name: Override and ct:Override for Override
     CLASS-METHODS is_named
@@ -367,9 +341,7 @@ CLASS zabapdoc_cl_adoc_docx_pkg DEFINITION
         !values  TYPE string_table
       EXPORTING
         !result  TYPE string
-        !removed TYPE i
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        !removed TYPE i.
 
     "! The folder of a part with its slash: word/ for word/document.xml
     CLASS-METHODS folder
@@ -392,9 +364,7 @@ CLASS zabapdoc_cl_adoc_docx_pkg DEFINITION
         !xml          TYPE string
         !offset       TYPE i
       RETURNING
-        VALUE(result) TYPE i
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE i.
 
 ENDCLASS.
 

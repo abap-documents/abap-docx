@@ -88,9 +88,7 @@ CLASS zabapdoc_cl_adoc_docx_doc DEFINITION
         !alignment    TYPE clike OPTIONAL
         !style        TYPE clike OPTIONAL
       RETURNING
-        VALUE(result) TYPE REF TO zabapdoc_cl_adoc_docx_doc
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE REF TO zabapdoc_cl_adoc_docx_doc.
 
     "! Adds a heading.
     "! @parameter text   | the text, with the markup of paragraph( )
@@ -129,9 +127,7 @@ CLASS zabapdoc_cl_adoc_docx_doc DEFINITION
         !widths       TYPE ty_t_mm OPTIONAL
         !alignments   TYPE string_table OPTIONAL
       RETURNING
-        VALUE(result) TYPE REF TO zabapdoc_cl_adoc_docx_doc
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE REF TO zabapdoc_cl_adoc_docx_doc.
 
     "! Adds a list: a paragraph per text, with a bullet or a number.
     "! @parameter t_text   | the texts of the items, with the markup of paragraph( )
@@ -156,9 +152,7 @@ CLASS zabapdoc_cl_adoc_docx_doc DEFINITION
         !width        TYPE ty_mm OPTIONAL
         !height       TYPE ty_mm OPTIONAL
       RETURNING
-        VALUE(result) TYPE REF TO zabapdoc_cl_adoc_docx_doc
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE REF TO zabapdoc_cl_adoc_docx_doc.
 
     "! Sets the header of every page.
     "! @parameter text      | the text, with the markup of paragraph( ); {PAGE} and {PAGES} are fields
@@ -170,9 +164,7 @@ CLASS zabapdoc_cl_adoc_docx_doc DEFINITION
         !text         TYPE clike
         !alignment    TYPE clike OPTIONAL
       RETURNING
-        VALUE(result) TYPE REF TO zabapdoc_cl_adoc_docx_doc
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE REF TO zabapdoc_cl_adoc_docx_doc.
 
     "! Sets the footer of every page.
     "! @parameter text      | the text, with the markup of paragraph( ); {PAGE} and {PAGES} are fields
@@ -184,18 +176,14 @@ CLASS zabapdoc_cl_adoc_docx_doc DEFINITION
         !text         TYPE clike
         !alignment    TYPE clike OPTIONAL
       RETURNING
-        VALUE(result) TYPE REF TO zabapdoc_cl_adoc_docx_doc
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE REF TO zabapdoc_cl_adoc_docx_doc.
 
     "! The document as DOCX.
     "! @parameter result | the bytes of the package
     "! @raising zabapdoc_cx_adoc_docx_error | the ZIP cannot be written
     METHODS render
       RETURNING
-        VALUE(result) TYPE xstring
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE xstring.
 
   PROTECTED SECTION.
 
@@ -239,18 +227,14 @@ CLASS zabapdoc_cl_adoc_docx_doc DEFINITION
         !text         TYPE string
         !alignment    TYPE clike
       RETURNING
-        VALUE(result) TYPE string
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE string.
 
     "! The value of w:jc for an alignment of cs_alignment; empty for left
     CLASS-METHODS jc
       IMPORTING
         !alignment    TYPE clike
       RETURNING
-        VALUE(result) TYPE string
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE string.
 
     "! the lists, in their order: numbered or not; the index is the numId
     DATA mt_list TYPE STANDARD TABLE OF abap_bool WITH EMPTY KEY.

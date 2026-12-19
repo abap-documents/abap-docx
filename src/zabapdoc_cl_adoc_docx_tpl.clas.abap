@@ -92,9 +92,7 @@ CLASS zabapdoc_cl_adoc_docx_tpl DEFINITION
         !template     TYPE xstring
         !data         TYPE any
       RETURNING
-        VALUE(result) TYPE REF TO zabapdoc_cl_adoc_docx_tpl
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE REF TO zabapdoc_cl_adoc_docx_tpl.
 
     "! The filled document.
     "! @parameter result | the DOCX
@@ -124,9 +122,7 @@ CLASS zabapdoc_cl_adoc_docx_tpl DEFINITION
       IMPORTING
         !xml          TYPE string
       RETURNING
-        VALUE(result) TYPE string
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE string.
 
     "! True when a text is a placeholder: in braces a name, optionally behind
     "! one of # ? ! / and followed by formats after colons - {NAME},
@@ -159,9 +155,7 @@ CLASS zabapdoc_cl_adoc_docx_tpl DEFINITION
         !prefix       TYPE string
         !contexts     TYPE ty_t_context
       RETURNING
-        VALUE(result) TYPE string
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE string.
 
     "! An image put into the package as a new part of the part being filled:
     "! the id of its relationship; empty when the bytes are no PNG and no JPEG
@@ -169,9 +163,7 @@ CLASS zabapdoc_cl_adoc_docx_tpl DEFINITION
       IMPORTING
         !content      TYPE xstring
       RETURNING
-        VALUE(result) TYPE string
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE string.
 
     "! The content type of an image by its first bytes: image/png, image/jpeg; empty for others
     CLASS-METHODS image_type
@@ -230,9 +222,7 @@ CLASS zabapdoc_cl_adoc_docx_tpl DEFINITION
     "! the next free one, a bookmark of a name used before gets a new name
     CLASS-METHODS renumber
       CHANGING
-        !parts TYPE ty_t_part_xml
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        !parts TYPE ty_t_part_xml.
 
     "! The tag with the value of an attribute replaced; unchanged when it has none
     CLASS-METHODS set_attr
@@ -249,9 +239,7 @@ CLASS zabapdoc_cl_adoc_docx_tpl DEFINITION
         !xml          TYPE string
         !contexts     TYPE ty_t_context
       RETURNING
-        VALUE(result) TYPE string
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE string.
 
     "! A piece of XML filled: its repeats and conditions expanded, the values put in
     METHODS process
@@ -260,9 +248,7 @@ CLASS zabapdoc_cl_adoc_docx_tpl DEFINITION
         !prefix       TYPE string
         !contexts     TYPE ty_t_context
       RETURNING
-        VALUE(result) TYPE string
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE string.
 
     "! The content between the markers, once for every row of the table
     METHODS repeat
@@ -272,9 +258,7 @@ CLASS zabapdoc_cl_adoc_docx_tpl DEFINITION
         !contexts     TYPE ty_t_context
         !table        TYPE REF TO data
       RETURNING
-        VALUE(result) TYPE string
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE string.
 
     "! The data at a path, the innermost data first; not bound when no data has it
     CLASS-METHODS lookup
@@ -321,9 +305,7 @@ CLASS zabapdoc_cl_adoc_docx_tpl DEFINITION
         !xml          TYPE string
         !prefix       TYPE string
       RETURNING
-        VALUE(result) TYPE string
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE string.
 
     "! The XML with the values of the placeholders in the text of every w:t
     METHODS values
@@ -332,9 +314,7 @@ CLASS zabapdoc_cl_adoc_docx_tpl DEFINITION
         !prefix       TYPE string
         !contexts     TYPE ty_t_context
       RETURNING
-        VALUE(result) TYPE string
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE string.
 
     "! The text of a w:t with its placeholders replaced; changed tells whether one was
     METHODS text_values
@@ -419,18 +399,14 @@ CLASS zabapdoc_cl_adoc_docx_tpl DEFINITION
       IMPORTING
         !xml          TYPE string
       RETURNING
-        VALUE(result) TYPE ty_t_node
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE ty_t_node.
 
     "! The prefix bound to the namespace of WordprocessingML, with its colon: w:
     CLASS-METHODS prefix
       IMPORTING
         !xml          TYPE string
       RETURNING
-        VALUE(result) TYPE string
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE string.
 
     "! The XML with the pieces of one placeholder joined; unchanged when there is none to join
     CLASS-METHODS join_one
@@ -438,9 +414,7 @@ CLASS zabapdoc_cl_adoc_docx_tpl DEFINITION
         !xml          TYPE string
         !prefix       TYPE string
       RETURNING
-        VALUE(result) TYPE string
-      RAISING
-        zabapdoc_cx_adoc_docx_error.
+        VALUE(result) TYPE string.
 
     "! The run as a run of text, when it is one
     CLASS-METHODS text_run
