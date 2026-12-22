@@ -11,6 +11,13 @@ This repository does that in plain ABAP: no Office on a server, no OLE, no cloud
 on ABAP Cloud and on Standard ABAP from 7.50 on; the branch `702` holds the same classes for
 7.02. abapGit installs it alone - it has no dependency.
 
+## Word Template Editor
+
+Fill the placeholders in a sample Word template and download the completed DOCX.
+
+**[Try it in the browser](https://abap-documents.github.io/app-docx-template-editor/)** without an SAP login.
+For installation instructions and source code, see [app-docx-template-editor](https://github.com/abap-documents/app-docx-template-editor).
+
 ## In short
 
 ```abap
