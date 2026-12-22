@@ -26,6 +26,15 @@ CLASS zabapdoc_cl_adoc_docx DEFINITION
       RETURNING
         VALUE(result) TYPE xstring.
 
+    "! Fills a template and refuses unresolved placeholders in the rendered content.
+    "! @raising zabapdoc_cx_adoc_docx_error | invalid package or unresolved fields
+    CLASS-METHODS fill_strict
+      IMPORTING
+        !template     TYPE xstring
+        !data         TYPE any
+      RETURNING
+        VALUE(result) TYPE xstring.
+
     "! Fills a template and tells what was not replaced.
     "! @parameter template | the document with the placeholders
     "! @parameter data     | a structure, or an object whose public attributes are the values
@@ -235,6 +244,20 @@ CLASS zabapdoc_cl_adoc_docx IMPLEMENTATION.
 
     result = fill_with_log( template = template
                             data     = data )->document( ).
+
+  ENDMETHOD.
+
+  METHOD fill_strict.
+
+    DATA(lo_filled) = fill_with_log( template = template
+                                     data     = data ).
+    DATA(lt_missing) = lo_filled->missing( ).
+    IF lt_missing IS NOT INITIAL.
+      RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
+        EXPORTING
+          val = |DOCX_TEMPLATE - unresolved placeholders: { concat_lines_of( table = lt_missing sep = `, ` ) }|.
+    ENDIF.
+    result = lo_filled->document( ).
 
   ENDMETHOD.
 

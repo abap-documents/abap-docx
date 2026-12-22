@@ -4,6 +4,7 @@ CLASS ltcl_docx DEFINITION FINAL
   PRIVATE SECTION.
     METHODS product FOR TESTING.
     METHODS fill FOR TESTING.
+    METHODS fill_strict FOR TESTING.
     METHODS fill_with_log FOR TESTING.
     METHODS read FOR TESTING.
     METHODS create FOR TESTING.
@@ -68,6 +69,25 @@ CLASS ltcl_docx IMPLEMENTATION.
     cl_abap_unit_assert=>assert_char_cp(
         act = zabapdoc_cl_adoc_docx_pkg=>load( lo_filled->document( ) )->get_text( `word/document.xml` )
         exp = `*>Dear Example AG, {UNKNOWN} {TEXT:date} Example AG {UNKNOWN} {CUSTOMER-NAME}</w:t>*` ).
+
+  ENDMETHOD.
+
+  METHOD fill_strict.
+
+    TYPES: BEGIN OF ty_s_data,
+             name TYPE string,
+           END OF ty_s_data.
+    DATA(ls_data) = VALUE ty_s_data( name = `Example AG` ).
+    DATA(lv_docx) = zabapdoc_cl_adoc_docx=>fill_strict( template = template( `Dear {NAME}` )
+                                                       data     = ls_data ).
+    cl_abap_unit_assert=>assert_not_initial( lv_docx ).
+    TRY.
+        zabapdoc_cl_adoc_docx=>fill_strict( template = template( `{NAME} {UNKNOWN}` )
+                                            data     = ls_data ).
+        cl_abap_unit_assert=>fail( ).
+      CATCH zabapdoc_cx_adoc_docx_error INTO DATA(lx_error).
+        cl_abap_unit_assert=>assert_char_cp( act = lx_error->get_text( ) exp = `*{UNKNOWN}*` ).
+    ENDTRY.
 
   ENDMETHOD.
 
