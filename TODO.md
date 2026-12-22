@@ -190,3 +190,5 @@ test expects.
   the placeholders, what is kept and what is not supported.
 - [x] **7.2 A sample.** `zabapdoc_cl_adoc_docx_demo`: a template built by the classes
   themselves, its data, and the filled document - to try the library without a file.
+
+- [x] Append reusable sections with nested item tables and optionally prune unreferenced media.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0
+
+Append reusable sections with nested item tables and optionally prune unreferenced media.
+
 ## 0.5.0
 
 Read, create and fill Word documents. The optional fill_strict method rejects unresolved placeholders. Existing fill behavior is unchanged.

@@ -925,3 +925,18 @@ CLASS ltcl_output IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
+
+CLASS ltcl_sections DEFINITION FINAL FOR TESTING DURATION SHORT RISK LEVEL HARMLESS.
+  PRIVATE SECTION.
+    METHODS sections FOR TESTING.
+ENDCLASS.
+CLASS ltcl_sections IMPLEMENTATION.
+  METHOD sections.
+    DATA(doc) = zabapdoc_cl_adoc_docx=>create( ).
+    doc->sections( VALUE #( ( title = `A` paragraphs = VALUE #( ( `North` ) ) rows = VALUE #( ( `Box 4` ) ) )
+                            ( title = `B` paragraphs = VALUE #( ( `South` ) ) ) ) ).
+    DATA(pkg) = zabapdoc_cl_adoc_docx_pkg=>load( doc->render( ) ).
+    cl_abap_unit_assert=>assert_char_cp( act = pkg->get_text( `word/document.xml` )
+      exp = `*North*<w:tbl>*<w:tc><w:tbl>*Box 4*</w:tbl><w:p/></w:tc>*South*` ).
+  ENDMETHOD.
+ENDCLASS.
