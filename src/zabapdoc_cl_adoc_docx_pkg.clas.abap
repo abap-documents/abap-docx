@@ -20,6 +20,9 @@ CLASS zabapdoc_cl_adoc_docx_pkg DEFINITION
   CREATE PRIVATE.
 
   PUBLIC SECTION.
+    "! Opt in after filling. Keep images reached from any package or part relationship.
+    METHODS prune_media RETURNING VALUE(result) TYPE string_table.
+
 
     TYPES:
       "! A part of the package
@@ -1172,4 +1175,34 @@ CLASS zabapdoc_cl_adoc_docx_pkg IMPLEMENTATION.
 
   ENDMETHOD.
 
+
+  METHOD prune_media.
+    DATA used TYPE SORTED TABLE OF string WITH UNIQUE KEY table_line.
+    DATA owner TYPE string.
+    DATA is_relationship TYPE abap_bool.
+    DATA(entries) = parts( ).
+    LOOP AT entries INTO DATA(entry).
+      rels_source( EXPORTING name = entry-name IMPORTING source = owner is_rels = is_relationship ).
+      IF is_relationship = abap_false.
+        CONTINUE.
+      ENDIF.
+      LOOP AT rels( owner ) INTO DATA(link) WHERE external = abap_false.
+        IF link-type = zabapdoc_cl_adoc_docx_tpl=>cs_rel-image AND owner CP `word/*.xml` AND has( owner ) = abap_true.
+          DATA(xml) = get_text( owner ).
+          IF xml NS link-id AND xml NS `&#`.
+            CONTINUE.
+          ENDIF.
+        ENDIF.
+        INSERT to_lower( link-part ) INTO TABLE used.
+      ENDLOOP.
+    ENDLOOP.
+    LOOP AT entries INTO entry WHERE name CP `word/media/*` AND content_type CP `image/*`.
+      IF NOT line_exists( used[ table_line = to_lower( entry-name ) ] ).
+        INSERT entry-name INTO TABLE result.
+      ENDIF.
+    ENDLOOP.
+    LOOP AT result INTO DATA(candidate).
+      remove( candidate ).
+    ENDLOOP.
+  ENDMETHOD.
 ENDCLASS.

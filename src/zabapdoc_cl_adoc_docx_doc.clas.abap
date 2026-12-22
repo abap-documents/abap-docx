@@ -41,6 +41,15 @@ CLASS zabapdoc_cl_adoc_docx_doc DEFINITION
   CREATE PUBLIC.
 
   PUBLIC SECTION.
+    TYPES: BEGIN OF ty_section_data,
+             title TYPE string,
+             paragraphs TYPE string_table,
+             rows TYPE string_table,
+           END OF ty_section_data,
+           ty_sections TYPE STANDARD TABLE OF ty_section_data WITH EMPTY KEY.
+    "! Append repeatable sections. Each nonempty item list is a table inside a single outer cell.
+    METHODS sections IMPORTING blocks TYPE ty_sections RETURNING VALUE(result) TYPE REF TO zabapdoc_cl_adoc_docx_doc.
+
 
     CONSTANTS:
       "! The ids of the styles the document defines
@@ -1037,4 +1046,23 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
 
   ENDMETHOD.
 
+
+  METHOD sections.
+    result = me.
+    LOOP AT blocks INTO DATA(block).
+      IF block-title IS NOT INITIAL.
+        heading( block-title ).
+      ENDIF.
+      LOOP AT block-paragraphs INTO DATA(line).
+        paragraph( line ).
+      ENDLOOP.
+      IF block-rows IS NOT INITIAL.
+        DATA(nested) = zabapdoc_cl_adoc_docx=>create( ).
+        nested->table( block-rows ).
+        mv_body = mv_body && `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/></w:tblPr>`
+          && `<w:tblGrid><w:gridCol w:w="9071"/></w:tblGrid><w:tr><w:tc>`
+          && nested->mv_body && `<w:p/></w:tc></w:tr></w:tbl>`.
+      ENDIF.
+    ENDLOOP.
+  ENDMETHOD.
 ENDCLASS.

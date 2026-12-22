@@ -1062,3 +1062,23 @@ CLASS ltcl_pkg IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
+
+CLASS ltcl_media DEFINITION FINAL FOR TESTING DURATION SHORT RISK LEVEL HARMLESS.
+  PRIVATE SECTION.
+    METHODS media FOR TESTING.
+ENDCLASS.
+CLASS ltcl_media IMPLEMENTATION.
+  METHOD media.
+    DATA(pkg) = zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx=>create( )->render( ) ).
+    DATA(raw) = CONV xstring( '89504E47' ).
+    pkg->add( name = `word/media/lost.png` content = raw content_type = `image/png` ).
+    pkg->add( name = `word/media/live.png` content = raw content_type = `image/png` ).
+    DATA(id) = pkg->add_rel( part = `word/document.xml` type = zabapdoc_cl_adoc_docx_tpl=>cs_rel-image target = `media/live.png` ).
+    DATA(xml) = pkg->get_text( `word/document.xml` ).
+    pkg->set_text( name = `word/document.xml` text = xml && |<!-- { id } -->| ).
+    DATA(removed) = pkg->prune_media( ).
+    cl_abap_unit_assert=>assert_equals( act = lines( removed ) exp = 1 ).
+    cl_abap_unit_assert=>assert_true( pkg->has( `word/media/live.png` ) ).
+    cl_abap_unit_assert=>assert_false( pkg->has( `word/media/lost.png` ) ).
+  ENDMETHOD.
+ENDCLASS.

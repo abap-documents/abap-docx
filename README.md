@@ -159,3 +159,13 @@ branch with representative input because removed paragraphs and empty item block
 cannot exercise all placeholders.
 
 [Version history, public API and upgrade policy](CHANGELOG.md)
+
+## 0.6.0
+
+Append reusable sections with nested item tables and optionally prune unreferenced media.
+
+Use `sections` on the document builder. Each section accepts a title, paragraph list and optional one-column nested table. Set dynamic headings with `header` and `footer` or fill placeholders in existing headers and footers. After filling a copy, call `prune_media` on the loaded package and render it again. The method returns the removed part names. It keeps ambiguous references, including matching ID substrings and numeric XML entities. It is not a redaction tool. Preserve the original and inspect the resulting document.
+
+### Tagged controls
+
+Run `python3 tools/controls.py input.docx` for a part-by-part inventory and warnings. For a trusted template, add `--values values.json --output new.docx` with a JSON object keyed by control tag. This optional offline preparation step supports text, ISO date, checkbox, combo and drop-down fields with existing text runs. It skips unrequested controls, rejects unknown keys and refuses bound or nested parents. Use an unsigned template and a new filename. Formatting of inserted text follows the first run. Verify custom symbols and date formatting in Word.
