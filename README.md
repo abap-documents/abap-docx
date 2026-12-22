@@ -142,3 +142,13 @@ lists them. Until they are there, the tests run on files written by hand.
 
 MIT - see [LICENSE](LICENSE). Word is a name of its owner, used here to say which files this
 repository reads and writes.
+
+## Stop delivery when fields remain unresolved
+
+Call `zabapdoc_cl_adoc_docx=>fill_strict( template = lv_docx data = ls_order )` to raise
+`zabapdoc_cx_adoc_docx_error` if the rendered document has unresolved placeholders.
+Use `fill_with_log( )` to inspect `missing( )` without raising. Test each conditional
+branch with representative input because removed paragraphs and empty item blocks
+cannot exercise all placeholders.
+
+[Version history, public API and upgrade policy](CHANGELOG.md)

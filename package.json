@@ -1,6 +1,6 @@
 {
   "name": "abap-docx",
-  "version": "1.0.0",
+  "version": "0.5.0",
   "description": "Word documents in plain ABAP: fill templates, create and read DOCX",
   "repository": {
     "type": "git",
