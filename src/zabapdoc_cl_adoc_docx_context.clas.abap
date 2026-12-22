@@ -70,7 +70,7 @@ CLASS zabapdoc_cl_adoc_docx_context DEFINITION
         n TYPE string,
         v TYPE string,
       END OF ty_s_name_value.
-    TYPES ty_t_name_value TYPE STANDARD TABLE OF ty_s_name_value WITH EMPTY KEY.
+    TYPES ty_t_name_value TYPE STANDARD TABLE OF ty_s_name_value WITH DEFAULT KEY.
 
     TYPES:
       BEGIN OF ty_s_msg,
@@ -85,7 +85,7 @@ CLASS zabapdoc_cl_adoc_docx_context DEFINITION
         timestampl TYPE timestampl,
         t_meta     TYPE ty_t_name_value,
       END OF ty_s_msg,
-      ty_t_msg TYPE STANDARD TABLE OF ty_s_msg WITH EMPTY KEY.
+      ty_t_msg TYPE STANDARD TABLE OF ty_s_msg WITH DEFAULT KEY.
 
     TYPES:
       BEGIN OF ty_s_msg_box,
@@ -480,7 +480,7 @@ CLASS zabapdoc_cl_adoc_docx_context DEFINITION
         name    TYPE string,
         content TYPE xstring,
       END OF ty_s_zip_file.
-    TYPES ty_t_zip_file TYPE STANDARD TABLE OF ty_s_zip_file WITH EMPTY KEY.
+    TYPES ty_t_zip_file TYPE STANDARD TABLE OF ty_s_zip_file WITH DEFAULT KEY.
 
     "! Packs files (name, content) into a ZIP archive.
     "! Raises when CL_ABAP_ZIP is missing or cannot build the archive.
@@ -1018,6 +1018,7 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD c_trim.
+      DATA lv_before LIKE result.
 
     result = val.
     " spaces and tabs alternate at either end (`\t \tx`) - one pass of each
@@ -1026,7 +1027,7 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     " standing. Every pass that changes something shortens the string, so
     " the loop ends
     DO.
-      DATA(lv_before) = result.
+      lv_before = result.
       result = shift_left( shift_right( result ) ).
       result = shift_right( val = result
                             sub = cv_char_util_horizontal_tab ).
@@ -1068,9 +1069,10 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     " back the object already in hand - or fail for a local include type
     " whose absolute name does not resolve, where the direct cast cannot
     DATA sdescr TYPE REF TO cl_abap_structdescr.
+        DATA lx_cast TYPE REF TO cx_sy_move_cast_error.
     TRY.
         sdescr ?= type.
-      CATCH cx_sy_move_cast_error INTO DATA(lx_cast).
+      CATCH cx_sy_move_cast_error INTO lx_cast.
         RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
           EXPORTING
             val      = |Include type '{ type->absolute_name }' is not a structure|
@@ -1082,6 +1084,11 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD expand_components.
+    DATA temp1 LIKE LINE OF val.
+    DATA lr_comp LIKE REF TO temp1.
+        DATA lt_include TYPE abap_component_tab.
+          DATA temp2 LIKE LINE OF lt_include.
+          DATA lr_include LIKE REF TO temp2.
 
     " see the declaration: bounded so a cyclic include chain surfaces as a
     " readable error instead of a stack-overflow dump. 16 nested include
@@ -1092,16 +1099,16 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
           val = `RTTI_INCLUDE_RECURSION - include expansion exceeded 16 levels (cyclic include?)`.
     ENDIF.
 
-    LOOP AT val REFERENCE INTO DATA(lr_comp).
+    LOOP AT val REFERENCE INTO lr_comp.
       IF lr_comp->as_include = abap_true.
         " INCLUDE ... RENAMING WITH SUFFIX: the structure's components are
         " named <component><suffix>, and every nested level adds its own -
         " the bare include names do not exist on the structure, so a
         " binding path or ASSIGN COMPONENT built from them fails
-        DATA(lt_include) = rtti_get_t_attri_by_include( type  = lr_comp->type
+        lt_include = rtti_get_t_attri_by_include( type  = lr_comp->type
                                                         depth = depth + 1 ).
         IF lr_comp->suffix IS NOT INITIAL.
-          LOOP AT lt_include REFERENCE INTO DATA(lr_include).
+          LOOP AT lt_include REFERENCE INTO lr_include.
             lr_include->name = lr_include->name && lr_comp->suffix.
           ENDLOOP.
         ENDIF.
@@ -1116,6 +1123,7 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
   METHOD rtti_get_t_attri_by_oref.
 
     DATA lo_descr TYPE REF TO cl_abap_typedescr.
+    DATA temp3 TYPE REF TO cl_abap_classdescr.
 
     " describe_by_object_ref raises the classic exception REFERENCE_IS_INITIAL
     " for an initial reference - called functionally that is a runtime error no
@@ -1129,7 +1137,8 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
         EXPORTING
           val = `RTTI_REFERENCE_IS_INITIAL`.
     ENDIF.
-    result = CAST cl_abap_classdescr( lo_descr )->attributes.
+    temp3 ?= lo_descr.
+    result = temp3->attributes.
 
   ENDMETHOD.
 
@@ -1139,6 +1148,12 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     DATA lo_type          TYPE REF TO cl_abap_typedescr.
     " declared, not CONV string( ) - see error_get_attributes
     DATA lv_absolute_name TYPE string.
+            DATA temp4 TYPE REF TO cl_abap_structdescr.
+            DATA temp5 TYPE REF TO cl_abap_structdescr.
+            DATA temp1 TYPE REF TO cl_abap_tabledescr.
+        DATA lx_cast TYPE REF TO cx_sy_move_cast_error.
+    FIELD-SYMBOLS <ls_attri_cache> TYPE zabapdoc_cl_adoc_docx_context=>ty_s_attri_cache.
+      DATA temp6 TYPE zabapdoc_cl_adoc_docx_context=>ty_s_attri_cache.
 
     " describe_by_data never fails for a data object, and the reference case
     " is the one branch. The fallback chain that used to sit here - a second
@@ -1165,13 +1180,16 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     TRY.
         CASE lo_type->kind.
           WHEN cl_abap_typedescr=>kind_struct.
-            lo_struct = CAST #( lo_type ).
+            temp4 ?= lo_type.
+            lo_struct = temp4.
           WHEN cl_abap_typedescr=>kind_table.
-            lo_struct = CAST #( CAST cl_abap_tabledescr( lo_type )->get_table_line_type( ) ).
+            temp1 ?= lo_type.
+            temp5 ?= temp1->get_table_line_type( ).
+            lo_struct = temp5.
           WHEN OTHERS.
             lo_struct ?= lo_type.
         ENDCASE.
-      CATCH cx_sy_move_cast_error INTO DATA(lx_cast).
+      CATCH cx_sy_move_cast_error INTO lx_cast.
         RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
           EXPORTING
             val      = `RTTI_GET_T_ATTRI_BY_ANY: val is no structure and no table of structures`
@@ -1181,7 +1199,7 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     " descriptor instances are singletons per type, so the identity check
     " guards against absolute names reused by other (local/anonymous) types
     lv_absolute_name = lo_struct->absolute_name.
-    ASSIGN mt_attri_cache[ absolute_name = lv_absolute_name ] TO FIELD-SYMBOL(<ls_attri_cache>).
+    READ TABLE mt_attri_cache WITH KEY absolute_name = lv_absolute_name ASSIGNING <ls_attri_cache>.
     IF <ls_attri_cache> IS ASSIGNED AND <ls_attri_cache>-o_struct = lo_struct.
       result = <ls_attri_cache>-t_attri.
       RETURN.
@@ -1193,9 +1211,11 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
       <ls_attri_cache>-o_struct = lo_struct.
       <ls_attri_cache>-t_attri  = result.
     ELSE.
-      INSERT VALUE #( absolute_name = lv_absolute_name
-                      o_struct      = lo_struct
-                      t_attri       = result ) INTO TABLE mt_attri_cache.
+      CLEAR temp6.
+      temp6-absolute_name = lv_absolute_name.
+      temp6-o_struct = lo_struct.
+      temp6-t_attri = result.
+      INSERT temp6 INTO TABLE mt_attri_cache.
     ENDIF.
 
   ENDMETHOD.
@@ -1205,11 +1225,12 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD time_subtract_seconds.
+        DATA lx_root TYPE REF TO cx_root.
 
     TRY.
         result = cl_abap_tstmp=>subtractsecs( tstmp = time
                                               secs  = seconds ).
-      CATCH cx_root INTO DATA(lx_root).
+      CATCH cx_root INTO lx_root.
         " what the class raises for a time stamp that is none
         RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
           EXPORTING
@@ -1262,15 +1283,18 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD rtti_check_printable.
+    DATA lv_type_kind TYPE string.
+    DATA temp1 TYPE xsdboolean.
 
     IF rtti_check_clike( val ) = abap_true.
       result = abap_true.
       RETURN.
     ENDIF.
 
-    DATA(lv_type_kind) = rtti_get_type_kind( val ).
-    result = xsdbool( lv_type_kind = cl_abap_datadescr=>typekind_hex
-                      OR rtti_check_typekind_number( lv_type_kind ) = abap_true ).
+    lv_type_kind = rtti_get_type_kind( val ).
+    temp1 = boolc( lv_type_kind = cl_abap_datadescr=>typekind_hex
+OR rtti_check_typekind_number( lv_type_kind ) = abap_true ).
+    result = temp1.
 
   ENDMETHOD.
 
@@ -1332,18 +1356,22 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     DATA lv_name TYPE string.
 
     FIELD-SYMBOLS <comp> TYPE any.
+        DATA lt_attri TYPE abap_attrdescr_tab.
+    DATA temp7 LIKE LINE OF lt_attri.
+    DATA lr_attri LIKE REF TO temp7.
+      DATA temp8 TYPE zabapdoc_cl_adoc_docx_context=>ty_s_name_value.
 
     IF val IS NOT BOUND.
       RETURN.
     ENDIF.
 
     TRY.
-        DATA(lt_attri) = rtti_get_t_attri_by_oref( val ).
+        lt_attri = rtti_get_t_attri_by_oref( val ).
       CATCH cx_root.
         RETURN.
     ENDTRY.
 
-    LOOP AT lt_attri REFERENCE INTO DATA(lr_attri)      "#EC CI_SORTSEQ
+    LOOP AT lt_attri REFERENCE INTO lr_attri      "#EC CI_SORTSEQ
          WHERE visibility  = cv_objectdescr_public
            AND is_constant = abap_false
            AND is_class    = abap_false.
@@ -1371,8 +1399,10 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
         CONTINUE.
       ENDIF.
 
-      INSERT VALUE #( n = lv_name
-                      v = c_trim( |{ <comp> }| ) ) INTO TABLE result.
+      CLEAR temp8.
+      temp8-n = lv_name.
+      temp8-v = c_trim( |{ <comp> }| ).
+      INSERT temp8 INTO TABLE result.
     ENDLOOP.
 
   ENDMETHOD.
@@ -1383,7 +1413,11 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     " BAPIRET2 or SYMSG row of either is an error, never an information.
     " Upper-cased and trimmed as msg_get_type_rank does: a lower case `e`
     " was an information
-    CASE to_upper( c_trim( CONV string( val ) ) ).
+    DATA temp9 TYPE string.
+    DATA temp1 TYPE string.
+    temp9 = val.
+    temp1 = to_upper( c_trim( temp9 ) ).
+    CASE temp1.
       WHEN `E` OR `A` OR `X`.
         result = cs_ui5_msg_type-e.
       WHEN `S`.
@@ -1413,11 +1447,12 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD time_add_seconds.
+        DATA lx_root TYPE REF TO cx_root.
 
     TRY.
         result = cl_abap_tstmp=>add( tstmp = time
                                      secs  = seconds ).
-      CATCH cx_root INTO DATA(lx_root).
+      CATCH cx_root INTO lx_root.
         " what the class raises for a time stamp that is none
         RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
           EXPORTING
@@ -1433,14 +1468,34 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     DATA lv_group      TYPE string.
     DATA lv_index      TYPE i.
 
-    DATA(lv_val) = CONV string( val ).
-    DATA(lv_fmt) = CONV string( format ).
+    DATA temp10 TYPE string.
+    DATA lv_val LIKE temp10.
+    DATA temp11 TYPE string.
+    DATA lv_fmt LIKE temp11.
+    DATA lv_clean TYPE string.
+    DATA lv_i TYPE i.
+      DATA lv_c TYPE string.
+    DATA lv_fmt_clean TYPE string.
+    DATA lv_year TYPE string.
+    DATA lv_month TYPE string.
+    DATA lv_day TYPE string.
+      DATA temp12 LIKE LINE OF lt_fmt_groups.
+      DATA lr_fmt LIKE REF TO temp12.
+        FIELD-SYMBOLS <temp13> LIKE LINE OF lt_val_groups.
+        DATA temp14 LIKE sy-tabix.
+        DATA lv_len TYPE i.
+        DATA lv_len_max LIKE lv_len.
+      DATA lv_pos TYPE i.
+    temp10 = val.
+    lv_val = temp10.
+    temp11 = format.
+    lv_fmt = temp11.
 
     " the digits of the value, all of them and in their runs
-    DATA(lv_clean) = ``.
-    DATA(lv_i) = 0.
+    lv_clean = ``.
+    lv_i = 0.
     WHILE lv_i < strlen( lv_val ).
-      DATA(lv_c) = lv_val+lv_i(1).
+      lv_c = lv_val+lv_i(1).
       IF lv_c >= `0` AND lv_c <= `9`.
         lv_clean = lv_clean && lv_c.
         lv_group = lv_group && lv_c.
@@ -1456,7 +1511,7 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     ENDIF.
 
     " the letters of the format, all of them and in runs of one letter
-    DATA(lv_fmt_clean) = ``.
+    lv_fmt_clean = ``.
     lv_i = 0.
     WHILE lv_i < strlen( lv_fmt ).
       lv_c = lv_fmt+lv_i(1).
@@ -1477,9 +1532,9 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
       INSERT lv_group INTO TABLE lt_fmt_groups.
     ENDIF.
 
-    DATA(lv_year)  = ``.
-    DATA(lv_month) = ``.
-    DATA(lv_day)   = ``.
+    lv_year  = ``.
+    lv_month = ``.
+    lv_day   = ``.
 
     " a value written with separators is read by its parts, in the order
     " the format names them: `5.3.2024` is the 5th of March, and a time
@@ -1488,14 +1543,20 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     " year 2410. A day or a month may have one digit, a year its full
     " length; a part longer than the format allows is no date
     IF lines( lt_val_groups ) > 1 AND lines( lt_val_groups ) >= lines( lt_fmt_groups ).
-      LOOP AT lt_fmt_groups REFERENCE INTO DATA(lr_fmt).
+      LOOP AT lt_fmt_groups REFERENCE INTO lr_fmt.
         lv_index = lv_index + 1.
-        lv_group = lt_val_groups[ lv_index ].
-        DATA(lv_len) = strlen( lr_fmt->* ).
+        temp14 = sy-tabix.
+        READ TABLE lt_val_groups INDEX lv_index ASSIGNING <temp13>.
+        sy-tabix = temp14.
+        IF sy-subrc <> 0.
+          ASSERT 1 = 0.
+        ENDIF.
+        lv_group = <temp13>.
+        lv_len = strlen( lr_fmt->* ).
         " one letter for the day or the month (`D.M.YYYY`, `M/D/YYYY`) is
         " the format without leading zeros: its part has one or two digits,
         " else the 15th and the months from October on were no date
-        DATA(lv_len_max) = lv_len.
+        lv_len_max = lv_len.
         IF lr_fmt->*(1) <> `Y` AND lv_len_max < 2.
           lv_len_max = 2.
         ENDIF.
@@ -1529,7 +1590,7 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
         RETURN.
       ENDIF.
 
-      DATA(lv_pos) = 0.
+      lv_pos = 0.
       lv_i = 0.
       WHILE lv_i < strlen( lv_fmt_clean ).
         lv_c = lv_fmt_clean+lv_i(1).
@@ -1567,7 +1628,22 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
 
   METHOD ui5_msg_box_format.
 
-    DATA(lt_msg) = msg_get_t( val ).
+    DATA lt_msg TYPE zabapdoc_cl_adoc_docx_context=>ty_t_msg.
+    DATA lv_lines TYPE i.
+    DATA lv_type TYPE string.
+    DATA lv_rank TYPE i.
+    DATA temp15 LIKE LINE OF lt_msg.
+    DATA lr_type LIKE REF TO temp15.
+      DATA lv_type_row TYPE string.
+      DATA temp16 TYPE i.
+      DATA lv_rank_row LIKE temp16.
+      FIELD-SYMBOLS <temp17> LIKE LINE OF lt_msg.
+      DATA temp18 LIKE sy-tabix.
+    DATA lt_detail_items TYPE string_table.
+    DATA temp19 LIKE LINE OF lt_msg.
+    DATA lr_msg LIKE REF TO temp19.
+      DATA temp20 LIKE LINE OF lt_detail_items.
+    lt_msg = msg_get_t( val ).
 
     " a structure that carries none of the message components maps to an
     " entry with no text at all - that is not a message, it is data, and it
@@ -1576,7 +1652,7 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     " the caller fall back to ui5_data_box_format( )
     DELETE lt_msg WHERE text IS INITIAL.
 
-    DATA(lv_lines) = lines( lt_msg ).
+    lv_lines = lines( lt_msg ).
 
     IF lv_lines = 0.
       result-skip = abap_true.
@@ -1588,13 +1664,18 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     " error is an error box (it took the first message's type until
     " 2026-10, which opened [W, E] as a warning). Error over warning over
     " success and information, which rank the same - the first of them wins
-    DATA(lv_type) = ``.
-    DATA(lv_rank) = -1.
-    LOOP AT lt_msg REFERENCE INTO DATA(lr_type).
-      DATA(lv_type_row) = ui5_get_msg_type( lr_type->type ).
-      DATA(lv_rank_row) = COND i( WHEN lv_type_row = cs_ui5_msg_type-e THEN 2
-                                  WHEN lv_type_row = cs_ui5_msg_type-w THEN 1
-                                  ELSE 0 ).
+    lv_type = ``.
+    lv_rank = -1.
+    LOOP AT lt_msg REFERENCE INTO lr_type.
+      lv_type_row = ui5_get_msg_type( lr_type->type ).
+      IF lv_type_row = cs_ui5_msg_type-e.
+        temp16 = 2.
+      ELSEIF lv_type_row = cs_ui5_msg_type-w.
+        temp16 = 1.
+      ELSE.
+        temp16 = 0.
+      ENDIF.
+      lv_rank_row = temp16.
       IF lv_rank_row > lv_rank.
         lv_rank = lv_rank_row.
         lv_type = lv_type_row.
@@ -1604,7 +1685,13 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     result-type  = to_lower( lv_type ).
 
     IF lv_lines = 1.
-      result-text = lt_msg[ 1 ]-text.
+      temp18 = sy-tabix.
+      READ TABLE lt_msg INDEX 1 ASSIGNING <temp17>.
+      sy-tabix = temp18.
+      IF sy-subrc <> 0.
+        ASSERT 1 = 0.
+      ENDIF.
+      result-text = <temp17>-text.
       RETURN.
     ENDIF.
 
@@ -1612,12 +1699,12 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     " blank around it - the box shows the text as written, and the template
     " used to carry one on either side
     result-text = |{ lv_lines } Messages found:|.
-    DATA lt_detail_items TYPE string_table.
     " the texts are data inside markup, escaped like every sibling renderer
     " escapes its values: unescaped, `Enter a value for <MATNR>` lost its
     " token to the frontend sanitizer, which drops an unknown element
-    LOOP AT lt_msg REFERENCE INTO DATA(lr_msg).
-      INSERT |<li>{ c_escape_html( lr_msg->text ) }</li>| INTO TABLE lt_detail_items.
+    LOOP AT lt_msg REFERENCE INTO lr_msg.
+      temp20 = |<li>{ c_escape_html( lr_msg->text ) }</li>|.
+      INSERT temp20 INTO TABLE lt_detail_items.
     ENDLOOP.
     result-details = html_get_list( lt_detail_items ).
 
@@ -1700,6 +1787,9 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     DATA lv_no   TYPE i.
 
     FIELD-SYMBOLS <tab> TYPE ANY TABLE.
+    FIELD-SYMBOLS <row> TYPE ANY.
+        DATA temp21 LIKE LINE OF lt_item.
+      DATA temp22 LIKE LINE OF lt_item.
 
     " IS ASSIGNED, not sy-subrc - the unassign_data rule: on some releases a
     " successful ASSIGN leaves sy-subrc as it was, and the caller chain
@@ -1711,15 +1801,17 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
       RETURN.
     ENDIF.
 
-    LOOP AT <tab> ASSIGNING FIELD-SYMBOL(<row>).
+    LOOP AT <tab> ASSIGNING <row>.
       lv_no = lv_no + 1.
       IF lv_no > cv_data_max_rows.
-        INSERT |<li><em>... { lines( <tab> ) - cv_data_max_rows } more entries</em></li>|
+        temp21 = |<li><em>... { lines( <tab> ) - cv_data_max_rows } more entries</em></li>|.
+        INSERT temp21
                INTO TABLE lt_item.
         EXIT.
       ENDIF.
-      INSERT |<li>{ data_render( val   = <row>
-                                 depth = depth + 1 ) }</li>| INTO TABLE lt_item.
+      temp22 = |<li>{ data_render( val = <row>
+depth = depth + 1 ) }</li>|.
+      INSERT temp22 INTO TABLE lt_item.
     ENDLOOP.
 
     result = html_get_list( items   = lt_item
@@ -1734,16 +1826,19 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     DATA lv_name TYPE string.
 
     FIELD-SYMBOLS <comp> TYPE any.
+        DATA lt_attri TYPE abap_component_tab.
+    DATA temp23 LIKE LINE OF lt_attri.
+    DATA lr_attri LIKE REF TO temp23.
 
     TRY.
-        DATA(lt_attri) = rtti_get_t_attri_by_any( val ).
+        lt_attri = rtti_get_t_attri_by_any( val ).
       CATCH cx_root.
         " a structure RTTI cannot describe still has a value - the caller
         " keeps the headline, the details stay empty
         RETURN.
     ENDTRY.
 
-    LOOP AT lt_attri REFERENCE INTO DATA(lr_attri).
+    LOOP AT lt_attri REFERENCE INTO lr_attri.
       lv_name = lr_attri->name.
       ASSIGN COMPONENT lv_name OF STRUCTURE val TO <comp>.
       IF sy-subrc <> 0.
@@ -1766,6 +1861,9 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     DATA lv_name TYPE string.
 
     FIELD-SYMBOLS <comp> TYPE any.
+        DATA lt_attri TYPE abap_attrdescr_tab.
+    DATA temp24 LIKE LINE OF lt_attri.
+    DATA lr_attri LIKE REF TO temp24.
 
     TRY.
         lo_obj = val.
@@ -1785,14 +1883,14 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     ENDIF.
 
     TRY.
-        DATA(lt_attri) = rtti_get_t_attri_by_oref( lo_obj ).
+        lt_attri = rtti_get_t_attri_by_oref( lo_obj ).
       CATCH cx_root.
         RETURN.
     ENDTRY.
 
     " the public state is what an object can show of itself; a constant is
     " the type's, not this instance's, and a class attribute is nobody's
-    LOOP AT lt_attri REFERENCE INTO DATA(lr_attri)      "#EC CI_SORTSEQ
+    LOOP AT lt_attri REFERENCE INTO lr_attri      "#EC CI_SORTSEQ
          WHERE visibility  = cv_objectdescr_public
            AND is_constant = abap_false
            AND is_class    = abap_false.
@@ -1844,7 +1942,8 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
 
   METHOD data_render_item.
 
-    DATA(lv_val) = data_render( val   = val
+    DATA lv_val TYPE string.
+    lv_val = data_render( val   = val
                                 depth = depth + 1 ).
 
     result = |<li><strong>{ c_escape_html( name ) }</strong>: { lv_val }</li>|.
@@ -1854,6 +1953,9 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
   METHOD data_get_headline.
 
     FIELD-SYMBOLS <tab> TYPE ANY TABLE.
+        DATA lv_lines TYPE i.
+            DATA lt_attri TYPE abap_component_tab.
+        DATA lo_obj TYPE REF TO object.
 
     CASE rtti_get_type_kind( val ).
 
@@ -1867,7 +1969,7 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
         IF <tab> IS NOT ASSIGNED.
           RETURN.
         ENDIF.
-        DATA(lv_lines) = lines( <tab> ).
+        lv_lines = lines( <tab> ).
         IF lv_lines = 1.
           result = `Table with 1 entry`.
         ELSE.
@@ -1876,14 +1978,13 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
 
       WHEN cl_abap_datadescr=>typekind_struct1 OR cl_abap_datadescr=>typekind_struct2.
         TRY.
-            DATA(lt_attri) = rtti_get_t_attri_by_any( val ).
+            lt_attri = rtti_get_t_attri_by_any( val ).
             result = |Structure with { lines( lt_attri ) } fields|.
           CATCH cx_root.
             result = `Structure`.
         ENDTRY.
 
       WHEN cl_abap_datadescr=>typekind_oref.
-        DATA lo_obj TYPE REF TO object.
         TRY.
             lo_obj = val.
             result = |Object { rtti_get_classname_by_ref( lo_obj ) }|.
@@ -1922,9 +2023,11 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD data_get_exc_text.
+        DATA temp25 TYPE REF TO cx_root.
 
     TRY.
-        result = CAST cx_root( val )->get_text( ).
+        temp25 ?= val.
+        result = temp25->get_text( ).
       CATCH cx_root ##NO_HANDLER.
         " not an exception, or one that cannot render itself
     ENDTRY.
@@ -1950,14 +2053,17 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     " a closing tag is the one shape a business text does not produce by
     " accident; the void elements are the ones that have none. CS ignores
     " case, so `</DIV>` and `<BR/>` are covered with it
-    result = xsdbool( val CS `</`
-                   OR val CS `<br`
-                   OR val CS `<hr`
-                   OR val CS `<img` ).
+    DATA temp2 TYPE xsdboolean.
+    temp2 = boolc( val CS `</`
+OR val CS `<br`
+OR val CS `<hr`
+OR val CS `<img` ).
+    result = temp2.
 
   ENDMETHOD.
 
   METHOD html_get_plain.
+    DATA lv_open TYPE i.
 
     " one pass over the text: every tag becomes a blank (so that
     " `<td>a</td><td>b</td>` does not read as `ab`), and an unclosed tag
@@ -1972,7 +2078,7 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
                       regex = `<[a-zA-Z/!][^<>]*>`
                       with  = ` `
                       occ   = 0 ) ##REGEX_POSIX.
-    DATA(lv_open) = find( val   = result
+    lv_open = find( val   = result
                           regex = `<[a-zA-Z/!][^>]*$` ) ##REGEX_POSIX.
     IF lv_open >= 0.
       result = |{ substring( val = result
@@ -1994,14 +2100,16 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD rtti_check_wide_number.
+        DATA temp3 TYPE xsdboolean.
 
     CASE val->type_kind.
       WHEN cl_abap_typedescr=>typekind_packed.
         " 2n - 1 digits in n bytes: 8 bytes hold 15, 9 bytes 17. A
         " timestamp is wide by length and travels as ISO text - by name, as
         " ajson tells it apart
-        result = xsdbool( val->length > 8
-                          AND val->absolute_name <> `\TYPE=TIMESTAMPL` ).
+        temp3 = boolc( val->length > 8
+AND val->absolute_name <> `\TYPE=TIMESTAMPL` ).
+        result = temp3.
       WHEN cl_abap_typedescr=>typekind_decfloat16 OR cl_abap_typedescr=>typekind_decfloat34 OR `8`.
         " `8`: typekind_int8, a constant lower releases do not have
         result = abap_true.
@@ -2032,7 +2140,10 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     " more than the format has letters (`202403151` for YYYYMMDD) is no
     " date. conv_string_to_date reads the first eight and drops the rest,
     " as it does with a time behind a date
-    lv_str = condense( CONV string( val ) ).
+    DATA temp26 TYPE string.
+    DATA temp4 TYPE xsdboolean.
+    temp26 = val.
+    lv_str = condense( temp26 ).
     IF lv_str IS NOT INITIAL AND lv_str CO `0123456789`.
       lv_fmt = format.
       lv_max = count( val = lv_fmt
@@ -2080,7 +2191,8 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
         lv_max = 31.
     ENDCASE.
 
-    result = xsdbool( lv_day <= lv_max ).
+    temp4 = boolc( lv_day <= lv_max ).
+    result = temp4.
   ENDMETHOD.
 
   " ========== Deep Comparison ==========
@@ -2140,7 +2252,8 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     DATA classname        TYPE c LENGTH 15.
 
     " the line breaks and blanks of a wrapped encoding are no characters of it
-    DATA(lv_val) = replace( val  = replace( val  = replace( val  = val
+    DATA lv_val TYPE string.
+    lv_val = replace( val  = replace( val  = replace( val  = val
                                                              sub  = |\n|
                                                              with = ``
                                                              occ  = 0 )
@@ -2258,6 +2371,7 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     DATA lv_uuid      TYPE c LENGTH 32.
     DATA lv_classname TYPE string.
     DATA lv_fm        TYPE string.
+        DATA lx_uuid TYPE REF TO cx_root.
 
     TRY.
 
@@ -2289,7 +2403,7 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
 
         result = lv_uuid.
 
-      CATCH cx_root INTO DATA(lx_uuid).
+      CATCH cx_root INTO lx_uuid.
         " both UUID mechanisms failed - raise the framework exception so the
         " consumer's single top-level catch can turn it into a handled error.
         " ASSERT would raise the uncatchable ASSERTION_FAILED and bypass that
@@ -2314,7 +2428,11 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
 
   METHOD msg_get_type_rank.
 
-    CASE to_upper( c_trim( CONV string( val ) ) ).
+    DATA temp27 TYPE string.
+    DATA temp1 TYPE string.
+    temp27 = val.
+    temp1 = to_upper( c_trim( temp27 ) ).
+    CASE temp1.
       WHEN `E` OR `A` OR `X`.
         result = 4.
       WHEN `W`.
@@ -2330,11 +2448,18 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD msg_get_internal.
+        FIELD-SYMBOLS <tab> TYPE ANY TABLE.
+        DATA lt_attri TYPE abap_component_tab.
+        DATA temp28 TYPE ty_s_msg.
+        DATA ls_result LIKE temp28.
+        DATA temp29 LIKE LINE OF lt_attri.
+        DATA ls_attri LIKE REF TO temp29.
+          FIELD-SYMBOLS <comp> TYPE any.
+          DATA temp30 TYPE zabapdoc_cl_adoc_docx_context=>ty_s_msg.
 
     CASE rtti_get_type_kind( val ).
 
       WHEN cl_abap_datadescr=>typekind_table.
-        FIELD-SYMBOLS <tab> TYPE ANY TABLE.
         " guarded like data_render_tab and data_get_headline - handing an
         " UNASSIGNED symbol to the method below is a GETWA_NOT_ASSIGNED
         " dump. No messages then, which is what "nothing in here is a
@@ -2356,11 +2481,12 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
           RETURN.
         ENDIF.
 
-        DATA(lt_attri) = rtti_get_t_attri_by_any( val ).
+        lt_attri = rtti_get_t_attri_by_any( val ).
 
-        DATA(ls_result) = VALUE ty_s_msg( ).
-        LOOP AT lt_attri REFERENCE INTO DATA(ls_attri).
-          ASSIGN COMPONENT ls_attri->name OF STRUCTURE val TO FIELD-SYMBOL(<comp>).
+        CLEAR temp28.
+        ls_result = temp28.
+        LOOP AT lt_attri REFERENCE INTO ls_attri.
+          ASSIGN COMPONENT ls_attri->name OF STRUCTURE val TO <comp>.
           IF sy-subrc <> 0.
             CONTINUE.
           ENDIF.
@@ -2405,14 +2531,23 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
         " skip an empty character value like the struct branch does -
         " otherwise msg_get_t's val2 fallback can never take over and the
         " caller renders a message box with blank text
-        IF rtti_check_clike( val ) AND val IS NOT INITIAL.
-          INSERT VALUE #( text = val ) INTO TABLE result.
+        IF rtti_check_clike( val ) IS NOT INITIAL AND val IS NOT INITIAL.
+          CLEAR temp30.
+          temp30-text = val.
+          INSERT temp30 INTO TABLE result.
         ENDIF.
     ENDCASE.
 
   ENDMETHOD.
 
   METHOD msg_get_by_oref.
+        DATA temp31 TYPE REF TO cx_root.
+        DATA lx LIKE temp31.
+        DATA temp32 TYPE zabapdoc_cl_adoc_docx_context=>ty_s_msg.
+    DATA obj TYPE REF TO object.
+    DATA lr_tab TYPE REF TO data.
+    FIELD-SYMBOLS <tab> TYPE any.
+    DATA temp33 TYPE zabapdoc_cl_adoc_docx_context=>ty_s_msg.
 
     " four shapes, tried in turn and each on its own level - the nested
     " TRY/CATCH pyramid this used to be carried the attribute mapping twice,
@@ -2422,18 +2557,18 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
 
     " 1. an exception: its text, and its public attributes over it
     TRY.
-        DATA(lx) = CAST cx_root( val ).
+        temp31 ?= val.
+        lx = temp31.
+        CLEAR temp32.
+        temp32-type = `E`.
+        temp32-text = lx->get_text( ).
         INSERT msg_get_by_oref_attri( io_obj = lx
-                                      is_msg = VALUE #( type = `E`
-                                                        text = lx->get_text( ) ) ) INTO TABLE result.
+                                      is_msg = temp32 ) INTO TABLE result.
         RETURN.
       CATCH cx_root ##NO_HANDLER.
     ENDTRY.
 
-    DATA obj TYPE REF TO object.
     obj = val.
-    DATA lr_tab TYPE REF TO data.
-    FIELD-SYMBOLS <tab> TYPE any.
 
     " 2. an application log (IF_BALI_LOG)
     TRY.
@@ -2460,8 +2595,9 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     ENDTRY.
 
     " 4. any object: whatever public attributes carry a message part
+    CLEAR temp33.
     INSERT msg_get_by_oref_attri( io_obj = obj
-                                  is_msg = VALUE #( ) ) INTO TABLE result.
+                                  is_msg = temp33 ) INTO TABLE result.
 
   ENDMETHOD.
 
@@ -2522,9 +2658,18 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
 
   METHOD check_is_rap_struct.
 
-    DATA(lt_attri) = rtti_get_t_attri_by_any( val ).
+    DATA lt_attri TYPE abap_component_tab.
+    DATA temp34 LIKE LINE OF lt_attri.
+    DATA ls_attri LIKE REF TO temp34.
+          DATA temp35 TYPE REF TO cl_abap_tabledescr.
+          DATA lo_line TYPE REF TO cl_abap_datadescr.
+          DATA temp36 TYPE REF TO cl_abap_structdescr.
+          DATA lt_comps TYPE abap_component_tab.
+          DATA temp37 LIKE LINE OF lt_comps.
+          DATA ls_comp LIKE REF TO temp37.
+    lt_attri = rtti_get_t_attri_by_any( val ).
 
-    LOOP AT lt_attri REFERENCE INTO DATA(ls_attri).
+    LOOP AT lt_attri REFERENCE INTO ls_attri.
       CASE ls_attri->name.
         WHEN `%MSG` OR `%FAIL` OR `%OTHER`.
           result = abap_true.
@@ -2540,12 +2685,14 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
       ENDIF.
 
       TRY.
-          DATA(lo_line) = CAST cl_abap_tabledescr( ls_attri->type )->get_table_line_type( ).
+          temp35 ?= ls_attri->type.
+          lo_line = temp35->get_table_line_type( ).
           IF lo_line->kind <> cl_abap_typedescr=>kind_struct.
             CONTINUE.
           ENDIF.
-          DATA(lt_comps) = CAST cl_abap_structdescr( lo_line )->get_components( ).
-          LOOP AT lt_comps REFERENCE INTO DATA(ls_comp).
+          temp36 ?= lo_line.
+          lt_comps = temp36->get_components( ).
+          LOOP AT lt_comps REFERENCE INTO ls_comp.
             IF ls_comp->name = `%MSG` OR ls_comp->name = `%FAIL`.
               result = abap_true.
               RETURN.
@@ -2559,7 +2706,17 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
 
   METHOD msg_get_rap.
 
-    DATA(lv_kind) = rtti_get_type_kind( val ).
+    DATA lv_kind TYPE string.
+    DATA lv_is_row TYPE abap_bool.
+    DATA lt_attri TYPE abap_component_tab.
+    DATA temp38 LIKE LINE OF lt_attri.
+    DATA ls_attri LIKE REF TO temp38.
+      FIELD-SYMBOLS <tab> TYPE any.
+      FIELD-SYMBOLS <ftab> TYPE ANY TABLE.
+      DATA temp39 TYPE REF TO cl_abap_tabledescr.
+      DATA lo_line TYPE REF TO cl_abap_datadescr.
+      FIELD-SYMBOLS <row> TYPE ANY.
+    lv_kind = rtti_get_type_kind( val ).
     IF lv_kind <> cl_abap_datadescr=>typekind_struct1
         AND lv_kind <> cl_abap_datadescr=>typekind_struct2.
       RETURN.
@@ -2568,14 +2725,14 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     msg_get_rap_row( EXPORTING val         = val
                                entity_name = entity_name
                      IMPORTING messages    = result
-                               is_row      = DATA(lv_is_row) ).
+                               is_row      = lv_is_row ).
     IF lv_is_row = abap_true.
       RETURN.
     ENDIF.
 
-    DATA(lt_attri) = rtti_get_t_attri_by_any( val ).
-    LOOP AT lt_attri REFERENCE INTO DATA(ls_attri).
-      ASSIGN COMPONENT ls_attri->name OF STRUCTURE val TO FIELD-SYMBOL(<tab>).
+    lt_attri = rtti_get_t_attri_by_any( val ).
+    LOOP AT lt_attri REFERENCE INTO ls_attri.
+      ASSIGN COMPONENT ls_attri->name OF STRUCTURE val TO <tab>.
       IF sy-subrc <> 0.
         CONTINUE.
       ENDIF.
@@ -2587,7 +2744,6 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
       " data_get_headline - and here the symbol is LOOP-CARRIED, so an
       " ASSIGN that fails leaves it on the PREVIOUS component's table and
       " the rows below would be read out of that one
-      FIELD-SYMBOLS <ftab> TYPE ANY TABLE.
       UNASSIGN <ftab>.
       ASSIGN <tab> TO <ftab>.
       IF <ftab> IS NOT ASSIGNED.
@@ -2596,8 +2752,9 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
 
       " the row kind is a property of the table TYPE - decided once per
       " table, not asked of every row (same idea as msg_get_internal_tab)
-      DATA(lo_line) = CAST cl_abap_tabledescr( ls_attri->type )->get_table_line_type( ).
-      LOOP AT <ftab> ASSIGNING FIELD-SYMBOL(<row>).
+      temp39 ?= ls_attri->type.
+      lo_line = temp39->get_table_line_type( ).
+      LOOP AT <ftab> ASSIGNING <row>.
         IF lo_line->type_kind = cl_abap_datadescr=>typekind_oref.
           IF <row> IS NOT INITIAL.
             TRY.
@@ -2615,6 +2772,16 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD msg_get_rap_row.
+    DATA lv_meta_built TYPE abap_bool.
+    DATA lt_meta TYPE ty_t_name_value.
+    FIELD-SYMBOLS <msg> TYPE any.
+            DATA lt_one TYPE zabapdoc_cl_adoc_docx_context=>ty_t_msg.
+            FIELD-SYMBOLS <m> LIKE LINE OF lt_one.
+    FIELD-SYMBOLS <fail> TYPE any.
+      FIELD-SYMBOLS <cause> TYPE any.
+        DATA lv_cause TYPE i.
+        DATA lv_text TYPE string.
+        DATA temp40 TYPE zabapdoc_cl_adoc_docx_context=>ty_s_msg.
     CLEAR messages.
     is_row = abap_false.
 
@@ -2622,18 +2789,16 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     " components three times over (element/action/tky scans), and the
     " common row in a RAP response table carries neither a filled %MSG nor
     " a %FAIL - building the block up front threw that work away per row
-    DATA lv_meta_built TYPE abap_bool.
-    DATA lt_meta TYPE ty_t_name_value.
 
-    ASSIGN COMPONENT `%MSG` OF STRUCTURE val TO FIELD-SYMBOL(<msg>).
+    ASSIGN COMPONENT `%MSG` OF STRUCTURE val TO <msg>.
     IF sy-subrc = 0.
       is_row = abap_true.
       IF <msg> IS NOT INITIAL.
         lt_meta = msg_get_rap_meta( val ).
         lv_meta_built = abap_true.
         TRY.
-            DATA(lt_one) = msg_get_t( <msg> ).
-            LOOP AT lt_one ASSIGNING FIELD-SYMBOL(<m>).
+            lt_one = msg_get_t( <msg> ).
+            LOOP AT lt_one ASSIGNING <m>.
               <m>-t_meta = lt_meta.
             ENDLOOP.
             INSERT LINES OF lt_one INTO TABLE messages.
@@ -2642,10 +2807,10 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
       ENDIF.
     ENDIF.
 
-    ASSIGN COMPONENT `%FAIL` OF STRUCTURE val TO FIELD-SYMBOL(<fail>).
+    ASSIGN COMPONENT `%FAIL` OF STRUCTURE val TO <fail>.
     IF sy-subrc = 0.
       is_row = abap_true.
-      ASSIGN COMPONENT `CAUSE` OF STRUCTURE <fail> TO FIELD-SYMBOL(<cause>).
+      ASSIGN COMPONENT `CAUSE` OF STRUCTURE <fail> TO <cause>.
       IF sy-subrc = 0.
         IF lv_meta_built = abap_false.
           lt_meta = msg_get_rap_meta( val ).
@@ -2656,19 +2821,20 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
         " its name (a string template writes the name) and mapped to the
         " base value. Type kind `k` is the enumeration (literal: the
         " constant typekind_enum does not exist on 7.02).
-        DATA lv_cause TYPE i.
         IF cl_abap_typedescr=>describe_by_data( <cause> )->type_kind = `k`.
           lv_cause = msg_get_rap_cause_value( |{ <cause> }| ).
         ELSE.
           lv_cause = <cause>.
         ENDIF.
-        DATA(lv_text) = msg_get_rap_fail_text( lv_cause ).
+        lv_text = msg_get_rap_fail_text( lv_cause ).
         IF entity_name IS NOT INITIAL.
           lv_text = |{ entity_name }: { lv_text }|.
         ENDIF.
-        INSERT VALUE #( type   = `E`
-                        text   = lv_text
-                        t_meta = lt_meta ) INTO TABLE messages.
+        CLEAR temp40.
+        temp40-type = `E`.
+        temp40-text = lv_text.
+        temp40-t_meta = lt_meta.
+        INSERT temp40 INTO TABLE messages.
       ENDIF.
     ENDIF.
   ENDMETHOD.
@@ -2684,7 +2850,8 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     " nesting here (nothing sits between the two tests), and the second
     " operand is safe on a failed ASSIGN either way - ABAP evaluates a
     " logical expression left to right and stops once the result is decided
-    ASSIGN COMPONENT comp OF STRUCTURE val TO FIELD-SYMBOL(<comp>).
+    FIELD-SYMBOLS <comp> TYPE any.
+    ASSIGN COMPONENT comp OF STRUCTURE val TO <comp>.
     IF sy-subrc = 0 AND rtti_check_printable( <comp> ) = abap_true.
       result = <comp>.
     ENDIF.
@@ -2693,7 +2860,17 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
 
   METHOD scan_flag_prefix.
 
-    DATA(lv_kind) = rtti_get_type_kind( val ).
+    DATA lv_kind TYPE string.
+    DATA temp41 TYPE string.
+    DATA lv_prefix LIKE temp41.
+    DATA lv_off TYPE i.
+      FIELD-SYMBOLS <sub> TYPE any.
+    DATA lv_len TYPE i.
+    DATA lt_attri TYPE abap_component_tab.
+    DATA temp42 LIKE LINE OF lt_attri.
+    DATA ls_attri LIKE REF TO temp42.
+      FIELD-SYMBOLS <flag> TYPE any.
+    lv_kind = rtti_get_type_kind( val ).
     IF lv_kind <> cl_abap_datadescr=>typekind_struct1
         AND lv_kind <> cl_abap_datadescr=>typekind_struct2.
       RETURN.
@@ -2705,11 +2882,12 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     " and %OP-%ACTION. Compared against the row's own component names, the
     " two RAP prefixes never matched, and no message ever carried its
     " element or action
-    DATA(lv_prefix) = CONV string( prefix ).
-    DATA(lv_off) = find( val = lv_prefix
+    temp41 = prefix.
+    lv_prefix = temp41.
+    lv_off = find( val = lv_prefix
                          sub = `-` ).
     IF lv_off >= 0.
-      ASSIGN COMPONENT lv_prefix(lv_off) OF STRUCTURE val TO FIELD-SYMBOL(<sub>).
+      ASSIGN COMPONENT lv_prefix(lv_off) OF STRUCTURE val TO <sub>.
       IF sy-subrc <> 0.
         RETURN.
       ENDIF.
@@ -2719,16 +2897,16 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
       RETURN.
     ENDIF.
 
-    DATA(lv_len) = strlen( lv_prefix ).
-    DATA(lt_attri) = rtti_get_t_attri_by_any( val ).
-    LOOP AT lt_attri REFERENCE INTO DATA(ls_attri).
+    lv_len = strlen( lv_prefix ).
+    lt_attri = rtti_get_t_attri_by_any( val ).
+    LOOP AT lt_attri REFERENCE INTO ls_attri.
       IF strlen( ls_attri->name ) <= lv_len.
         CONTINUE.
       ENDIF.
       IF NOT ( lv_len = 0 OR ls_attri->name(lv_len) = lv_prefix ).
         CONTINUE.
       ENDIF.
-      ASSIGN COMPONENT ls_attri->name OF STRUCTURE val TO FIELD-SYMBOL(<flag>).
+      ASSIGN COMPONENT ls_attri->name OF STRUCTURE val TO <flag>.
       IF sy-subrc <> 0 OR <flag> IS INITIAL.
         CONTINUE.
       ENDIF.
@@ -2739,7 +2917,8 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
 
   METHOD msg_get_rap_element.
 
-    DATA(lt_suffix) = scan_flag_prefix( val       = val
+    DATA lt_suffix TYPE string_table.
+    lt_suffix = scan_flag_prefix( val       = val
                                         prefix = `%ELEMENT-` ).
     result = concat_lines_of( table = lt_suffix
                               sep   = `, ` ).
@@ -2755,9 +2934,17 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
 
   METHOD msg_get_rap_action.
 
-    DATA(lt_suffix) = scan_flag_prefix( val       = val
+    DATA lt_suffix TYPE string_table.
+    DATA temp43 TYPE string.
+    DATA temp44 TYPE string.
+    lt_suffix = scan_flag_prefix( val       = val
                                         prefix = `%OP-%ACTION-` ).
-    result = VALUE #( lt_suffix[ 1 ] OPTIONAL ).
+    CLEAR temp43.
+    READ TABLE lt_suffix INTO temp44 INDEX 1.
+    IF sy-subrc = 0.
+      temp43 = temp44.
+    ENDIF.
+    result = temp43.
 
   ENDMETHOD.
 
@@ -2777,7 +2964,8 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
 
   METHOD msg_get_rap_tky.
 
-    ASSIGN COMPONENT `%TKY` OF STRUCTURE val TO FIELD-SYMBOL(<tky>).
+    FIELD-SYMBOLS <tky> TYPE any.
+    ASSIGN COMPONENT `%TKY` OF STRUCTURE val TO <tky>.
     IF sy-subrc <> 0 OR <tky> IS INITIAL.
       RETURN.
     ENDIF.
@@ -2787,25 +2975,34 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
 
   METHOD msg_get_rap_flatten.
 
-    DATA(lv_kind) = rtti_get_type_kind( val ).
+    DATA lv_kind TYPE string.
+    DATA lt_attri TYPE abap_component_tab.
+    DATA lt_part TYPE string_table.
+    DATA temp45 LIKE LINE OF lt_attri.
+    DATA ls_attri LIKE REF TO temp45.
+      FIELD-SYMBOLS <comp> TYPE any.
+      DATA lv_sub_kind TYPE string.
+        DATA lv_sub TYPE string.
+            DATA lv_str TYPE string.
+            DATA temp46 LIKE LINE OF lt_part.
+    lv_kind = rtti_get_type_kind( val ).
     IF lv_kind <> cl_abap_datadescr=>typekind_struct1
         AND lv_kind <> cl_abap_datadescr=>typekind_struct2.
       RETURN.
     ENDIF.
 
-    DATA(lt_attri) = rtti_get_t_attri_by_any( val ).
-    DATA lt_part TYPE string_table.
+    lt_attri = rtti_get_t_attri_by_any( val ).
 
-    LOOP AT lt_attri REFERENCE INTO DATA(ls_attri).
-      ASSIGN COMPONENT ls_attri->name OF STRUCTURE val TO FIELD-SYMBOL(<comp>).
+    LOOP AT lt_attri REFERENCE INTO ls_attri.
+      ASSIGN COMPONENT ls_attri->name OF STRUCTURE val TO <comp>.
       IF sy-subrc <> 0.
         CONTINUE.
       ENDIF.
 
-      DATA(lv_sub_kind) = rtti_get_type_kind( <comp> ).
+      lv_sub_kind = rtti_get_type_kind( <comp> ).
       IF lv_sub_kind = cl_abap_datadescr=>typekind_struct1
           OR lv_sub_kind = cl_abap_datadescr=>typekind_struct2.
-        DATA(lv_sub) = msg_get_rap_flatten( <comp> ).
+        lv_sub = msg_get_rap_flatten( <comp> ).
         IF lv_sub IS NOT INITIAL.
           INSERT lv_sub INTO TABLE lt_part.
         ENDIF.
@@ -2816,9 +3013,9 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
         " TRY stays for the conversions that ARE class-based - a character
         " value the packed/numeric target refuses
         TRY.
-            DATA lv_str TYPE string.
             lv_str = <comp>.
-            INSERT |{ ls_attri->name }={ lv_str }| INTO TABLE lt_part.
+            temp46 = |{ ls_attri->name }={ lv_str }|.
+            INSERT temp46 INTO TABLE lt_part.
           CATCH cx_root ##NO_HANDLER.
         ENDTRY.
       ENDIF.
@@ -2832,35 +3029,59 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
   METHOD msg_get_rap_meta.
 
     DATA lv TYPE string.
+      DATA temp47 TYPE zabapdoc_cl_adoc_docx_context=>ty_s_name_value.
+      DATA temp48 TYPE zabapdoc_cl_adoc_docx_context=>ty_s_name_value.
+      DATA temp49 TYPE zabapdoc_cl_adoc_docx_context=>ty_s_name_value.
+      DATA temp50 TYPE zabapdoc_cl_adoc_docx_context=>ty_s_name_value.
+      DATA temp51 TYPE zabapdoc_cl_adoc_docx_context=>ty_s_name_value.
+      DATA temp52 TYPE zabapdoc_cl_adoc_docx_context=>ty_s_name_value.
 
     lv = msg_get_rap_element( val ).
     IF lv IS NOT INITIAL.
-      INSERT VALUE #( n = `element` v = lv ) INTO TABLE result.
+      CLEAR temp47.
+      temp47-n = `element`.
+      temp47-v = lv.
+      INSERT temp47 INTO TABLE result.
     ENDIF.
 
     lv = msg_get_rap_state_area( val ).
     IF lv IS NOT INITIAL.
-      INSERT VALUE #( n = `state_area` v = lv ) INTO TABLE result.
+      CLEAR temp48.
+      temp48-n = `state_area`.
+      temp48-v = lv.
+      INSERT temp48 INTO TABLE result.
     ENDIF.
 
     lv = msg_get_rap_action( val ).
     IF lv IS NOT INITIAL.
-      INSERT VALUE #( n = `action` v = lv ) INTO TABLE result.
+      CLEAR temp49.
+      temp49-n = `action`.
+      temp49-v = lv.
+      INSERT temp49 INTO TABLE result.
     ENDIF.
 
     lv = msg_get_rap_pid( val ).
     IF lv IS NOT INITIAL.
-      INSERT VALUE #( n = `pid` v = lv ) INTO TABLE result.
+      CLEAR temp50.
+      temp50-n = `pid`.
+      temp50-v = lv.
+      INSERT temp50 INTO TABLE result.
     ENDIF.
 
     lv = msg_get_rap_cid( val ).
     IF lv IS NOT INITIAL.
-      INSERT VALUE #( n = `cid` v = lv ) INTO TABLE result.
+      CLEAR temp51.
+      temp51-n = `cid`.
+      temp51-v = lv.
+      INSERT temp51 INTO TABLE result.
     ENDIF.
 
     lv = msg_get_rap_tky( val ).
     IF lv IS NOT INITIAL.
-      INSERT VALUE #( n = `tky` v = lv ) INTO TABLE result.
+      CLEAR temp52.
+      temp52-n = `tky`.
+      temp52-v = lv.
+      INSERT temp52 INTO TABLE result.
     ENDIF.
 
   ENDMETHOD.
@@ -2868,27 +3089,42 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
   METHOD msg_get_rap_fail_text.
     " the base values of IF_ABAP_BEHV=>T_FAIL_CAUSE, read on an S/4HANA
     " system (2026-11-13) - HTTP-like codes, not a running number
-    result = SWITCH string( cause
-      WHEN 0    THEN `Operation failed`
-      WHEN 401  THEN `Authorization failure`
-      WHEN 404  THEN `Entity not found`
-      WHEN 409  THEN `Concurrent modification`
-      WHEN 423  THEN `Entity is locked`
-      WHEN 424  THEN `Dependent operation failed`
-      WHEN 501  THEN `Operation not implemented`
-      WHEN 4221 THEN `Operation disabled`
-      WHEN 4222 THEN `Entity is read-only`
-      ELSE |Operation failed (cause code { cause })| ).
+    DATA temp53 TYPE string.
+    CASE cause.
+      WHEN 0.
+        temp53 = `Operation failed`.
+      WHEN 401.
+        temp53 = `Authorization failure`.
+      WHEN 404.
+        temp53 = `Entity not found`.
+      WHEN 409.
+        temp53 = `Concurrent modification`.
+      WHEN 423.
+        temp53 = `Entity is locked`.
+      WHEN 424.
+        temp53 = `Dependent operation failed`.
+      WHEN 501.
+        temp53 = `Operation not implemented`.
+      WHEN 4221.
+        temp53 = `Operation disabled`.
+      WHEN 4222.
+        temp53 = `Entity is read-only`.
+      WHEN OTHERS.
+        temp53 = |Operation failed (cause code { cause })|.
+    ENDCASE.
+    result = temp53.
   ENDMETHOD.
 
   METHOD zip_pack.
 
     DATA lo_zip TYPE REF TO object.
+        DATA ls_file LIKE LINE OF files.
+        DATA x TYPE REF TO cx_root.
 
     TRY.
 
         CREATE OBJECT lo_zip TYPE ('CL_ABAP_ZIP').
-        LOOP AT files INTO DATA(ls_file).
+        LOOP AT files INTO ls_file.
           CALL METHOD lo_zip->('ADD')
             EXPORTING
               name    = ls_file-name
@@ -2898,7 +3134,7 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
           RECEIVING
             zip = result.
 
-      CATCH cx_root INTO DATA(x).
+      CATCH cx_root INTO x.
         RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error EXPORTING val = x.
     ENDTRY.
 
@@ -2915,6 +3151,7 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     FIELD-SYMBOLS <files> TYPE ANY TABLE.
     FIELD-SYMBOLS <file>  TYPE any.
     FIELD-SYMBOLS <name>  TYPE any.
+        DATA x TYPE REF TO cx_root.
 
     " every ZIP archive starts with PK. Checked here, for the same answer
     " on every runtime: what the ZIP class does with other bytes differs,
@@ -2945,7 +3182,8 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
             ASSIGN COMPONENT `NAME` OF STRUCTURE <file> TO <name>.
             lv_name = <name>.
 
-            ls_result = VALUE #( name = lv_name ).
+            CLEAR ls_result.
+            ls_result-name = lv_name.
             CALL METHOD lo_zip->('GET')
               EXPORTING
                 name                    = lv_name
@@ -2963,7 +3201,7 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
           ENDLOOP.
         ENDIF.
 
-      CATCH cx_root INTO DATA(x).
+      CATCH cx_root INTO x.
         RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
           EXPORTING
             val      = `ZIP_PARSE_ERROR - the ZIP archive cannot be read`
@@ -3001,15 +3239,22 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
 
     DATA lv_pos TYPE i.
 
-    DATA(lv_val) = CONV string( val ).
+    DATA temp54 TYPE string.
+    DATA lv_val LIKE temp54.
+    DATA lv_len TYPE i.
+      DATA lv_amp TYPE i.
+      DATA lv_semi TYPE i.
+      DATA lv_char TYPE string.
+    temp54 = val.
+    lv_val = temp54.
     IF lv_val NS `&`.
       result = lv_val.
       RETURN.
     ENDIF.
 
-    DATA(lv_len) = strlen( lv_val ).
+    lv_len = strlen( lv_val ).
     WHILE lv_pos < lv_len.
-      DATA(lv_amp) = find( val = lv_val
+      lv_amp = find( val = lv_val
                            sub = `&`
                            off = lv_pos ).
       IF lv_amp < 0.
@@ -3022,10 +3267,10 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
                                     len = lv_amp - lv_pos ).
 
       " a reference is short: `&#x10FFFF;` is the longest one there is
-      DATA(lv_semi) = find( val = lv_val
+      lv_semi = find( val = lv_val
                             sub = `;`
                             off = lv_amp ).
-      DATA(lv_char) = ``.
+      lv_char = ``.
       IF lv_semi > lv_amp + 1 AND lv_semi - lv_amp <= 10.
         lv_char = c_unescape_xml_reference( substring( val = lv_val
                                                        off = lv_amp + 1
@@ -3049,7 +3294,19 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     DATA lv_hex    TYPE string.
     DATA lv_byte   TYPE i.
     DATA lv_x      TYPE x LENGTH 1.
-    DATA lt_byte   TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+    TYPES temp1 TYPE STANDARD TABLE OF i WITH DEFAULT KEY.
+DATA lt_byte   TYPE temp1.
+      DATA lv_i TYPE i.
+      DATA temp55 LIKE LINE OF lt_byte.
+      DATA temp56 LIKE LINE OF lt_byte.
+      DATA temp57 LIKE LINE OF lt_byte.
+      DATA temp58 LIKE LINE OF lt_byte.
+      DATA temp59 LIKE LINE OF lt_byte.
+      DATA temp60 LIKE LINE OF lt_byte.
+      DATA temp61 LIKE LINE OF lt_byte.
+      DATA temp62 LIKE LINE OF lt_byte.
+      DATA temp63 LIKE LINE OF lt_byte.
+        DATA temp64 TYPE xstring.
 
     CASE name.
       WHEN `lt`.
@@ -3078,7 +3335,7 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
       IF lv_digits IS INITIAL OR lv_digits CN `0123456789ABCDEF` OR strlen( lv_digits ) > 6.
         RETURN.
       ENDIF.
-      DATA(lv_i) = 0.
+      lv_i = 0.
       WHILE lv_i < strlen( lv_digits ).
         lv_code = lv_code * 16 + find( val = `0123456789ABCDEF`
                                        sub = lv_digits+lv_i(1) ).
@@ -3106,24 +3363,34 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     IF lv_code < 128.
       INSERT lv_code INTO TABLE lt_byte.
     ELSEIF lv_code < 2048.
-      INSERT 192 + lv_code DIV 64 INTO TABLE lt_byte.
-      INSERT 128 + lv_code MOD 64 INTO TABLE lt_byte.
+      temp55 = 192 + lv_code DIV 64.
+      INSERT temp55 INTO TABLE lt_byte.
+      temp56 = 128 + lv_code MOD 64.
+      INSERT temp56 INTO TABLE lt_byte.
     ELSEIF lv_code < 65536.
-      INSERT 224 + lv_code DIV 4096 INTO TABLE lt_byte.
-      INSERT 128 + ( lv_code DIV 64 ) MOD 64 INTO TABLE lt_byte.
-      INSERT 128 + lv_code MOD 64 INTO TABLE lt_byte.
+      temp57 = 224 + lv_code DIV 4096.
+      INSERT temp57 INTO TABLE lt_byte.
+      temp58 = 128 + ( lv_code DIV 64 ) MOD 64.
+      INSERT temp58 INTO TABLE lt_byte.
+      temp59 = 128 + lv_code MOD 64.
+      INSERT temp59 INTO TABLE lt_byte.
     ELSE.
-      INSERT 240 + lv_code DIV 262144 INTO TABLE lt_byte.
-      INSERT 128 + ( lv_code DIV 4096 ) MOD 64 INTO TABLE lt_byte.
-      INSERT 128 + ( lv_code DIV 64 ) MOD 64 INTO TABLE lt_byte.
-      INSERT 128 + lv_code MOD 64 INTO TABLE lt_byte.
+      temp60 = 240 + lv_code DIV 262144.
+      INSERT temp60 INTO TABLE lt_byte.
+      temp61 = 128 + ( lv_code DIV 4096 ) MOD 64.
+      INSERT temp61 INTO TABLE lt_byte.
+      temp62 = 128 + ( lv_code DIV 64 ) MOD 64.
+      INSERT temp62 INTO TABLE lt_byte.
+      temp63 = 128 + lv_code MOD 64.
+      INSERT temp63 INTO TABLE lt_byte.
     ENDIF.
     LOOP AT lt_byte INTO lv_byte.
       lv_x = lv_byte.
       lv_hex = |{ lv_hex }{ lv_x }|.
     ENDLOOP.
     TRY.
-        result = conv_get_string_by_xstring( CONV xstring( lv_hex ) ).
+        temp64 = lv_hex.
+        result = conv_get_string_by_xstring( temp64 ).
       CATCH zabapdoc_cx_adoc_docx_error.
         " no codepage API: the reference stays as it is written
         CLEAR result.
@@ -3132,6 +3399,9 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD c_escape_xml.
+          DATA temp65 TYPE xstring.
+      DATA lv_off TYPE i.
+      DATA lv_len TYPE i.
 
     " one CA scan up front: replace( occ = 0 ) copies the whole string on
     " every call even when nothing matches, and a value without any special
@@ -3145,9 +3415,10 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
       " legacy long text through a broken codepage conversion carries them,
       " and the XMLView parser refuses the whole document for one of them
       TRY.
+          temp65 = `000102030405060708` && `0B0C` && `0E0F101112131415161718191A1B1C1D1E1F`
+&& `EFBFBE` && `EFBFBF`.
           gv_xml_escape_controls = conv_get_string_by_xstring(
-              CONV xstring( `000102030405060708` && `0B0C` && `0E0F101112131415161718191A1B1C1D1E1F`
-                            && `EFBFBE` && `EFBFBF` ) ).
+              temp65 ).
         CATCH zabapdoc_cx_adoc_docx_error.
           " No codepage API here (UNSUPPORTED_CODEPAGE_API). Degrade instead of
           " failing: the set stays empty, the CA scan below then matches no
@@ -3210,8 +3481,8 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
       " one replace per character, no regex: [[:cntrl:]] is not a class every
       " runtime this code runs on knows (the transpiled one left every byte
       " in place), and this branch is the rare one
-      DATA(lv_off) = 0.
-      DATA(lv_len) = strlen( gv_xml_escape_controls ).
+      lv_off = 0.
+      lv_len = strlen( gv_xml_escape_controls ).
       WHILE lv_off < lv_len.
         result = replace( val  = result
                           sub  = gv_xml_escape_controls+lv_off(1)
@@ -3226,24 +3497,29 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
   METHOD num_round.
 
     DATA lv_factor TYPE decfloat34 VALUE 1.
+    DATA lv_sign TYPE decfloat34 VALUE 1.
+    DATA lv_abs TYPE decfloat34.
+    DATA lv_rounded TYPE decfloat34.
+    DATA lv_half TYPE decfloat34 VALUE '0.5'.
+    DATA temp66 TYPE string.
+    DATA lv_mode TYPE string.
+    DATA lv_frac TYPE decfloat34.
 
     DO decimals TIMES.
       lv_factor = lv_factor * 10.
     ENDDO.
 
-    DATA lv_sign TYPE decfloat34 VALUE 1.
     IF val < 0.
       lv_sign = -1.
     ENDIF.
 
-    DATA(lv_abs) = val * lv_sign * lv_factor.
-    DATA lv_rounded TYPE decfloat34.
-    DATA lv_half TYPE decfloat34 VALUE '0.5'.
-    DATA(lv_mode) = to_upper( CONV string( mode ) ).
+    lv_abs = val * lv_sign * lv_factor.
+    temp66 = mode.
+    lv_mode = to_upper( temp66 ).
 
     lv_rounded = trunc( lv_abs ).
 
-    DATA(lv_frac) = frac( lv_abs ).
+    lv_frac = frac( lv_abs ).
 
     CASE lv_mode.
       WHEN `UP`.
@@ -3299,12 +3575,13 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
 
   METHOD cur_amount_to_external.
 
-    DATA(lv_dec) = decimals.
+    DATA lv_dec LIKE decimals.
+    DATA lv_factor TYPE decfloat34 VALUE 1.
+    lv_dec = decimals.
     IF lv_dec < 0.
       lv_dec = cur_get_decimals( currency ).
     ENDIF.
 
-    DATA lv_factor TYPE decfloat34 VALUE 1.
 
     IF lv_dec < 2.
       DO 2 - lv_dec TIMES.
@@ -3333,10 +3610,13 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     " typed numeric: the format NUMBER = is checked statically, not for TYPE any
     FIELD-SYMBOLS <number> TYPE p.
 
-    DATA(lv_kind) = rtti_get_type_kind( val ).
+    DATA lv_kind TYPE string.
+      DATA lv_date TYPE d.
+      DATA lv_time TYPE t.
+      DATA lv_dot TYPE i.
+    lv_kind = rtti_get_type_kind( val ).
 
     IF lv_kind = cv_typedescr_typekind_date.
-      DATA lv_date TYPE d.
       lv_date = val.
       IF lv_date IS NOT INITIAL.
         result = |{ lv_date DATE = USER }|.
@@ -3345,7 +3625,6 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     ENDIF.
 
     IF lv_kind = cv_typedescr_typekind_time.
-      DATA lv_time TYPE t.
       lv_time = val.
       result = |{ lv_time TIME = USER }|.
       RETURN.
@@ -3381,7 +3660,7 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     IF lv_decimals < 0.
       " as many decimals as the value has, without the zeros at its end
       lv_text = |{ lv_value }|.
-      DATA(lv_dot) = find( val = lv_text
+      lv_dot = find( val = lv_text
                            sub = `.` ).
       lv_decimals = 0.
       IF lv_dot >= 0 AND find( val = lv_text
@@ -3417,16 +3696,18 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     DATA lr_row TYPE REF TO data.
     FIELD-SYMBOLS <row>  TYPE any.
     FIELD-SYMBOLS <comp> TYPE any.
+    DATA lv_key TYPE string.
+          DATA lv_tab TYPE string.
 
     result = 2.
-    DATA(lv_key) = to_upper( c_trim( currency ) ).
+    lv_key = to_upper( c_trim( currency ) ).
     IF lv_key IS INITIAL.
       RETURN.
     ENDIF.
 
     TRY.
         IF check_abap_cloud( ) = abap_true.
-          DATA(lv_tab) = `I_CURRENCY`.
+          lv_tab = `I_CURRENCY`.
         ELSE.
           lv_tab = `TCURX`.
         ENDIF.
@@ -3434,14 +3715,12 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
         ASSIGN lr_row->* TO <row>.
         IF check_abap_cloud( ) = abap_true.
           SELECT SINGLE *
-            FROM (lv_tab)
-            WHERE currency = @lv_key
-            INTO CORRESPONDING FIELDS OF @<row>.
+            FROM (lv_tab) INTO CORRESPONDING FIELDS OF <row>
+            WHERE currency = lv_key.
         ELSE.
           SELECT SINGLE *
-            FROM (lv_tab)
-            WHERE currkey = @lv_key
-            INTO CORRESPONDING FIELDS OF @<row>.
+            FROM (lv_tab) INTO CORRESPONDING FIELDS OF <row>
+            WHERE currkey = lv_key.
         ENDIF.
         IF sy-subrc <> 0.
           RETURN.
@@ -3479,16 +3758,18 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     DATA lr_row TYPE REF TO data.
     FIELD-SYMBOLS <row>  TYPE any.
     FIELD-SYMBOLS <comp> TYPE any.
+    DATA lv_key TYPE string.
+          DATA lv_tab TYPE string.
 
     result = -1.
-    DATA(lv_key) = to_upper( c_trim( unit ) ).
+    lv_key = to_upper( c_trim( unit ) ).
     IF lv_key IS INITIAL.
       RETURN.
     ENDIF.
 
     TRY.
         IF check_abap_cloud( ) = abap_true.
-          DATA(lv_tab) = `I_UNITOFMEASURE`.
+          lv_tab = `I_UNITOFMEASURE`.
         ELSE.
           lv_tab = `T006`.
         ENDIF.
@@ -3496,14 +3777,12 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
         ASSIGN lr_row->* TO <row>.
         IF check_abap_cloud( ) = abap_true.
           SELECT SINGLE *
-            FROM (lv_tab)
-            WHERE unitofmeasure = @lv_key
-            INTO CORRESPONDING FIELDS OF @<row>.
+            FROM (lv_tab) INTO CORRESPONDING FIELDS OF <row>
+            WHERE unitofmeasure = lv_key.
         ELSE.
           SELECT SINGLE *
-            FROM (lv_tab)
-            WHERE msehi = @lv_key
-            INTO CORRESPONDING FIELDS OF @<row>.
+            FROM (lv_tab) INTO CORRESPONDING FIELDS OF <row>
+            WHERE msehi = lv_key.
         ENDIF.
         IF sy-subrc <> 0.
           RETURN.
@@ -3524,21 +3803,27 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
 
   METHOD check_msg_container.
 
-    DATA(lv_kind) = rtti_get_type_kind( val ).
-    result = xsdbool( lv_kind = cl_abap_datadescr=>typekind_table
-                   OR lv_kind = cl_abap_datadescr=>typekind_struct1
-                   OR lv_kind = cl_abap_datadescr=>typekind_struct2
-                   OR lv_kind = cl_abap_datadescr=>typekind_oref ).
+    DATA lv_kind TYPE string.
+    DATA temp5 TYPE xsdboolean.
+    lv_kind = rtti_get_type_kind( val ).
+    temp5 = boolc( lv_kind = cl_abap_datadescr=>typekind_table
+OR lv_kind = cl_abap_datadescr=>typekind_struct1
+OR lv_kind = cl_abap_datadescr=>typekind_struct2
+OR lv_kind = cl_abap_datadescr=>typekind_oref ).
+    result = temp5.
 
   ENDMETHOD.
 
   METHOD msg_get_by_oref_attri.
 
     FIELD-SYMBOLS <comp> TYPE any.
+    DATA lt_attri_o TYPE abap_attrdescr_tab.
+    DATA temp67 LIKE LINE OF lt_attri_o.
+    DATA ls_attri_o LIKE REF TO temp67.
 
     result = is_msg.
-    DATA(lt_attri_o) = rtti_get_t_attri_by_oref( io_obj ).
-    LOOP AT lt_attri_o REFERENCE INTO DATA(ls_attri_o) "#EC CI_SORTSEQ
+    lt_attri_o = rtti_get_t_attri_by_oref( io_obj ).
+    LOOP AT lt_attri_o REFERENCE INTO ls_attri_o "#EC CI_SORTSEQ
          WHERE visibility = cv_objectdescr_public.
       " UNASSIGN + IS ASSIGNED, not sy-subrc - the loop-carried case (see
       " error_get_attributes). Here a stale 0 maps the PREVIOUS attribute's
@@ -3563,12 +3848,16 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     " describes every table component of a row, which a business table of a
     " few thousand rows paid a few thousand times before the box even
     " decided it carries no message at all
-    DATA(lv_rap)   = abap_false.
-    DATA(lv_first) = abap_true.
-    LOOP AT it_tab ASSIGNING FIELD-SYMBOL(<row>).
+    DATA lv_rap LIKE abap_false.
+    DATA lv_first LIKE abap_true.
+    FIELD-SYMBOLS <row> TYPE ANY.
+        DATA lv_row_kind TYPE string.
+    lv_rap = abap_false.
+    lv_first = abap_true.
+    LOOP AT it_tab ASSIGNING <row>.
       IF lv_first = abap_true.
         lv_first = abap_false.
-        DATA(lv_row_kind) = rtti_get_type_kind( <row> ).
+        lv_row_kind = rtti_get_type_kind( <row> ).
         IF lv_row_kind = cl_abap_datadescr=>typekind_struct1
             OR lv_row_kind = cl_abap_datadescr=>typekind_struct2.
           lv_rap = check_is_rap_struct( <row> ).
@@ -3607,18 +3896,32 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     " -1 for a name this release does not know, which the text keeps
     " the name in a variable: a SWITCH on to_upper( ) becomes a CASE on it
     " in the 7.02 downport, which 7.02 does not take
-    DATA(lv_cause) = to_upper( name ).
-    result = SWITCH i( lv_cause
-      WHEN `UNSPECIFIC`      THEN 0
-      WHEN `UNAUTHORIZED`    THEN 401
-      WHEN `NOT_FOUND`       THEN 404
-      WHEN `CONFLICT`        THEN 409
-      WHEN `LOCKED`          THEN 423
-      WHEN `DEPENDENCY`      THEN 424
-      WHEN `NOT_IMPLEMENTED` THEN 501
-      WHEN `DISABLED`        THEN 4221
-      WHEN `READONLY`        THEN 4222
-      ELSE -1 ).
+    DATA lv_cause TYPE string.
+    DATA temp68 TYPE i.
+    lv_cause = to_upper( name ).
+    CASE lv_cause.
+      WHEN `UNSPECIFIC`.
+        temp68 = 0.
+      WHEN `UNAUTHORIZED`.
+        temp68 = 401.
+      WHEN `NOT_FOUND`.
+        temp68 = 404.
+      WHEN `CONFLICT`.
+        temp68 = 409.
+      WHEN `LOCKED`.
+        temp68 = 423.
+      WHEN `DEPENDENCY`.
+        temp68 = 424.
+      WHEN `NOT_IMPLEMENTED`.
+        temp68 = 501.
+      WHEN `DISABLED`.
+        temp68 = 4221.
+      WHEN `READONLY`.
+        temp68 = 4222.
+      WHEN OTHERS.
+        temp68 = -1.
+    ENDCASE.
+    result = temp68.
 
   ENDMETHOD.
 
@@ -3716,15 +4019,19 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     " append operator but CONCATENATE ... IN BYTE MODE
     DATA lv_hex   TYPE string.
 
-    DATA(lv_len) = strlen( val ).
-    DATA(lv_off) = 0.
+    DATA lv_len TYPE i.
+    DATA lv_off TYPE i.
+      DATA lv_value TYPE i.
+        DATA temp69 TYPE string.
+    lv_len = strlen( val ).
+    lv_off = 0.
     WHILE lv_off < lv_len.
       lv_char = substring( val = val off = lv_off len = 1 ).
       lv_off = lv_off + 1.
       IF lv_char = `=`.
         EXIT.
       ENDIF.
-      DATA(lv_value) = find( val = lc_alphabet sub = lv_char ).
+      lv_value = find( val = lc_alphabet sub = lv_char ).
       IF lv_value < 0.
         " a line break of a wrapped encoding is no character of it
         IF lv_char = |\n| OR lv_char = |\r| OR lv_char = ` `.
@@ -3742,7 +4049,8 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
         ENDDO.
         lv_byte = lv_bits DIV lv_power.
         lv_bits = lv_bits MOD lv_power.
-        lv_hex = lv_hex && CONV string( lv_byte ).
+        temp69 = lv_byte.
+        lv_hex = lv_hex && temp69.
       ENDIF.
     ENDWHILE.
     result = lv_hex.
@@ -3757,25 +4065,38 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     DATA lv_offset   TYPE i.
     DATA lv_pos      TYPE i VALUE 19.
 
-    DATA(lv_val) = c_trim( val ).
-    DATA(lv_len) = strlen( lv_val ).
-    DATA(lv_error) = |TIME_GET_STAMPL_BY_ISO: { lv_val } is no point in time of the form YYYY-MM-DDThh:mm:ssZ|.
+    DATA lv_val TYPE string.
+    DATA lv_len TYPE i.
+    DATA lv_error TYPE string.
+    DATA lv_sep TYPE string.
+    DATA lv_digits_date TYPE string.
+    DATA lv_digits_time TYPE string.
+    DATA lv_char TYPE string.
+    DATA lv_zone TYPE string.
+      DATA lv_sign TYPE string.
+      DATA lv_digits_zone TYPE string.
+      DATA temp70 TYPE i.
+      DATA temp2 TYPE i.
+      DATA temp71 TYPE timestampl.
+    lv_val = c_trim( val ).
+    lv_len = strlen( lv_val ).
+    lv_error = |TIME_GET_STAMPL_BY_ISO: { lv_val } is no point in time of the form YYYY-MM-DDThh:mm:ssZ|.
 
     IF lv_len < 20.
       RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
         EXPORTING
           val = lv_error.
     ENDIF.
-    DATA(lv_sep) = substring( val = lv_val
+    lv_sep = substring( val = lv_val
                               off = 10
                               len = 1 ).
-    DATA(lv_digits_date) = substring( val = lv_val
+    lv_digits_date = substring( val = lv_val
                                       len = 4 ) && substring( val = lv_val
                                                               off = 5
                                                               len = 2 ) && substring( val = lv_val
                                                                                       off = 8
                                                                                       len = 2 ).
-    DATA(lv_digits_time) = substring( val = lv_val
+    lv_digits_time = substring( val = lv_val
                                       off = 11
                                       len = 2 ) && substring( val = lv_val
                                                               off = 14
@@ -3802,7 +4123,7 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     lv_time = lv_digits_time.
 
     " the fraction: a dot or a comma and digits
-    DATA(lv_char) = substring( val = lv_val
+    lv_char = substring( val = lv_val
                                off = lv_pos
                                len = 1 ).
     IF lv_char = `.` OR lv_char = `,`.
@@ -3828,7 +4149,7 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
     ENDIF.
 
     " the zone: Z, or an offset +hh:mm, +hhmm, +hh
-    DATA(lv_zone) = substring( val = lv_val
+    lv_zone = substring( val = lv_val
                                off = lv_pos ).
     IF lv_zone = `Z` OR lv_zone = `z`.
       lv_offset = 0.
@@ -3837,9 +4158,9 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
         EXPORTING
           val = |TIME_GET_STAMPL_BY_ISO: { lv_val } has no time zone - Z or an offset|.
     ELSE.
-      DATA(lv_sign) = substring( val = lv_zone
+      lv_sign = substring( val = lv_zone
                                  len = 1 ).
-      DATA(lv_digits_zone) = replace( val  = substring( val = lv_zone
+      lv_digits_zone = replace( val  = substring( val = lv_zone
                                                         off = 1 )
                                       sub  = `:`
                                       with = ``
@@ -3859,7 +4180,9 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
           EXPORTING
             val = lv_error.
       ENDIF.
-      lv_offset = CONV i( lv_digits_zone(2) ) * 3600 + CONV i( lv_digits_zone+2(2) ) * 60.
+      temp70 = lv_digits_zone(2).
+      temp2 = lv_digits_zone+2(2).
+      lv_offset = temp70 * 3600 + temp2 * 60.
       IF lv_sign = `-`.
         lv_offset = 0 - lv_offset.
       ENDIF.
@@ -3867,9 +4190,10 @@ CLASS zabapdoc_cl_adoc_docx_context IMPLEMENTATION.
 
     result = |{ lv_date }{ lv_time }|.
     IF lv_fraction IS NOT INITIAL.
-      result = result + CONV timestampl( |0.{ substring( val = lv_fraction
-                                                         len = nmin( val1 = 7
-                                                                     val2 = strlen( lv_fraction ) ) ) }| ).
+      temp71 = |0.{ substring( val = lv_fraction
+len = nmin( val1 = 7
+val2 = strlen( lv_fraction ) ) ) }|.
+      result = result + temp71.
     ENDIF.
 
     " local time = UTC + offset

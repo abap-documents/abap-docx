@@ -110,7 +110,7 @@ CLASS zabapdoc_cl_adoc_docx_doc DEFINITION
     "! A length in millimetres
     TYPES ty_mm TYPE p LENGTH 8 DECIMALS 1.
     "! The widths of the columns of a table, in millimetres
-    TYPES ty_t_mm TYPE STANDARD TABLE OF ty_mm WITH EMPTY KEY.
+    TYPES ty_t_mm TYPE STANDARD TABLE OF ty_mm WITH DEFAULT KEY.
 
     "! Adds a table: one column per component of the rows, one row per row.
     "! A table without rows and without titles adds nothing.
@@ -197,7 +197,8 @@ CLASS zabapdoc_cl_adoc_docx_doc DEFINITION
         extension TYPE string,
       END OF ty_s_image.
     "! the images, in their order: the index is in the name of the part and the id
-    DATA mt_image TYPE STANDARD TABLE OF ty_s_image WITH EMPTY KEY.
+    TYPES temp1_e1479ff5ed TYPE STANDARD TABLE OF ty_s_image WITH DEFAULT KEY.
+DATA mt_image TYPE temp1_e1479ff5ed.
 
     "! The type and the size in pixels of a PNG or a JPEG; empty type for other bytes
     CLASS-METHODS image_info
@@ -237,7 +238,8 @@ CLASS zabapdoc_cl_adoc_docx_doc DEFINITION
         VALUE(result) TYPE string.
 
     "! the lists, in their order: numbered or not; the index is the numId
-    DATA mt_list TYPE STANDARD TABLE OF abap_bool WITH EMPTY KEY.
+    TYPES temp2_e1479ff5ed TYPE STANDARD TABLE OF abap_bool WITH DEFAULT KEY.
+DATA mt_list TYPE temp2_e1479ff5ed.
 
     "! The part of the numbering: a bullet and a number definition, a w:num per list
     METHODS numbering
@@ -340,7 +342,9 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
 
   METHOD jc.
 
-    CASE to_lower( condense( alignment ) ).
+    DATA temp1 TYPE string.
+    temp1 = to_lower( condense( alignment ) ).
+    CASE temp1.
       WHEN `` OR cs_alignment-left.
         result = ``.
       WHEN cs_alignment-center.
@@ -379,28 +383,51 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
     DATA lv_from TYPE i.
 
     " the text between the fields as runs, a field as w:fldSimple with its last value
-    DATA(lv_at) = 0.
+    DATA lv_at TYPE i.
+      DATA lv_page TYPE i.
+      DATA lv_pages TYPE i.
+      DATA lv_is_pages TYPE abap_bool.
+      DATA temp1 TYPE xsdboolean.
+      DATA temp87 TYPE i.
+      DATA lv_field LIKE temp87.
+      DATA temp88 TYPE string.
+      DATA temp89 TYPE i.
+    lv_at = 0.
     DO.
-      DATA(lv_page) = find( val = text
+      lv_page = find( val = text
                             sub = `{PAGE}`
                             off = lv_at ).
-      DATA(lv_pages) = find( val = text
+      lv_pages = find( val = text
                              sub = `{PAGES}`
                              off = lv_at ).
       IF lv_page < 0 AND lv_pages < 0.
         EXIT.
       ENDIF.
-      DATA(lv_is_pages) = xsdbool( lv_page < 0 OR ( lv_pages >= 0 AND lv_pages < lv_page ) ).
-      DATA(lv_field) = COND i( WHEN lv_is_pages = abap_true THEN lv_pages ELSE lv_page ).
+      temp1 = boolc( lv_page < 0 OR ( lv_pages >= 0 AND lv_pages < lv_page ) ).
+      lv_is_pages = temp1.
+      IF lv_is_pages = abap_true.
+        temp87 = lv_pages.
+      ELSE.
+        temp87 = lv_page.
+      ENDIF.
+      lv_field = temp87.
       IF lv_field > lv_from.
         lv_runs = lv_runs && runs( substring( val = text
                                               off = lv_from
                                               len = lv_field - lv_from ) ).
       ENDIF.
-      lv_runs = lv_runs && COND string( WHEN lv_is_pages = abap_true
-                                        THEN `<w:fldSimple w:instr=" NUMPAGES "><w:r><w:t>1</w:t></w:r></w:fldSimple>`
-                                        ELSE `<w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple>` ).
-      lv_from = lv_field + COND i( WHEN lv_is_pages = abap_true THEN 7 ELSE 6 ).
+      IF lv_is_pages = abap_true.
+        temp88 = `<w:fldSimple w:instr=" NUMPAGES "><w:r><w:t>1</w:t></w:r></w:fldSimple>`.
+      ELSE.
+        temp88 = `<w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple>`.
+      ENDIF.
+      lv_runs = lv_runs && temp88.
+      IF lv_is_pages = abap_true.
+        temp89 = 7.
+      ELSE.
+        temp89 = 6.
+      ENDIF.
+      lv_from = lv_field + temp89.
       lv_at = lv_from.
     ENDDO.
     IF lv_from < strlen( text ).
@@ -414,7 +441,8 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
 
   METHOD heading.
 
-    DATA(lv_level) = nmax( val1 = 1
+    DATA lv_level TYPE i.
+    lv_level = nmax( val1 = 1
                            val2 = nmin( val1 = 3
                                         val2 = level ) ).
     mv_body = mv_body && p( runs  = runs( |{ text }| )
@@ -437,6 +465,13 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
     DATA lv_pixels_y TYPE i.
     DATA lv_cx     TYPE p LENGTH 16 DECIMALS 0.
     DATA lv_cy     TYPE p LENGTH 16 DECIMALS 0.
+    DATA temp90 TYPE zabapdoc_cl_adoc_docx_doc=>ty_s_image.
+    DATA temp25 TYPE zabapdoc_cl_adoc_docx_doc=>ty_s_image-extension.
+    DATA lv_number TYPE i.
+    DATA temp91 TYPE string.
+    DATA lv_cx_text TYPE string.
+    DATA temp92 TYPE string.
+    DATA lv_cy_text TYPE string.
 
     image_info( EXPORTING content = content
                 IMPORTING type    = lv_type
@@ -463,11 +498,20 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
       lv_cy = lv_pixels_y * 9525.
     ENDIF.
 
-    INSERT VALUE #( content   = content
-                    extension = COND #( WHEN lv_type = `image/png` THEN `png` ELSE `jpeg` ) ) INTO TABLE mt_image.
-    DATA(lv_number) = lines( mt_image ).
-    DATA(lv_cx_text) = condense( CONV string( lv_cx ) ).
-    DATA(lv_cy_text) = condense( CONV string( lv_cy ) ).
+    CLEAR temp90.
+    temp90-content = content.
+    IF lv_type = `image/png`.
+      temp25 = `png`.
+    ELSE.
+      temp25 = `jpeg`.
+    ENDIF.
+    temp90-extension = temp25.
+    INSERT temp90 INTO TABLE mt_image.
+    lv_number = lines( mt_image ).
+    temp91 = lv_cx.
+    lv_cx_text = condense( temp91 ).
+    temp92 = lv_cy.
+    lv_cy_text = condense( temp92 ).
     mv_body = mv_body
            && |<w:p><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">|
            && |<wp:extent cx="{ lv_cx_text }" cy="{ lv_cy_text }"/>|
@@ -486,11 +530,14 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
 
     CONSTANTS lc_png TYPE x LENGTH 8 VALUE '89504E470D0A1A0A'.
     CONSTANTS lc_jpeg TYPE x LENGTH 3 VALUE 'FFD8FF'.
+    DATA lv_length TYPE i.
+      DATA lv_at TYPE i.
+        DATA lv_marker TYPE i.
 
     CLEAR type.
     CLEAR width.
     CLEAR height.
-    DATA(lv_length) = xstrlen( content ).
+    lv_length = xstrlen( content ).
     IF lv_length >= 24 AND content(8) = lc_png.
       " the header chunk IHDR follows the signature: width and height of 4 bytes
       type = `image/png`.
@@ -504,14 +551,14 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
       " the segments behind the start of image, up to a start of frame:
       " FFC0 to FFCF but C4 (Huffman tables), C8 and CC
       type = `image/jpeg`.
-      DATA(lv_at) = 2.
+      lv_at = 2.
       WHILE lv_at + 9 <= lv_length.
         IF number( content = content
                    offset  = lv_at
                    length  = 1 ) <> 255.
           RETURN.
         ENDIF.
-        DATA(lv_marker) = number( content = content
+        lv_marker = number( content = content
                                   offset  = lv_at + 1
                                   length  = 1 ).
         IF lv_marker BETWEEN 192 AND 207 AND lv_marker <> 196 AND lv_marker <> 200 AND lv_marker <> 204.
@@ -535,9 +582,10 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
 
     DATA lv_byte  TYPE x LENGTH 1.
     DATA lv_value TYPE i.
+      DATA lv_at TYPE i.
 
     DO length TIMES.
-      DATA(lv_at) = offset + sy-index - 1.
+      lv_at = offset + sy-index - 1.
       IF lv_at >= xstrlen( content ).
         RETURN.
       ENDIF.
@@ -555,14 +603,16 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD list.
+    DATA lv_id TYPE i.
+    DATA lv_text LIKE LINE OF t_text.
 
     result = me.
     IF t_text IS INITIAL.
       RETURN.
     ENDIF.
     INSERT numbered INTO TABLE mt_list.
-    DATA(lv_id) = lines( mt_list ).
-    LOOP AT t_text INTO DATA(lv_text).
+    lv_id = lines( mt_list ).
+    LOOP AT t_text INTO lv_text.
       mv_body = mv_body && |<w:p><w:pPr><w:pStyle w:val="{ cs_style-list }"/>|
                         && |<w:numPr><w:ilvl w:val="0"/><w:numId w:val="{ lv_id }"/></w:numPr></w:pPr>|
                         && |{ runs( lv_text ) }</w:p>|.
@@ -571,6 +621,10 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD numbering.
+    DATA lv_numbered LIKE LINE OF mt_list.
+      DATA temp93 TYPE string.
+      DATA lv_abstract LIKE temp93.
+      DATA temp94 TYPE string.
 
     " abstract 0: a bullet (U+2022 as a character reference), abstract 1: 1. 2. 3.
     result = |<w:numbering xmlns:w="{ zabapdoc_cl_adoc_docx_tpl=>ns_main }">|
@@ -580,12 +634,21 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
           && `<w:abstractNum w:abstractNumId="1"><w:multiLevelType w:val="singleLevel"/>`
           && `<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/>`
           && `<w:lvlJc w:val="left"/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr></w:lvl></w:abstractNum>`.
-    LOOP AT mt_list INTO DATA(lv_numbered).
+    LOOP AT mt_list INTO lv_numbered.
       " every numbered list starts at 1
-      DATA(lv_abstract) = COND string( WHEN lv_numbered = abap_true THEN `1` ELSE `0` ).
+      IF lv_numbered = abap_true.
+        temp93 = `1`.
+      ELSE.
+        temp93 = `0`.
+      ENDIF.
+      lv_abstract = temp93.
+      IF lv_numbered = abap_true.
+        temp94 = `<w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride>`.
+      ELSE.
+        CLEAR temp94.
+      ENDIF.
       result = result && |<w:num w:numId="{ sy-tabix }"><w:abstractNumId w:val="{ lv_abstract }"/>|
-                      && COND string( WHEN lv_numbered = abap_true
-                                      THEN `<w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride>` )
+                      && temp94
                       && `</w:num>`.
     ENDLOOP.
     result = result && `</w:numbering>`.
@@ -597,11 +660,45 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
     CONSTANTS lc_text_width TYPE ty_mm VALUE 160.
 
     DATA lt_name   TYPE string_table.
-    DATA lt_width  TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+    TYPES temp3 TYPE STANDARD TABLE OF i WITH DEFAULT KEY.
+DATA lt_width  TYPE temp3.
     DATA lt_align  TYPE string_table.
     DATA lv_column TYPE i.
 
     FIELD-SYMBOLS <value> TYPE any.
+        DATA temp95 TYPE abap_component_tab.
+        DATA ls_component LIKE LINE OF temp95.
+          DATA temp96 LIKE LINE OF lt_name.
+    FIELD-SYMBOLS <first> TYPE ANY.
+      DATA lv_name LIKE LINE OF lt_name.
+        DATA lv_index LIKE sy-tabix.
+        DATA lv_kind TYPE string.
+    DATA lv_columns TYPE i.
+      DATA temp97 TYPE i.
+        FIELD-SYMBOLS <temp26> LIKE LINE OF widths.
+        DATA temp27 LIKE sy-tabix.
+      DATA temp98 TYPE string.
+        FIELD-SYMBOLS <temp28> LIKE LINE OF alignments.
+        DATA temp29 LIKE sy-tabix.
+      DATA lv_align LIKE temp98.
+    DATA lv_grid TYPE string.
+    DATA lv_total TYPE i.
+    DATA lv_width LIKE LINE OF lt_width.
+    DATA lv_xml TYPE string.
+        DATA temp99 TYPE string.
+          FIELD-SYMBOLS <temp30> LIKE LINE OF titles.
+          DATA temp31 LIKE sy-tabix.
+        FIELD-SYMBOLS <temp32> LIKE LINE OF lt_width.
+        DATA temp33 LIKE sy-tabix.
+        FIELD-SYMBOLS <temp11> LIKE LINE OF lt_align.
+        DATA temp12 LIKE sy-tabix.
+    FIELD-SYMBOLS <row> TYPE ANY.
+          FIELD-SYMBOLS <temp100> LIKE LINE OF lt_name.
+          DATA temp101 LIKE sy-tabix.
+        FIELD-SYMBOLS <temp102> LIKE LINE OF lt_align.
+        DATA temp103 LIKE sy-tabix.
+        FIELD-SYMBOLS <temp104> LIKE LINE OF lt_width.
+        DATA temp105 LIKE sy-tabix.
 
     result = me.
     IF data IS INITIAL AND titles IS INITIAL.
@@ -610,33 +707,56 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
 
     " the columns: the components of a row, or the row itself when it has none
     TRY.
-        LOOP AT zabapdoc_cl_adoc_docx_context=>rtti_get_t_attri_by_any( data ) INTO DATA(ls_component).
-          INSERT CONV string( ls_component-name ) INTO TABLE lt_name.
+        temp95 = zabapdoc_cl_adoc_docx_context=>rtti_get_t_attri_by_any( data ).
+        LOOP AT temp95 INTO ls_component.
+          temp96 = ls_component-name.
+          INSERT temp96 INTO TABLE lt_name.
         ENDLOOP.
       CATCH cx_root.
         CLEAR lt_name.
     ENDTRY.
     " a component that is no flat value is no column
-    LOOP AT data ASSIGNING FIELD-SYMBOL(<first>).
-      LOOP AT lt_name INTO DATA(lv_name).
-        DATA(lv_index) = sy-tabix.
+    LOOP AT data ASSIGNING <first>.
+      LOOP AT lt_name INTO lv_name.
+        lv_index = sy-tabix.
         ASSIGN COMPONENT lv_name OF STRUCTURE <first> TO <value>.
-        DATA(lv_kind) = zabapdoc_cl_adoc_docx_context=>rtti_get_type_kind( <value> ).
+        lv_kind = zabapdoc_cl_adoc_docx_context=>rtti_get_type_kind( <value> ).
         IF lv_kind CA `uvhrl`.
           DELETE lt_name INDEX lv_index.
         ENDIF.
       ENDLOOP.
       EXIT.
     ENDLOOP.
-    DATA(lv_columns) = nmax( val1 = 1
+    lv_columns = nmax( val1 = 1
                              val2 = lines( lt_name ) ).
 
     " widths and alignments per column
     DO lv_columns TIMES.
       lv_column = sy-index.
-      INSERT COND i( WHEN lv_column <= lines( widths ) THEN twips( widths[ lv_column ] )
-                     ELSE twips( lc_text_width / lv_columns ) ) INTO TABLE lt_width.
-      DATA(lv_align) = COND string( WHEN lv_column <= lines( alignments ) THEN to_lower( condense( alignments[ lv_column ] ) ) ).
+      IF lv_column <= lines( widths ).
+        temp27 = sy-tabix.
+        READ TABLE widths INDEX lv_column ASSIGNING <temp26>.
+        sy-tabix = temp27.
+        IF sy-subrc <> 0.
+          ASSERT 1 = 0.
+        ENDIF.
+        temp97 = twips( <temp26> ).
+      ELSE.
+        temp97 = twips( lc_text_width / lv_columns ).
+      ENDIF.
+      INSERT temp97 INTO TABLE lt_width.
+      IF lv_column <= lines( alignments ).
+        temp29 = sy-tabix.
+        READ TABLE alignments INDEX lv_column ASSIGNING <temp28>.
+        sy-tabix = temp29.
+        IF sy-subrc <> 0.
+          ASSERT 1 = 0.
+        ENDIF.
+        temp98 = to_lower( condense( <temp28> ) ).
+      ELSE.
+        CLEAR temp98.
+      ENDIF.
+      lv_align = temp98.
       IF lv_align IS NOT INITIAL AND lv_align <> cs_alignment-left AND lv_align <> cs_alignment-center
          AND lv_align <> cs_alignment-right.
         RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
@@ -646,13 +766,13 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
       INSERT lv_align INTO TABLE lt_align.
     ENDDO.
 
-    DATA(lv_grid) = ``.
-    DATA(lv_total) = 0.
-    LOOP AT lt_width INTO DATA(lv_width).
+    lv_grid = ``.
+    lv_total = 0.
+    LOOP AT lt_width INTO lv_width.
       lv_grid = |{ lv_grid }<w:gridCol w:w="{ lv_width }"/>|.
       lv_total = lv_total + lv_width.
     ENDLOOP.
-    DATA(lv_xml) = |<w:tbl><w:tblPr><w:tblStyle w:val="{ cs_style-table }"/><w:tblW w:w="{ lv_total }" w:type="dxa"/>|
+    lv_xml = |<w:tbl><w:tblPr><w:tblStyle w:val="{ cs_style-table }"/><w:tblW w:w="{ lv_total }" w:type="dxa"/>|
                 && |<w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/>|
                 && |</w:tblPr><w:tblGrid>{ lv_grid }</w:tblGrid>|.
 
@@ -661,33 +781,73 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
       lv_xml = lv_xml && `<w:tr><w:trPr><w:tblHeader/></w:trPr>`.
       DO lv_columns TIMES.
         lv_column = sy-index.
-        lv_xml = lv_xml && cell( width     = lt_width[ lv_column ]
-                                 alignment = lt_align[ lv_column ]
-                                 runs      = COND #( WHEN lv_column <= lines( titles )
-                                                     THEN run( text      = titles[ lv_column ]
-                                                               bold      = 1
-                                                               italic    = 0
-                                                               underline = 0 ) ) ).
+        IF lv_column <= lines( titles ).
+          temp31 = sy-tabix.
+          READ TABLE titles INDEX lv_column ASSIGNING <temp30>.
+          sy-tabix = temp31.
+          IF sy-subrc <> 0.
+            ASSERT 1 = 0.
+          ENDIF.
+          temp99 = run( text = <temp30>
+bold = 1
+italic = 0
+underline = 0 ).
+        ELSE.
+          CLEAR temp99.
+        ENDIF.
+        temp33 = sy-tabix.
+        READ TABLE lt_width INDEX lv_column ASSIGNING <temp32>.
+        sy-tabix = temp33.
+        IF sy-subrc <> 0.
+          ASSERT 1 = 0.
+        ENDIF.
+        temp12 = sy-tabix.
+        READ TABLE lt_align INDEX lv_column ASSIGNING <temp11>.
+        sy-tabix = temp12.
+        IF sy-subrc <> 0.
+          ASSERT 1 = 0.
+        ENDIF.
+        lv_xml = lv_xml && cell( width     = <temp32>
+                                 alignment = <temp11>
+                                 runs      = temp99 ).
       ENDDO.
       lv_xml = lv_xml && `</w:tr>`.
     ENDIF.
 
     " a row per row
-    LOOP AT data ASSIGNING FIELD-SYMBOL(<row>).
+    LOOP AT data ASSIGNING <row>.
       lv_xml = lv_xml && `<w:tr>`.
       DO lv_columns TIMES.
         lv_column = sy-index.
         IF lt_name IS INITIAL.
           ASSIGN <row> TO <value>.
         ELSE.
-          ASSIGN COMPONENT lt_name[ lv_column ] OF STRUCTURE <row> TO <value>.
+          temp101 = sy-tabix.
+          READ TABLE lt_name INDEX lv_column ASSIGNING <temp100>.
+          sy-tabix = temp101.
+          IF sy-subrc <> 0.
+            ASSERT 1 = 0.
+          ENDIF.
+          ASSIGN COMPONENT <temp100> OF STRUCTURE <row> TO <value>.
         ENDIF.
         lv_kind = zabapdoc_cl_adoc_docx_context=>rtti_get_type_kind( <value> ).
-        lv_align = lt_align[ lv_column ].
+        temp103 = sy-tabix.
+        READ TABLE lt_align INDEX lv_column ASSIGNING <temp102>.
+        sy-tabix = temp103.
+        IF sy-subrc <> 0.
+          ASSERT 1 = 0.
+        ENDIF.
+        lv_align = <temp102>.
         IF lv_align IS INITIAL AND is_number( lv_kind ) = abap_true.
           lv_align = cs_alignment-right.
         ENDIF.
-        lv_xml = lv_xml && cell( width     = lt_width[ lv_column ]
+        temp105 = sy-tabix.
+        READ TABLE lt_width INDEX lv_column ASSIGNING <temp104>.
+        sy-tabix = temp105.
+        IF sy-subrc <> 0.
+          ASSERT 1 = 0.
+        ENDIF.
+        lv_xml = lv_xml && cell( width     = <temp104>
                                  alignment = lv_align
                                  runs      = plain_runs( cell_text( <value> ) ) ).
       ENDDO.
@@ -699,15 +859,22 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
 
   METHOD cell.
 
-    DATA(lv_properties) = COND string( WHEN alignment IS NOT INITIAL AND alignment <> cs_alignment-left
-                                       THEN |<w:pPr><w:jc w:val="{ alignment }"/></w:pPr>| ).
+    DATA temp106 TYPE string.
+    DATA lv_properties LIKE temp106.
+    IF alignment IS NOT INITIAL AND alignment <> cs_alignment-left.
+      temp106 = |<w:pPr><w:jc w:val="{ alignment }"/></w:pPr>|.
+    ELSE.
+      CLEAR temp106.
+    ENDIF.
+    lv_properties = temp106.
     result = |<w:tc><w:tcPr><w:tcW w:w="{ width }" w:type="dxa"/></w:tcPr><w:p>{ lv_properties }{ runs }</w:p></w:tc>|.
 
   ENDMETHOD.
 
   METHOD cell_text.
 
-    DATA(lv_kind) = zabapdoc_cl_adoc_docx_context=>rtti_get_type_kind( val ).
+    DATA lv_kind TYPE string.
+    lv_kind = zabapdoc_cl_adoc_docx_context=>rtti_get_type_kind( val ).
     IF lv_kind = `D` OR lv_kind = `T` OR is_number( lv_kind ) = abap_true.
       result = zabapdoc_cl_adoc_docx_context=>conv_get_text_by_user( val ).
     ELSE.
@@ -718,8 +885,10 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
 
   METHOD is_number.
 
-    result = xsdbool( kind = `I` OR kind = `b` OR kind = `s` OR kind = `8` OR kind = `P`
-                      OR kind = `F` OR kind = `a` OR kind = `e` ).
+    DATA temp2 TYPE xsdboolean.
+    temp2 = boolc( kind = `I` OR kind = `b` OR kind = `s` OR kind = `8` OR kind = `P`
+OR kind = `F` OR kind = `a` OR kind = `e` ).
+    result = temp2.
 
   ENDMETHOD.
 
@@ -733,7 +902,8 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
 
   METHOD p.
 
-    DATA(lv_properties) = ``.
+    DATA lv_properties TYPE string.
+    lv_properties = ``.
     IF style IS NOT INITIAL AND style <> cs_style-normal.
       lv_properties = |<w:pStyle w:val="{ zabapdoc_cl_adoc_docx_context=>c_escape_xml( style ) }"/>|.
     ENDIF.
@@ -755,14 +925,19 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
     DATA lv_from      TYPE i.
     DATA lv_tag       TYPE string.
 
-    DATA(lv_text) = replace( val  = text
+    DATA lv_text TYPE string.
+    DATA lv_length TYPE i.
+    DATA lv_at TYPE i.
+      DATA lv_next TYPE i.
+        DATA lv_tag_end TYPE i.
+    lv_text = replace( val  = text
                              sub  = |\r\n|
                              with = |\n|
                              occ  = 0 ).
-    DATA(lv_length) = strlen( lv_text ).
-    DATA(lv_at) = 0.
+    lv_length = strlen( lv_text ).
+    lv_at = 0.
     WHILE lv_at < lv_length.
-      DATA(lv_next) = find_any_of( val = lv_text
+      lv_next = find_any_of( val = lv_text
                                    sub = |<\n|
                                    off = lv_at ).
       IF lv_next < 0.
@@ -774,7 +949,7 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
                     off = lv_next
                     len = 1 ) = |\n|.
         lv_tag = `br`.
-        DATA(lv_tag_end) = lv_next + 1.
+        lv_tag_end = lv_next + 1.
       ELSE.
         lv_tag_end = find( val = lv_text
                            sub = `>`
@@ -838,12 +1013,16 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
 
   METHOD plain_runs.
 
-    DATA(lv_text) = replace( val  = text
+    DATA lv_text TYPE string.
+    TYPES temp4 TYPE STANDARD TABLE OF string WITH DEFAULT KEY.
+DATA lt_line TYPE temp4.
+    DATA lv_line LIKE LINE OF lt_line.
+    lv_text = replace( val  = text
                              sub  = |\r\n|
                              with = |\n|
                              occ  = 0 ).
-    SPLIT lv_text AT |\n| INTO TABLE DATA(lt_line).
-    LOOP AT lt_line INTO DATA(lv_line).
+    SPLIT lv_text AT |\n| INTO TABLE lt_line.
+    LOOP AT lt_line INTO lv_line.
       IF sy-tabix > 1.
         result = result && `<w:r><w:br/></w:r>`.
       ENDIF.
@@ -859,7 +1038,8 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
 
   METHOD run.
 
-    DATA(lv_properties) = ``.
+    DATA lv_properties TYPE string.
+    lv_properties = ``.
     IF bold > 0.
       lv_properties = lv_properties && `<w:b/>`.
     ENDIF.
@@ -880,33 +1060,91 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
 
     CONSTANTS lc_declaration TYPE string VALUE `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`.
 
-    DATA(lv_types) = lc_declaration
+    DATA temp107 TYPE string.
+    DATA temp34 TYPE string.
+    DATA temp13 LIKE sy-subrc.
+    DATA temp14 LIKE sy-tabix.
+    DATA temp15 TYPE string.
+    DATA temp1 LIKE sy-subrc.
+    DATA temp2 LIKE sy-tabix.
+    DATA temp3 TYPE string.
+    DATA temp4 TYPE string.
+    DATA lv_types TYPE string.
+    DATA lv_rels TYPE string.
+    DATA temp108 TYPE string.
+    DATA lv_document_rels TYPE string.
+    DATA ls_image LIKE LINE OF mt_image.
+    DATA temp109 TYPE string.
+    DATA lv_body LIKE temp109.
+    DATA lv_document TYPE string.
+    DATA temp110 TYPE zabapdoc_cl_adoc_docx_context=>ty_t_zip_file.
+    DATA temp111 LIKE LINE OF temp110.
+    DATA lt_file LIKE temp110.
+    DATA lv_namespaces TYPE string.
+      DATA temp112 TYPE zabapdoc_cl_adoc_docx_context=>ty_s_zip_file.
+      DATA temp113 TYPE zabapdoc_cl_adoc_docx_context=>ty_s_zip_file.
+      DATA temp114 TYPE zabapdoc_cl_adoc_docx_context=>ty_s_zip_file.
+      DATA temp115 TYPE zabapdoc_cl_adoc_docx_context=>ty_s_zip_file.
+        DATA lx_zip TYPE REF TO cx_root.
+    IF mt_list IS NOT INITIAL.
+      temp107 = |<Override PartName="/word/numbering.xml" ContentType="{ cs_part-ct_numbering }"/>|.
+    ELSE.
+      CLEAR temp107.
+    ENDIF.
+    temp14 = sy-tabix.
+    READ TABLE mt_image WITH KEY extension = `png` TRANSPORTING NO FIELDS.
+    temp13 = sy-subrc.
+    sy-tabix = temp14.
+    IF temp13 = 0.
+      temp34 = `<Default Extension="png" ContentType="image/png"/>`.
+    ELSE.
+      CLEAR temp34.
+    ENDIF.
+    temp2 = sy-tabix.
+    READ TABLE mt_image WITH KEY extension = `jpeg` TRANSPORTING NO FIELDS.
+    temp1 = sy-subrc.
+    sy-tabix = temp2.
+    IF temp1 = 0.
+      temp15 = `<Default Extension="jpeg" ContentType="image/jpeg"/>`.
+    ELSE.
+      CLEAR temp15.
+    ENDIF.
+    IF mv_header IS NOT INITIAL.
+      temp3 = |<Override PartName="/word/header1.xml" ContentType="{ cs_part-ct_header }"/>|.
+    ELSE.
+      CLEAR temp3.
+    ENDIF.
+    IF mv_footer IS NOT INITIAL.
+      temp4 = |<Override PartName="/word/footer1.xml" ContentType="{ cs_part-ct_footer }"/>|.
+    ELSE.
+      CLEAR temp4.
+    ENDIF.
+    lv_types = lc_declaration
                   && `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">`
                   && |<Default Extension="rels" ContentType="{ zabapdoc_cl_adoc_docx_pkg=>ct_relationships }"/>|
                   && `<Default Extension="xml" ContentType="application/xml"/>`
                   && |<Override PartName="/word/document.xml" ContentType="{ cs_part-ct_main }"/>|
                   && |<Override PartName="/word/styles.xml" ContentType="{ cs_part-ct_styles }"/>|
-                  && COND string( WHEN mt_list IS NOT INITIAL
-                                  THEN |<Override PartName="/word/numbering.xml" ContentType="{ cs_part-ct_numbering }"/>| )
-                  && COND string( WHEN line_exists( mt_image[ extension = `png` ] )
-                                  THEN `<Default Extension="png" ContentType="image/png"/>` )
-                  && COND string( WHEN line_exists( mt_image[ extension = `jpeg` ] )
-                                  THEN `<Default Extension="jpeg" ContentType="image/jpeg"/>` )
-                  && COND string( WHEN mv_header IS NOT INITIAL
-                                  THEN |<Override PartName="/word/header1.xml" ContentType="{ cs_part-ct_header }"/>| )
-                  && COND string( WHEN mv_footer IS NOT INITIAL
-                                  THEN |<Override PartName="/word/footer1.xml" ContentType="{ cs_part-ct_footer }"/>| )
+                  && temp107
+                  && temp34
+                  && temp15
+                  && temp3
+                  && temp4
                   && `</Types>`.
-    DATA(lv_rels) = lc_declaration
+    lv_rels = lc_declaration
                  && |<Relationships xmlns="{ zabapdoc_cl_adoc_docx_pkg=>ns_relationships }">|
                  && |<Relationship Id="rId1" Type="{ zabapdoc_cl_adoc_docx_tpl=>cs_rel-office_document }" Target="word/document.xml"/>|
                  && `</Relationships>`.
-    DATA(lv_document_rels) = lc_declaration
+    IF mt_list IS NOT INITIAL.
+      temp108 = |<Relationship Id="rId2" Type="{ cs_part-rel_numbering }" Target="numbering.xml"/>|.
+    ELSE.
+      CLEAR temp108.
+    ENDIF.
+    lv_document_rels = lc_declaration
                           && |<Relationships xmlns="{ zabapdoc_cl_adoc_docx_pkg=>ns_relationships }">|
                           && |<Relationship Id="rId1" Type="{ cs_part-rel_styles }" Target="styles.xml"/>|
-                          && COND string( WHEN mt_list IS NOT INITIAL
-                                          THEN |<Relationship Id="rId2" Type="{ cs_part-rel_numbering }" Target="numbering.xml"/>| ).
-    LOOP AT mt_image INTO DATA(ls_image).
+                          && temp108.
+    LOOP AT mt_image INTO ls_image.
       lv_document_rels = lv_document_rels
                       && |<Relationship Id="rIdImage{ sy-tabix }" Type="{ cs_part-rel_image }"|
                       && | Target="media/image{ sy-tabix }.{ ls_image-extension }"/>|.
@@ -921,13 +1159,18 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
     ENDIF.
     lv_document_rels = lv_document_rels && `</Relationships>`.
     " a body holds a paragraph at least, as one Word writes does
-    DATA(lv_body) = COND string( WHEN mv_body IS INITIAL THEN `<w:p/>` ELSE mv_body ).
+    IF mv_body IS INITIAL.
+      temp109 = `<w:p/>`.
+    ELSE.
+      temp109 = mv_body.
+    ENDIF.
+    lv_body = temp109.
     " a body that ends with a table gets a paragraph behind it, as one Word writes does
     IF strlen( lv_body ) >= 8 AND substring( val = lv_body
                                              off = strlen( lv_body ) - 8 ) = `</w:tbl>`.
       lv_body = lv_body && `<w:p/>`.
     ENDIF.
-    DATA(lv_document) = lc_declaration
+    lv_document = lc_declaration
                      && |<w:document xmlns:w="{ zabapdoc_cl_adoc_docx_tpl=>ns_main }"|
                      && ` xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"`
                      && ` xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"`
@@ -935,34 +1178,53 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
                      && ` xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">`
                      && |<w:body>{ lv_body }{ section( ) }</w:body></w:document>|.
 
-    DATA(lt_file) = VALUE zabapdoc_cl_adoc_docx_context=>ty_t_zip_file(
-            ( name = `[Content_Types].xml`          content = utf8( lv_types ) )
-            ( name = `_rels/.rels`                  content = utf8( lv_rels ) )
-            ( name = `word/document.xml`            content = utf8( lv_document ) )
-            ( name = `word/_rels/document.xml.rels` content = utf8( lv_document_rels ) )
-            ( name = `word/styles.xml`              content = utf8( lc_declaration && styles( ) ) ) ).
-    DATA(lv_namespaces) = |xmlns:w="{ zabapdoc_cl_adoc_docx_tpl=>ns_main }"|
+    CLEAR temp110.
+    temp111-name = `[Content_Types].xml`.
+    temp111-content = utf8( lv_types ).
+    INSERT temp111 INTO TABLE temp110.
+    temp111-name = `_rels/.rels`.
+    temp111-content = utf8( lv_rels ).
+    INSERT temp111 INTO TABLE temp110.
+    temp111-name = `word/document.xml`.
+    temp111-content = utf8( lv_document ).
+    INSERT temp111 INTO TABLE temp110.
+    temp111-name = `word/_rels/document.xml.rels`.
+    temp111-content = utf8( lv_document_rels ).
+    INSERT temp111 INTO TABLE temp110.
+    temp111-name = `word/styles.xml`.
+    temp111-content = utf8( lc_declaration && styles( ) ).
+    INSERT temp111 INTO TABLE temp110.
+    lt_file = temp110.
+    lv_namespaces = |xmlns:w="{ zabapdoc_cl_adoc_docx_tpl=>ns_main }"|
                        && ` xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"`.
     IF mv_header IS NOT INITIAL.
-      INSERT VALUE #( name    = `word/header1.xml`
-                      content = utf8( |{ lc_declaration }<w:hdr { lv_namespaces }>{ mv_header }</w:hdr>| ) ) INTO TABLE lt_file.
+      CLEAR temp112.
+      temp112-name = `word/header1.xml`.
+      temp112-content = utf8( |{ lc_declaration }<w:hdr { lv_namespaces }>{ mv_header }</w:hdr>| ).
+      INSERT temp112 INTO TABLE lt_file.
     ENDIF.
     IF mv_footer IS NOT INITIAL.
-      INSERT VALUE #( name    = `word/footer1.xml`
-                      content = utf8( |{ lc_declaration }<w:ftr { lv_namespaces }>{ mv_footer }</w:ftr>| ) ) INTO TABLE lt_file.
+      CLEAR temp113.
+      temp113-name = `word/footer1.xml`.
+      temp113-content = utf8( |{ lc_declaration }<w:ftr { lv_namespaces }>{ mv_footer }</w:ftr>| ).
+      INSERT temp113 INTO TABLE lt_file.
     ENDIF.
     LOOP AT mt_image INTO ls_image.
-      INSERT VALUE #( name    = |word/media/image{ sy-tabix }.{ ls_image-extension }|
-                      content = ls_image-content ) INTO TABLE lt_file.
+      CLEAR temp114.
+      temp114-name = |word/media/image{ sy-tabix }.{ ls_image-extension }|.
+      temp114-content = ls_image-content.
+      INSERT temp114 INTO TABLE lt_file.
     ENDLOOP.
     IF mt_list IS NOT INITIAL.
-      INSERT VALUE #( name    = `word/numbering.xml`
-                      content = utf8( lc_declaration && numbering( ) ) ) INTO TABLE lt_file.
+      CLEAR temp115.
+      temp115-name = `word/numbering.xml`.
+      temp115-content = utf8( lc_declaration && numbering( ) ).
+      INSERT temp115 INTO TABLE lt_file.
     ENDIF.
 
     TRY.
         result = zabapdoc_cl_adoc_docx_context=>zip_pack( lt_file ).
-      CATCH cx_root INTO DATA(lx_zip).
+      CATCH cx_root INTO lx_zip.
         RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
           EXPORTING
             val      = `DOCX_CREATE - the ZIP cannot be written`
@@ -974,9 +1236,21 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
   METHOD section.
 
     " A4: 210 x 297 mm in twentieths of a point; margins of 2.5 cm
+    DATA temp116 TYPE string.
+    DATA temp35 TYPE string.
+    IF mv_header IS NOT INITIAL.
+      temp116 = `<w:headerReference w:type="default" r:id="rIdHeader"/>`.
+    ELSE.
+      CLEAR temp116.
+    ENDIF.
+    IF mv_footer IS NOT INITIAL.
+      temp35 = `<w:footerReference w:type="default" r:id="rIdFooter"/>`.
+    ELSE.
+      CLEAR temp35.
+    ENDIF.
     result = `<w:sectPr>`
-          && COND string( WHEN mv_header IS NOT INITIAL THEN `<w:headerReference w:type="default" r:id="rIdHeader"/>` )
-          && COND string( WHEN mv_footer IS NOT INITIAL THEN `<w:footerReference w:type="default" r:id="rIdFooter"/>` )
+          && temp116
+          && temp35
           && `<w:pgSz w:w="11906" w:h="16838"/>`
           && `<w:pgMar w:top="1417" w:right="1417" w:bottom="1417" w:left="1417" w:header="709" w:footer="709" w:gutter="0"/>`
           && `</w:sectPr>`.
@@ -986,9 +1260,20 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
   METHOD styles.
 
     " heading n: bold, kept with the next paragraph, outline level n - 1
-    DATA(lv_headings) = ``.
+    DATA lv_headings TYPE string.
+      DATA temp117 TYPE string.
+      DATA lv_size LIKE temp117.
+    lv_headings = ``.
     DO 3 TIMES.
-      DATA(lv_size) = SWITCH string( sy-index WHEN 1 THEN `32` WHEN 2 THEN `28` ELSE `24` ).
+      CASE sy-index.
+        WHEN 1.
+          temp117 = `32`.
+        WHEN 2.
+          temp117 = `28`.
+        WHEN OTHERS.
+          temp117 = `24`.
+      ENDCASE.
+      lv_size = temp117.
       lv_headings = lv_headings
                  && |<w:style w:type="paragraph" w:styleId="Heading{ sy-index }">|
                  && |<w:name w:val="heading { sy-index }"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/>|

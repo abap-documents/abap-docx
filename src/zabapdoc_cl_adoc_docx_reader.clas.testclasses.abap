@@ -44,7 +44,8 @@ CLASS ltcl_files IMPLEMENTATION.
 
   METHOD docx.
 
-    DATA(lv_base64) = docx_base64( name ).
+    DATA lv_base64 TYPE string.
+    lv_base64 = docx_base64( name ).
     cl_abap_unit_assert=>assert_not_initial( act = lv_base64
                                              msg = |no document { name } in test/| ).
     result = zabapdoc_cl_adoc_docx_context=>conv_decode_x_base64( lv_base64 ).
@@ -53,7 +54,8 @@ CLASS ltcl_files IMPLEMENTATION.
 
   METHOD word_names.
 
-    DATA(lv_names) = word_base64( `*` ).
+    DATA lv_names TYPE string.
+    lv_names = word_base64( `*` ).
     IF lv_names IS NOT INITIAL.
       SPLIT lv_names AT ` ` INTO TABLE result.
     ENDIF.
@@ -258,17 +260,33 @@ CLASS ltcl_paragraphs IMPLEMENTATION.
 
   METHOD paragraphs.
 
-    DATA(lt_paragraph) = zabapdoc_cl_adoc_docx_reader=>load( ltcl_files=>docx( `read` ) )->paragraphs( ).
+    DATA lt_paragraph TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_paragraph.
+    DATA temp1 TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_paragraph.
+    DATA temp2 LIKE LINE OF temp1.
+    lt_paragraph = zabapdoc_cl_adoc_docx_reader=>load( ltcl_files=>docx( `read` ) )->paragraphs( ).
 
     " the paragraphs of the body; the text box, the table and the paragraph in it are none
+    CLEAR temp1.
+    temp2-text = `Delivery note`.
+    temp2-style = `Title`.
+    INSERT temp2 INTO TABLE temp1.
+    temp2-text = `ACME GmbH`.
+    temp2-style = `heading 1`.
+    INSERT temp2 INTO TABLE temp1.
+    temp2-text = |Name:\tExample AG\nMain Street 1 & 2|.
+    temp2-style = `Normal`.
+    INSERT temp2 INTO TABLE temp1.
+    temp2-text = `See the site.`.
+    temp2-style = `Normal`.
+    INSERT temp2 INTO TABLE temp1.
+    temp2-text = `Regards`.
+    temp2-style = `heading 2`.
+    INSERT temp2 INTO TABLE temp1.
+    temp2-text = ``.
+    temp2-style = `Normal`.
+    INSERT temp2 INTO TABLE temp1.
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabapdoc_cl_adoc_docx_reader=>ty_t_paragraph(
-                  ( text = `Delivery note`                                  style = `Title` )
-                  ( text = `ACME GmbH`                                      style = `heading 1` )
-                  ( text = |Name:\tExample AG\nMain Street 1 & 2|         style = `Normal` )
-                  ( text = `See the site.`                                  style = `Normal` )
-                  ( text = `Regards`                                        style = `heading 2` )
-                  ( text = ``                                               style = `Normal` ) )
+        exp = temp1
         act = lt_paragraph ).
 
   ENDMETHOD.
@@ -284,30 +302,50 @@ CLASS ltcl_paragraphs IMPLEMENTATION.
   METHOD default_style.
 
     " a paragraph without a style has the default paragraph style
-    DATA(lt_paragraph) = zabapdoc_cl_adoc_docx_reader=>load( ltcl_files=>docx( `read` ) )->paragraphs( ).
+    DATA lt_paragraph TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_paragraph.
+    FIELD-SYMBOLS <temp3> LIKE LINE OF lt_paragraph.
+    DATA temp4 LIKE sy-tabix.
+    lt_paragraph = zabapdoc_cl_adoc_docx_reader=>load( ltcl_files=>docx( `read` ) )->paragraphs( ).
+    temp4 = sy-tabix.
+    READ TABLE lt_paragraph INDEX 3 ASSIGNING <temp3>.
+    sy-tabix = temp4.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `Normal`
-                                        act = lt_paragraph[ 3 ]-style ).
+                                        act = <temp3>-style ).
 
   ENDMETHOD.
 
   METHOD without_styles.
 
     " no styles.xml: no name of a style
+    DATA temp5 TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_paragraph.
+    DATA temp6 LIKE LINE OF temp5.
+    CLEAR temp5.
+    temp6-text = `Dear {NAME},`.
+    INSERT temp6 INTO TABLE temp5.
+    temp6-text = `Thank you for your order.`.
+    INSERT temp6 INTO TABLE temp5.
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabapdoc_cl_adoc_docx_reader=>ty_t_paragraph( ( text = `Dear {NAME},` )
-                                                                   ( text = `Thank you for your order.` ) )
+        exp = temp5
         act = zabapdoc_cl_adoc_docx_reader=>load( ltcl_files=>docx( `placeholder` ) )->paragraphs( ) ).
 
   ENDMETHOD.
 
   METHOD no_document.
+        DATA temp7 TYPE zabapdoc_cl_adoc_docx_context=>ty_t_zip_file.
+        DATA temp8 LIKE LINE OF temp7.
+        DATA lx TYPE REF TO zabapdoc_cx_adoc_docx_error.
 
     TRY.
-        zabapdoc_cl_adoc_docx_reader=>load( zabapdoc_cl_adoc_docx_context=>zip_pack( VALUE #(
-            ( name    = `[Content_Types].xml`
-              content = zabapdoc_cl_adoc_docx_context=>conv_get_xstring_by_string( `<Types/>` ) ) ) ) ).
+        CLEAR temp7.
+        temp8-name = `[Content_Types].xml`.
+        temp8-content = zabapdoc_cl_adoc_docx_context=>conv_get_xstring_by_string( `<Types/>` ).
+        INSERT temp8 INTO TABLE temp7.
+        zabapdoc_cl_adoc_docx_reader=>load( zabapdoc_cl_adoc_docx_context=>zip_pack( temp7 ) ).
         cl_abap_unit_assert=>fail( `no exception for a package without a main document` ).
-      CATCH zabapdoc_cx_adoc_docx_error INTO DATA(lx).
+      CATCH zabapdoc_cx_adoc_docx_error INTO lx.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*main document*` ).
     ENDTRY.
@@ -317,13 +355,26 @@ CLASS ltcl_paragraphs IMPLEMENTATION.
   METHOD word_files.
 
     " the document saved by Word for reading (test/README.md) - when it is there
-    DATA(lt_name) = ltcl_files=>word_names( ).
-    IF NOT line_exists( lt_name[ table_line = `read` ] ).
+    DATA lt_name TYPE string_table.
+    DATA temp9 LIKE sy-subrc.
+    DATA lt_paragraph TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_paragraph.
+    FIELD-SYMBOLS <temp10> LIKE LINE OF lt_paragraph.
+    DATA temp11 LIKE sy-tabix.
+    lt_name = ltcl_files=>word_names( ).
+    READ TABLE lt_name WITH KEY table_line = `read` TRANSPORTING NO FIELDS.
+    temp9 = sy-subrc.
+    IF NOT temp9 = 0.
       RETURN.
     ENDIF.
-    DATA(lt_paragraph) = zabapdoc_cl_adoc_docx_reader=>load( ltcl_files=>word( `read` ) )->paragraphs( ).
+    lt_paragraph = zabapdoc_cl_adoc_docx_reader=>load( ltcl_files=>word( `read` ) )->paragraphs( ).
+    temp11 = sy-tabix.
+    READ TABLE lt_paragraph INDEX 1 ASSIGNING <temp10>.
+    sy-tabix = temp11.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `Title`
-                                        act = lt_paragraph[ 1 ]-style ).
+                                        act = <temp10>-style ).
 
   ENDMETHOD.
 
@@ -346,11 +397,33 @@ CLASS ltcl_tables IMPLEMENTATION.
 
   METHOD merged_cells.
 
+    DATA temp12 TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_tables.
+    DATA temp1 TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_table.
+    DATA temp2 TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_row.
+    DATA temp4 TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_row.
+    DATA temp6 TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_row.
+    DATA temp3 LIKE LINE OF temp6.
+    CLEAR temp12.
+    CLEAR temp1.
+    CLEAR temp2.
+    INSERT `Item and material` INTO TABLE temp2.
+    INSERT `` INTO TABLE temp2.
+    INSERT `Quantity` INTO TABLE temp2.
+    INSERT temp2 INTO TABLE temp1.
+    CLEAR temp4.
+    INSERT `10` INTO TABLE temp4.
+    INSERT `A-100` INTO TABLE temp4.
+    INSERT `3` INTO TABLE temp4.
+    INSERT temp4 INTO TABLE temp1.
+    CLEAR temp6.
+    INSERT `` INTO TABLE temp6.
+    INSERT `B-200` INTO TABLE temp6.
+    temp3 = |7\npieces|.
+    INSERT temp3 INTO TABLE temp6.
+    INSERT temp6 INTO TABLE temp1.
+    INSERT temp1 INTO TABLE temp12.
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabapdoc_cl_adoc_docx_reader=>ty_t_tables(
-                  ( VALUE #( ( VALUE #( ( `Item and material` ) ( `` ) ( `Quantity` ) ) )
-                             ( VALUE #( ( `10` ) ( `A-100` ) ( `3` ) ) )
-                             ( VALUE #( ( `` ) ( `B-200` ) ( |7\npieces| ) ) ) ) ) )
+        exp = temp12
         act = zabapdoc_cl_adoc_docx_reader=>load( ltcl_files=>docx( `read` ) )->tables( ) ).
 
   ENDMETHOD.
@@ -368,22 +441,48 @@ CLASS ltcl_tables IMPLEMENTATION.
              matnr TYPE string,
              menge TYPE string,
            END OF ty_s_item,
-           ty_t_item TYPE STANDARD TABLE OF ty_s_item WITH EMPTY KEY,
+           ty_t_item TYPE STANDARD TABLE OF ty_s_item WITH DEFAULT KEY,
            BEGIN OF ty_s_data,
              number  TYPE string,
              t_items TYPE ty_t_item,
            END OF ty_s_data.
 
     " what fill( ) wrote is read back as it was meant
-    DATA(lv_docx) = zabapdoc_cl_adoc_docx=>fill(
+    DATA temp14 TYPE ty_s_data.
+    DATA temp3 TYPE ty_t_item.
+    DATA temp4 LIKE LINE OF temp3.
+    DATA lv_docx TYPE xstring.
+    DATA temp15 TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_tables.
+    DATA temp5 TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_table.
+    DATA temp8 TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_row.
+    DATA temp10 TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_row.
+    CLEAR temp14.
+    temp14-number = `1`.
+    CLEAR temp3.
+    temp4-posnr = `10`.
+    temp4-matnr = `A-100`.
+    temp4-menge = `3`.
+    INSERT temp4 INTO TABLE temp3.
+    temp14-t_items = temp3.
+    lv_docx = zabapdoc_cl_adoc_docx=>fill(
                         template = ltcl_files=>docx( `table-row` )
-                        data     = VALUE ty_s_data( number  = `1`
-                                                    t_items = VALUE #( ( posnr = `10` matnr = `A-100` menge = `3` ) ) ) ).
+                        data     = temp14 ).
 
+    CLEAR temp15.
+    CLEAR temp5.
+    CLEAR temp8.
+    INSERT `Item` INTO TABLE temp8.
+    INSERT `Material` INTO TABLE temp8.
+    INSERT `Quantity` INTO TABLE temp8.
+    INSERT temp8 INTO TABLE temp5.
+    CLEAR temp10.
+    INSERT `10` INTO TABLE temp10.
+    INSERT `A-100` INTO TABLE temp10.
+    INSERT `3` INTO TABLE temp10.
+    INSERT temp10 INTO TABLE temp5.
+    INSERT temp5 INTO TABLE temp15.
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabapdoc_cl_adoc_docx_reader=>ty_t_tables(
-                  ( VALUE #( ( VALUE #( ( `Item` ) ( `Material` ) ( `Quantity` ) ) )
-                             ( VALUE #( ( `10` ) ( `A-100` ) ( `3` ) ) ) ) ) )
+        exp = temp15
         act = zabapdoc_cl_adoc_docx=>read( lv_docx )->tables( ) ).
 
   ENDMETHOD.
@@ -410,8 +509,14 @@ CLASS ltcl_placeholders IMPLEMENTATION.
   METHOD split_and_formats.
 
     " the placeholder of split.docx stands in three runs: it is found as one
+    DATA temp17 TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_placeholder.
+    DATA temp18 LIKE LINE OF temp17.
+    CLEAR temp17.
+    temp18-name = `NAME`.
+    temp18-kind = `value`.
+    INSERT temp18 INTO TABLE temp17.
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabapdoc_cl_adoc_docx_reader=>ty_t_placeholder( ( name = `NAME` kind = `value` ) )
+        exp = temp17
         act = zabapdoc_cl_adoc_docx_reader=>load( ltcl_files=>docx( `split` ) )->placeholders( ) ).
 
   ENDMETHOD.
@@ -419,57 +524,142 @@ CLASS ltcl_placeholders IMPLEMENTATION.
   METHOD every_part.
 
     " body, footnote, header and footer; the text box is in the body
+    DATA temp19 TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_placeholder.
+    DATA temp20 LIKE LINE OF temp19.
+    CLEAR temp19.
+    temp20-name = `NUMBER`.
+    temp20-kind = `value`.
+    INSERT temp20 INTO TABLE temp19.
+    temp20-name = `CUSTOMER-NAME`.
+    temp20-kind = `value`.
+    INSERT temp20 INTO TABLE temp19.
+    temp20-name = `NAME`.
+    temp20-kind = `value`.
+    INSERT temp20 INTO TABLE temp19.
+    temp20-name = `NOTE`.
+    temp20-kind = `value`.
+    INSERT temp20 INTO TABLE temp19.
+    temp20-name = `ADDRESS`.
+    temp20-kind = `value`.
+    INSERT temp20 INTO TABLE temp19.
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabapdoc_cl_adoc_docx_reader=>ty_t_placeholder( ( name = `NUMBER`        kind = `value` )
-                                                                     ( name = `CUSTOMER-NAME` kind = `value` )
-                                                                     ( name = `NAME`          kind = `value` )
-                                                                     ( name = `NOTE`          kind = `value` )
-                                                                     ( name = `ADDRESS`       kind = `value` ) )
+        exp = temp19
         act = zabapdoc_cl_adoc_docx_reader=>load( ltcl_files=>docx( `values` ) )->placeholders( ) ).
 
   ENDMETHOD.
 
   METHOD repeat_and_images.
 
+    DATA temp21 TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_placeholder.
+    DATA temp22 LIKE LINE OF temp21.
+    CLEAR temp21.
+    CLEAR temp22.
+    temp22-name = `LOGO`.
+    temp22-kind = `image`.
+    INSERT temp22 INTO TABLE temp21.
+    CLEAR temp22.
+    temp22-name = `T_ITEMS`.
+    temp22-kind = `repeat`.
+    INSERT temp22 INTO TABLE temp21.
+    CLEAR temp22.
+    temp22-name = `MATNR`.
+    temp22-kind = `value`.
+    temp22-table = `T_ITEMS`.
+    INSERT temp22 INTO TABLE temp21.
+    CLEAR temp22.
+    temp22-name = `IMAGE`.
+    temp22-kind = `image`.
+    temp22-table = `T_ITEMS`.
+    INSERT temp22 INTO TABLE temp21.
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabapdoc_cl_adoc_docx_reader=>ty_t_placeholder( ( name = `LOGO`    kind = `image` )
-                                                                     ( name = `T_ITEMS` kind = `repeat` )
-                                                                     ( name = `MATNR`   kind = `value` table = `T_ITEMS` )
-                                                                     ( name = `IMAGE`   kind = `image` table = `T_ITEMS` ) )
+        exp = temp21
         act = zabapdoc_cl_adoc_docx_reader=>load( ltcl_files=>docx( `image` ) )->placeholders( ) ).
 
   ENDMETHOD.
 
   METHOD nested_and_conditions.
 
-    DATA(lv_ct) = `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">`
+    DATA lv_ct TYPE string.
+    DATA lv_rels TYPE string.
+    DATA lv_doc TYPE string.
+    DATA temp23 TYPE zabapdoc_cl_adoc_docx_context=>ty_t_zip_file.
+    DATA temp24 LIKE LINE OF temp23.
+    DATA lv_docx TYPE xstring.
+    DATA temp25 TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_placeholder.
+    DATA temp26 LIKE LINE OF temp25.
+    lv_ct = `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">`
                && `<Default Extension="xml" ContentType="application/xml"/></Types>`.
-    DATA(lv_rels) = `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">`
+    lv_rels = `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">`
                  && `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument"`
                  && ` Target="word/document.xml"/></Relationships>`.
-    DATA(lv_doc) = `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>`
+    lv_doc = `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>`
                 && `<w:p><w:r><w:t>{?NOTE}{NOTE}{/NOTE} {DATE:date}</w:t></w:r></w:p>`
                 && `<w:p><w:r><w:t>{#T_ITEMS}{MATNR} {NETWR:amount:WAERS}</w:t></w:r></w:p>`
                 && `<w:p><w:r><w:t>{!T_SERIALS}none{/T_SERIALS}{#T_SERIALS}{SERNR}{/T_SERIALS}{MATNR}{/T_ITEMS}</w:t></w:r></w:p>`
                 && `<w:p><w:r><w:t>{MATNR} {/X}</w:t></w:r></w:p>`
                 && `</w:body></w:document>`.
-    DATA(lv_docx) = zabapdoc_cl_adoc_docx_context=>zip_pack( VALUE #(
-        ( name = `[Content_Types].xml` content = zabapdoc_cl_adoc_docx_context=>conv_get_xstring_by_string( lv_ct ) )
-        ( name = `_rels/.rels`         content = zabapdoc_cl_adoc_docx_context=>conv_get_xstring_by_string( lv_rels ) )
-        ( name = `word/document.xml`   content = zabapdoc_cl_adoc_docx_context=>conv_get_xstring_by_string( lv_doc ) ) ) ).
+    CLEAR temp23.
+    temp24-name = `[Content_Types].xml`.
+    temp24-content = zabapdoc_cl_adoc_docx_context=>conv_get_xstring_by_string( lv_ct ).
+    INSERT temp24 INTO TABLE temp23.
+    temp24-name = `_rels/.rels`.
+    temp24-content = zabapdoc_cl_adoc_docx_context=>conv_get_xstring_by_string( lv_rels ).
+    INSERT temp24 INTO TABLE temp23.
+    temp24-name = `word/document.xml`.
+    temp24-content = zabapdoc_cl_adoc_docx_context=>conv_get_xstring_by_string( lv_doc ).
+    INSERT temp24 INTO TABLE temp23.
+    lv_docx = zabapdoc_cl_adoc_docx_context=>zip_pack( temp23 ).
 
+    CLEAR temp25.
+    CLEAR temp26.
+    temp26-name = `NOTE`.
+    temp26-kind = `condition`.
+    INSERT temp26 INTO TABLE temp25.
+    CLEAR temp26.
+    temp26-name = `NOTE`.
+    temp26-kind = `value`.
+    INSERT temp26 INTO TABLE temp25.
+    CLEAR temp26.
+    temp26-name = `DATE`.
+    temp26-kind = `value`.
+    temp26-format = `date`.
+    INSERT temp26 INTO TABLE temp25.
+    CLEAR temp26.
+    temp26-name = `T_ITEMS`.
+    temp26-kind = `repeat`.
+    INSERT temp26 INTO TABLE temp25.
+    CLEAR temp26.
+    temp26-name = `MATNR`.
+    temp26-kind = `value`.
+    temp26-table = `T_ITEMS`.
+    INSERT temp26 INTO TABLE temp25.
+    CLEAR temp26.
+    temp26-name = `NETWR`.
+    temp26-kind = `value`.
+    temp26-table = `T_ITEMS`.
+    temp26-format = `amount:WAERS`.
+    INSERT temp26 INTO TABLE temp25.
+    CLEAR temp26.
+    temp26-name = `T_SERIALS`.
+    temp26-kind = `condition`.
+    temp26-table = `T_ITEMS`.
+    INSERT temp26 INTO TABLE temp25.
+    CLEAR temp26.
+    temp26-name = `T_SERIALS`.
+    temp26-kind = `repeat`.
+    temp26-table = `T_ITEMS`.
+    INSERT temp26 INTO TABLE temp25.
+    CLEAR temp26.
+    temp26-name = `SERNR`.
+    temp26-kind = `value`.
+    temp26-table = `T_SERIALS`.
+    INSERT temp26 INTO TABLE temp25.
+    CLEAR temp26.
+    temp26-name = `MATNR`.
+    temp26-kind = `value`.
+    INSERT temp26 INTO TABLE temp25.
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabapdoc_cl_adoc_docx_reader=>ty_t_placeholder(
-                  ( name = `NOTE`      kind = `condition` )
-                  ( name = `NOTE`      kind = `value` )
-                  ( name = `DATE`      kind = `value` format = `date` )
-                  ( name = `T_ITEMS`   kind = `repeat` )
-                  ( name = `MATNR`     kind = `value` table = `T_ITEMS` )
-                  ( name = `NETWR`     kind = `value` table = `T_ITEMS` format = `amount:WAERS` )
-                  ( name = `T_SERIALS` kind = `condition` table = `T_ITEMS` )
-                  ( name = `T_SERIALS` kind = `repeat` table = `T_ITEMS` )
-                  ( name = `SERNR`     kind = `value` table = `T_SERIALS` )
-                  ( name = `MATNR`     kind = `value` ) )
+        exp = temp25
         act = zabapdoc_cl_adoc_docx=>read( lv_docx )->placeholders( ) ).
 
   ENDMETHOD.
@@ -509,20 +699,24 @@ CLASS ltcl_properties IMPLEMENTATION.
 
   METHOD sample.
 
-    result = VALUE #( title   = `Order confirmation`
-                      author  = `ACME GmbH`
-                      created = `20270104090000`
-                      changed = `20270105173015` ).
+    CLEAR result.
+    result-title = `Order confirmation`.
+    result-author = `ACME GmbH`.
+    result-created = `20270104090000`.
+    result-changed = `20270105173015`.
 
   ENDMETHOD.
 
   METHOD read.
 
+    DATA temp27 TYPE zabapdoc_cl_adoc_docx_reader=>ty_s_properties.
+    CLEAR temp27.
+    temp27-title = `Delivery note`.
+    temp27-author = `Example AG`.
+    temp27-created = `20261102081500`.
+    temp27-changed = `20261201163045`.
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabapdoc_cl_adoc_docx_reader=>ty_s_properties( title   = `Delivery note`
-                                                                    author  = `Example AG`
-                                                                    created = `20261102081500`
-                                                                    changed = `20261201163045` )
+        exp = temp27
         act = zabapdoc_cl_adoc_docx_reader=>load( ltcl_files=>docx( `read` ) )->properties( ) ).
 
   ENDMETHOD.
@@ -536,15 +730,26 @@ CLASS ltcl_properties IMPLEMENTATION.
   METHOD set_new_part.
 
     " a document without core properties: the part, its type and its relationship are made
-    DATA(lv_docx) = zabapdoc_cl_adoc_docx=>set_properties( docx       = ltcl_files=>docx( `placeholder` )
+    DATA lv_docx TYPE xstring.
+    DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    DATA lt_part TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_part.
+    FIELD-SYMBOLS <temp28> LIKE LINE OF lt_part.
+    DATA temp29 LIKE sy-tabix.
+    lv_docx = zabapdoc_cl_adoc_docx=>set_properties( docx       = ltcl_files=>docx( `placeholder` )
                                                             properties = sample( ) ).
 
     cl_abap_unit_assert=>assert_equals( exp = sample( )
                                         act = zabapdoc_cl_adoc_docx=>read( lv_docx )->properties( ) ).
-    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( lv_docx ).
-    DATA(lt_part) = lo_pkg->parts( ).
+    lo_pkg = zabapdoc_cl_adoc_docx_pkg=>load( lv_docx ).
+    lt_part = lo_pkg->parts( ).
+    temp29 = sy-tabix.
+    READ TABLE lt_part WITH KEY name = `docProps/core.xml` ASSIGNING <temp28>.
+    sy-tabix = temp29.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = zabapdoc_cl_adoc_docx_reader=>cs_core-content_type
-                                        act = lt_part[ name = `docProps/core.xml` ]-content_type ).
+                                        act = <temp28>-content_type ).
     cl_abap_unit_assert=>assert_equals( exp = `docProps/core.xml`
                                         act = zabapdoc_cl_adoc_docx_reader=>core_part( lo_pkg ) ).
     cl_abap_unit_assert=>assert_char_cp(
@@ -556,7 +761,8 @@ CLASS ltcl_properties IMPLEMENTATION.
 
   METHOD set_replaces.
 
-    DATA(lv_docx) = zabapdoc_cl_adoc_docx=>set_properties( docx       = ltcl_files=>docx( `read` )
+    DATA lv_docx TYPE xstring.
+    lv_docx = zabapdoc_cl_adoc_docx=>set_properties( docx       = ltcl_files=>docx( `read` )
                                                             properties = sample( ) ).
 
     cl_abap_unit_assert=>assert_equals( exp = sample( )
@@ -572,22 +778,33 @@ CLASS ltcl_properties IMPLEMENTATION.
   METHOD set_keeps_others.
 
     " only the title: the rest stays as it was
-    DATA(lv_docx) = zabapdoc_cl_adoc_docx=>set_properties( docx       = ltcl_files=>docx( `read` )
-                                                            properties = VALUE #( title = `New title` ) ).
+    DATA temp30 TYPE zabapdoc_cl_adoc_docx_reader=>ty_s_properties.
+    DATA lv_docx TYPE xstring.
+    DATA temp31 TYPE zabapdoc_cl_adoc_docx_reader=>ty_s_properties.
+    CLEAR temp30.
+    temp30-title = `New title`.
+    lv_docx = zabapdoc_cl_adoc_docx=>set_properties( docx       = ltcl_files=>docx( `read` )
+                                                            properties = temp30 ).
 
+    CLEAR temp31.
+    temp31-title = `New title`.
+    temp31-author = `Example AG`.
+    temp31-created = `20261102081500`.
+    temp31-changed = `20261201163045`.
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabapdoc_cl_adoc_docx_reader=>ty_s_properties( title   = `New title`
-                                                                    author  = `Example AG`
-                                                                    created = `20261102081500`
-                                                                    changed = `20261201163045` )
+        exp = temp31
         act = zabapdoc_cl_adoc_docx=>read( lv_docx )->properties( ) ).
 
   ENDMETHOD.
 
   METHOD set_escapes.
 
-    DATA(lv_docx) = zabapdoc_cl_adoc_docx=>set_properties( docx       = ltcl_files=>docx( `read` )
-                                                            properties = VALUE #( author = `Smith & Sons <Ltd>` ) ).
+    DATA temp32 TYPE zabapdoc_cl_adoc_docx_reader=>ty_s_properties.
+    DATA lv_docx TYPE xstring.
+    CLEAR temp32.
+    temp32-author = `Smith & Sons <Ltd>`.
+    lv_docx = zabapdoc_cl_adoc_docx=>set_properties( docx       = ltcl_files=>docx( `read` )
+                                                            properties = temp32 ).
 
     cl_abap_unit_assert=>assert_equals( exp = `Smith & Sons <Ltd>`
                                         act = zabapdoc_cl_adoc_docx=>read( lv_docx )->properties( )-author ).
@@ -613,7 +830,7 @@ CLASS ltcl_output DEFINITION FINAL
         "! title and author the tools must read: title=..., author=...
         properties TYPE string_table,
       END OF ty_s_document,
-      ty_t_document TYPE STANDARD TABLE OF ty_s_document WITH EMPTY KEY.
+      ty_t_document TYPE STANDARD TABLE OF ty_s_document WITH DEFAULT KEY.
 
     CLASS-METHODS documents
       RETURNING
@@ -630,23 +847,50 @@ CLASS ltcl_output IMPLEMENTATION.
 
   METHOD documents.
 
-    DATA(ls_sample) = ltcl_properties=>sample( ).
-    INSERT VALUE #( name       = `reader-properties-new`
-                    docx       = zabapdoc_cl_adoc_docx=>set_properties( docx       = ltcl_files=>docx( `placeholder` )
-                                                                         properties = ls_sample )
-                    text       = VALUE #( ( `Dear {NAME},` ) ( `Thank you for your order.` ) )
-                    properties = VALUE #( ( |title={ ls_sample-title }| ) ( |author={ ls_sample-author }| ) ) ) INTO TABLE result.
-    INSERT VALUE #( name       = `reader-properties-set`
-                    docx       = zabapdoc_cl_adoc_docx=>set_properties( docx       = ltcl_files=>docx( `read` )
-                                                                         properties = VALUE #( author = `Smith & Sons <Ltd>` ) )
-                    original   = ltcl_files=>docx( `read` )
-                    properties = VALUE #( ( `title=Delivery note` ) ( `author=Smith & Sons <Ltd>` ) ) ) INTO TABLE result.
+    DATA ls_sample TYPE zabapdoc_cl_adoc_docx_reader=>ty_s_properties.
+    DATA temp33 TYPE ltcl_output=>ty_s_document.
+    DATA temp7 TYPE string_table.
+    DATA temp9 TYPE string_table.
+    DATA temp13 LIKE LINE OF temp9.
+    DATA temp14 LIKE LINE OF temp9.
+    DATA temp34 TYPE ltcl_output=>ty_s_document.
+    DATA temp11 TYPE zabapdoc_cl_adoc_docx_reader=>ty_s_properties.
+    DATA temp12 TYPE string_table.
+    ls_sample = ltcl_properties=>sample( ).
+    CLEAR temp33.
+    temp33-name = `reader-properties-new`.
+    temp33-docx = zabapdoc_cl_adoc_docx=>set_properties( docx = ltcl_files=>docx( `placeholder` ) properties = ls_sample ).
+    CLEAR temp7.
+    INSERT `Dear {NAME},` INTO TABLE temp7.
+    INSERT `Thank you for your order.` INTO TABLE temp7.
+    temp33-text = temp7.
+    CLEAR temp9.
+    temp13 = |title={ ls_sample-title }|.
+    INSERT temp13 INTO TABLE temp9.
+    temp14 = |author={ ls_sample-author }|.
+    INSERT temp14 INTO TABLE temp9.
+    temp33-properties = temp9.
+    INSERT temp33 INTO TABLE result.
+    CLEAR temp34.
+    temp34-name = `reader-properties-set`.
+    CLEAR temp11.
+    temp11-author = `Smith & Sons <Ltd>`.
+    temp34-docx = zabapdoc_cl_adoc_docx=>set_properties( docx = ltcl_files=>docx( `read` ) properties = temp11 ).
+    temp34-original = ltcl_files=>docx( `read` ).
+    CLEAR temp12.
+    INSERT `title=Delivery note` INTO TABLE temp12.
+    INSERT `author=Smith & Sons <Ltd>` INTO TABLE temp12.
+    temp34-properties = temp12.
+    INSERT temp34 INTO TABLE result.
 
   ENDMETHOD.
 
   METHOD every_document_reads.
 
-    LOOP AT documents( ) INTO DATA(ls_document).
+    DATA temp35 TYPE ltcl_output=>ty_t_document.
+    DATA ls_document LIKE LINE OF temp35.
+    temp35 = documents( ).
+    LOOP AT temp35 INTO ls_document.
       cl_abap_unit_assert=>assert_not_initial( act = zabapdoc_cl_adoc_docx=>read( ls_document-docx )->properties( )-title
                                                msg = ls_document-name ).
     ENDLOOP.
