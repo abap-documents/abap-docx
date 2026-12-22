@@ -101,8 +101,11 @@ CLASS zabapdoc_cl_adoc_docx IMPLEMENTATION.
 
     CONSTANTS lc_core TYPE string VALUE `docProps/core.xml`.
 
-    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( docx ).
-    DATA(lv_part) = zabapdoc_cl_adoc_docx_reader=>core_part( lo_pkg ).
+    DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    DATA lv_part TYPE string.
+    DATA lv_xml TYPE string.
+    lo_pkg = zabapdoc_cl_adoc_docx_pkg=>load( docx ).
+    lv_part = zabapdoc_cl_adoc_docx_reader=>core_part( lo_pkg ).
     IF lv_part IS INITIAL.
       lv_part = lc_core.
       lo_pkg->add( name         = lv_part
@@ -118,7 +121,7 @@ CLASS zabapdoc_cl_adoc_docx IMPLEMENTATION.
                        target = lv_part ).
     ENDIF.
 
-    DATA(lv_xml) = lo_pkg->get_text( lv_part ).
+    lv_xml = lo_pkg->get_text( lv_part ).
     IF properties-title IS NOT INITIAL.
       lv_xml = set_property( xml       = lv_xml
                              local     = `title`
@@ -157,19 +160,34 @@ CLASS zabapdoc_cl_adoc_docx IMPLEMENTATION.
 
   METHOD set_property.
 
-    DATA(lv_text) = zabapdoc_cl_adoc_docx_context=>c_escape_xml( text ).
-    DATA(lt_node) = zabapdoc_cl_adoc_docx_pkg=>xml_nodes( xml ).
-    DATA(lv_prefix) = zabapdoc_cl_adoc_docx_pkg=>xml_prefix( xml       = xml
+    DATA lv_text TYPE string.
+    DATA lt_node TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_node.
+    DATA lv_prefix TYPE string.
+    DATA ls_node LIKE LINE OF lt_node.
+        DATA lv_open TYPE string.
+        DATA ls_close LIKE LINE OF lt_node.
+        FIELD-SYMBOLS <temp1> LIKE LINE OF lt_node.
+        DATA temp2 LIKE sy-tabix.
+    DATA lv_element TYPE string.
+    DATA lv_root TYPE i.
+    DATA ls_root LIKE LINE OF lt_node.
+    FIELD-SYMBOLS <temp3> LIKE LINE OF lt_node.
+    DATA temp4 LIKE sy-tabix.
+      FIELD-SYMBOLS <temp8> LIKE LINE OF lt_node.
+      DATA temp9 LIKE sy-tabix.
+    lv_text = zabapdoc_cl_adoc_docx_context=>c_escape_xml( text ).
+    lt_node = zabapdoc_cl_adoc_docx_pkg=>xml_nodes( xml ).
+    lv_prefix = zabapdoc_cl_adoc_docx_pkg=>xml_prefix( xml       = xml
                                                               namespace = namespace ).
 
     " the element there is: its text replaced
-    LOOP AT lt_node INTO DATA(ls_node)
+    LOOP AT lt_node INTO ls_node
          WHERE ( kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open OR kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-empty ).
       IF ls_node-name <> |{ lv_prefix }{ local }|.
         CONTINUE.
       ENDIF.
       IF ls_node-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-empty.
-        DATA(lv_open) = substring( val = xml
+        lv_open = substring( val = xml
                                    off = ls_node-offset
                                    len = ls_node-length - 2 ).
         result = substring( val = xml
@@ -178,7 +196,13 @@ CLASS zabapdoc_cl_adoc_docx IMPLEMENTATION.
               && substring( val = xml
                             off = ls_node-offset + ls_node-length ).
       ELSEIF ls_node-match > 0.
-        DATA(ls_close) = lt_node[ ls_node-match ].
+        temp2 = sy-tabix.
+        READ TABLE lt_node INDEX ls_node-match ASSIGNING <temp1>.
+        sy-tabix = temp2.
+        IF sy-subrc <> 0.
+          ASSERT 1 = 0.
+        ENDIF.
+        ls_close = <temp1>.
         result = substring( val = xml
                             len = ls_node-offset + ls_node-length )
               && lv_text
@@ -191,12 +215,12 @@ CLASS zabapdoc_cl_adoc_docx IMPLEMENTATION.
     ENDLOOP.
 
     " none: a new one before the end of the root, its namespaces declared on it
-    DATA(lv_element) = |<{ prefix }:{ local } xmlns:{ prefix }="{ namespace }"|.
+    lv_element = |<{ prefix }:{ local } xmlns:{ prefix }="{ namespace }"|.
     IF date = abap_true.
       lv_element = lv_element && | xmlns:xsi="{ zabapdoc_cl_adoc_docx_reader=>cs_core-xsi }" xsi:type="dcterms:W3CDTF"|.
     ENDIF.
     lv_element = |{ lv_element }>{ lv_text }</{ prefix }:{ local }>|.
-    DATA(lv_root) = 0.
+    lv_root = 0.
     LOOP AT lt_node INTO ls_node WHERE kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open
                                     OR kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-empty.
       lv_root = sy-tabix.
@@ -207,7 +231,13 @@ CLASS zabapdoc_cl_adoc_docx IMPLEMENTATION.
         EXPORTING
           val = `DOCX_PROPERTIES - the core properties have no root element`.
     ENDIF.
-    DATA(ls_root) = lt_node[ lv_root ].
+    temp4 = sy-tabix.
+    READ TABLE lt_node INDEX lv_root ASSIGNING <temp3>.
+    sy-tabix = temp4.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    ls_root = <temp3>.
     IF ls_root-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-empty.
       lv_open = substring( val = xml
                            off = ls_root-offset
@@ -218,7 +248,13 @@ CLASS zabapdoc_cl_adoc_docx IMPLEMENTATION.
             && substring( val = xml
                           off = ls_root-offset + ls_root-length ).
     ELSE.
-      ls_close = lt_node[ ls_root-match ].
+      temp9 = sy-tabix.
+      READ TABLE lt_node INDEX ls_root-match ASSIGNING <temp8>.
+      sy-tabix = temp9.
+      IF sy-subrc <> 0.
+        ASSERT 1 = 0.
+      ENDIF.
+      ls_close = <temp8>.
       result = substring( val = xml
                           len = ls_close-offset )
             && lv_element
@@ -230,7 +266,7 @@ CLASS zabapdoc_cl_adoc_docx IMPLEMENTATION.
 
   METHOD create.
 
-    result = NEW #( ).
+    CREATE OBJECT result.
 
   ENDMETHOD.
 
@@ -249,9 +285,11 @@ CLASS zabapdoc_cl_adoc_docx IMPLEMENTATION.
 
   METHOD fill_strict.
 
-    DATA(lo_filled) = fill_with_log( template = template
+    DATA lo_filled TYPE REF TO zabapdoc_cl_adoc_docx_tpl.
+    DATA lt_missing TYPE string_table.
+    lo_filled = fill_with_log( template = template
                                      data     = data ).
-    DATA(lt_missing) = lo_filled->missing( ).
+    lt_missing = lo_filled->missing( ).
     IF lt_missing IS NOT INITIAL.
       RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
         EXPORTING

@@ -12,7 +12,7 @@ CLASS ltcl_output DEFINITION FINAL
         text     TYPE string_table,
         original TYPE xstring,
       END OF ty_s_document,
-      ty_t_document TYPE STANDARD TABLE OF ty_s_document WITH EMPTY KEY.
+      ty_t_document TYPE STANDARD TABLE OF ty_s_document WITH DEFAULT KEY.
 
     CLASS-METHODS documents
       RETURNING
@@ -42,18 +42,39 @@ CLASS ltcl_render IMPLEMENTATION.
 
   METHOD parts.
 
-    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx=>create( )->render( ) ).
+    DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    DATA temp1 TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_part.
+    DATA temp2 LIKE LINE OF temp1.
+    DATA lt_rel TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_rel.
+    FIELD-SYMBOLS <temp3> LIKE LINE OF lt_rel.
+    DATA temp4 LIKE sy-tabix.
+    lo_pkg = zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx=>create( )->render( ) ).
 
+    CLEAR temp1.
+    temp2-name = `_rels/.rels`.
+    temp2-content_type = zabapdoc_cl_adoc_docx_pkg=>ct_relationships.
+    INSERT temp2 INTO TABLE temp1.
+    temp2-name = `word/document.xml`.
+    temp2-content_type = zabapdoc_cl_adoc_docx_doc=>cs_part-ct_main.
+    INSERT temp2 INTO TABLE temp1.
+    temp2-name = `word/_rels/document.xml.rels`.
+    temp2-content_type = zabapdoc_cl_adoc_docx_pkg=>ct_relationships.
+    INSERT temp2 INTO TABLE temp1.
+    temp2-name = `word/styles.xml`.
+    temp2-content_type = zabapdoc_cl_adoc_docx_doc=>cs_part-ct_styles.
+    INSERT temp2 INTO TABLE temp1.
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabapdoc_cl_adoc_docx_pkg=>ty_t_part(
-                  ( name = `_rels/.rels`                  content_type = zabapdoc_cl_adoc_docx_pkg=>ct_relationships )
-                  ( name = `word/document.xml`            content_type = zabapdoc_cl_adoc_docx_doc=>cs_part-ct_main )
-                  ( name = `word/_rels/document.xml.rels` content_type = zabapdoc_cl_adoc_docx_pkg=>ct_relationships )
-                  ( name = `word/styles.xml`              content_type = zabapdoc_cl_adoc_docx_doc=>cs_part-ct_styles ) )
+        exp = temp1
         act = lo_pkg->parts( ) ).
-    DATA(lt_rel) = lo_pkg->rels( `word/document.xml` ).
+    lt_rel = lo_pkg->rels( `word/document.xml` ).
+    temp4 = sy-tabix.
+    READ TABLE lt_rel WITH KEY type = zabapdoc_cl_adoc_docx_doc=>cs_part-rel_styles ASSIGNING <temp3>.
+    sy-tabix = temp4.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `word/styles.xml`
-                                        act = lt_rel[ type = zabapdoc_cl_adoc_docx_doc=>cs_part-rel_styles ]-part ).
+                                        act = <temp3>-part ).
 
   ENDMETHOD.
 
@@ -67,15 +88,22 @@ CLASS ltcl_render IMPLEMENTATION.
 
   METHOD styles.
 
-    DATA(lv_xml) = zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx=>create( )->render( ) )->get_text( `word/styles.xml` ).
+    DATA lv_xml TYPE string.
+    DATA temp1 TYPE string_table.
+    DATA temp5 LIKE temp1.
+    DATA lv_style LIKE LINE OF temp5.
+    lv_xml = zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx=>create( )->render( ) )->get_text( `word/styles.xml` ).
 
-    LOOP AT VALUE string_table( ( `w:styleId="Normal"><w:name w:val="Normal"/>` )
-                                ( `w:styleId="Title"><w:name w:val="Title"/>` )
-                                ( `w:styleId="Heading1"><w:name w:val="heading 1"/>` )
-                                ( `w:styleId="Heading2"><w:name w:val="heading 2"/>` )
-                                ( `w:styleId="Heading3"><w:name w:val="heading 3"/>` )
-                                ( `w:styleId="TableGrid"><w:name w:val="Table Grid"/>` )
-                                ( `<w:rFonts w:ascii="Arial"` ) ) INTO DATA(lv_style).
+    CLEAR temp1.
+    INSERT `w:styleId="Normal"><w:name w:val="Normal"/>` INTO TABLE temp1.
+    INSERT `w:styleId="Title"><w:name w:val="Title"/>` INTO TABLE temp1.
+    INSERT `w:styleId="Heading1"><w:name w:val="heading 1"/>` INTO TABLE temp1.
+    INSERT `w:styleId="Heading2"><w:name w:val="heading 2"/>` INTO TABLE temp1.
+    INSERT `w:styleId="Heading3"><w:name w:val="heading 3"/>` INTO TABLE temp1.
+    INSERT `w:styleId="TableGrid"><w:name w:val="Table Grid"/>` INTO TABLE temp1.
+    INSERT `<w:rFonts w:ascii="Arial"` INTO TABLE temp1.
+    temp5 = temp1.
+    LOOP AT temp5 INTO lv_style.
       cl_abap_unit_assert=>assert_char_cp( act = lv_xml
                                            exp = |*{ lv_style }*| ).
     ENDLOOP.
@@ -84,8 +112,14 @@ CLASS ltcl_render IMPLEMENTATION.
 
   METHOD empty_body.
 
+    DATA temp6 TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_paragraph.
+    DATA temp7 LIKE LINE OF temp6.
+    CLEAR temp6.
+    temp7-text = ``.
+    temp7-style = `Normal`.
+    INSERT temp7 INTO TABLE temp6.
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabapdoc_cl_adoc_docx_reader=>ty_t_paragraph( ( text = `` style = `Normal` ) )
+        exp = temp6
         act = zabapdoc_cl_adoc_docx=>read( zabapdoc_cl_adoc_docx=>create( )->render( ) )->paragraphs( ) ).
 
   ENDMETHOD.
@@ -151,7 +185,8 @@ CLASS ltcl_text IMPLEMENTATION.
 
   METHOD alignment.
 
-    DATA(lv_body) = body( zabapdoc_cl_adoc_docx=>create( )->paragraph( text      = `a`
+    DATA lv_body TYPE string.
+    lv_body = body( zabapdoc_cl_adoc_docx=>create( )->paragraph( text      = `a`
                                                                          alignment = `center` )->paragraph(
                                                                          text      = `b`
                                                                          alignment = zabapdoc_cl_adoc_docx_doc=>cs_alignment-right )->paragraph(
@@ -165,12 +200,13 @@ CLASS ltcl_text IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD alignment_unknown.
+        DATA lx TYPE REF TO zabapdoc_cx_adoc_docx_error.
 
     TRY.
         zabapdoc_cl_adoc_docx=>create( )->paragraph( text      = `a`
                                                       alignment = `middle` ).
         cl_abap_unit_assert=>fail( `no exception for an alignment that is none` ).
-      CATCH zabapdoc_cx_adoc_docx_error INTO DATA(lx).
+      CATCH zabapdoc_cx_adoc_docx_error INTO lx.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*middle*` ).
     ENDTRY.
@@ -190,7 +226,8 @@ CLASS ltcl_text IMPLEMENTATION.
 
   METHOD headings.
 
-    DATA(lv_body) = body( zabapdoc_cl_adoc_docx=>create( )->heading( `One` )->heading( text  = `Two`
+    DATA lv_body TYPE string.
+    lv_body = body( zabapdoc_cl_adoc_docx=>create( )->heading( `One` )->heading( text  = `Two`
                                                                                           level = 2 )->heading(
                                                                                           text  = `Nine`
                                                                                           level = 9 ) ).
@@ -256,16 +293,27 @@ CLASS ltcl_text IMPLEMENTATION.
 
   METHOD read_back.
 
-    DATA(lv_docx) = zabapdoc_cl_adoc_docx=>create( )->paragraph( text  = `Delivery note`
+    DATA lv_docx TYPE xstring.
+    DATA temp8 TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_paragraph.
+    DATA temp9 LIKE LINE OF temp8.
+    lv_docx = zabapdoc_cl_adoc_docx=>create( )->paragraph( text  = `Delivery note`
                                                                   style = zabapdoc_cl_adoc_docx_doc=>cs_style-title
                                                    )->heading( `ACME GmbH`
                                                    )->paragraph( `Order <b>4711</b>`
                                                    )->render( ).
 
+    CLEAR temp8.
+    temp9-text = `Delivery note`.
+    temp9-style = `Title`.
+    INSERT temp9 INTO TABLE temp8.
+    temp9-text = `ACME GmbH`.
+    temp9-style = `heading 1`.
+    INSERT temp9 INTO TABLE temp8.
+    temp9-text = `Order 4711`.
+    temp9-style = `Normal`.
+    INSERT temp9 INTO TABLE temp8.
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabapdoc_cl_adoc_docx_reader=>ty_t_paragraph( ( text = `Delivery note` style = `Title` )
-                                                                   ( text = `ACME GmbH`     style = `heading 1` )
-                                                                   ( text = `Order 4711`    style = `Normal` ) )
+        exp = temp8
         act = zabapdoc_cl_adoc_docx=>read( lv_docx )->paragraphs( ) ).
 
   ENDMETHOD.
@@ -286,7 +334,7 @@ CLASS ltcl_table DEFINITION FINAL
         datum TYPE d,
         price TYPE i,
       END OF ty_s_item,
-      ty_t_item TYPE STANDARD TABLE OF ty_s_item WITH EMPTY KEY.
+      ty_t_item TYPE STANDARD TABLE OF ty_s_item WITH DEFAULT KEY.
 
     "! Two items
     CLASS-METHODS items
@@ -313,14 +361,29 @@ CLASS ltcl_table IMPLEMENTATION.
 
   METHOD items.
 
-    result = VALUE #( ( posnr = `000010` matnr = `A-100` menge = `3.5` datum = `20270104` price = 1200 )
-                      ( posnr = `000020` matnr = `B-200` menge = `12` datum = `20270211` price = 35 ) ).
+    DATA temp10 TYPE ltcl_table=>ty_t_item.
+    DATA temp11 LIKE LINE OF temp10.
+    CLEAR temp10.
+    temp11-posnr = `000010`.
+    temp11-matnr = `A-100`.
+    temp11-menge = `3.5`.
+    temp11-datum = `20270104`.
+    temp11-price = 1200.
+    INSERT temp11 INTO TABLE temp10.
+    temp11-posnr = `000020`.
+    temp11-matnr = `B-200`.
+    temp11-menge = `12`.
+    temp11-datum = `20270211`.
+    temp11-price = 35.
+    INSERT temp11 INTO TABLE temp10.
+    result = temp10.
 
   ENDMETHOD.
 
   METHOD columns_and_rows.
 
-    DATA(lv_body) = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->table( items( ) ) ).
+    DATA lv_body TYPE string.
+    lv_body = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->table( items( ) ) ).
 
     cl_abap_unit_assert=>assert_equals( exp = 2
                                         act = count( val = lv_body
@@ -341,9 +404,14 @@ CLASS ltcl_table IMPLEMENTATION.
 
   METHOD titles.
 
-    DATA(lv_body) = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->table(
+    DATA temp12 TYPE string_table.
+    DATA lv_body TYPE string.
+    CLEAR temp12.
+    INSERT `Item` INTO TABLE temp12.
+    INSERT `Material` INTO TABLE temp12.
+    lv_body = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->table(
                                          data   = items( )
-                                         titles = VALUE #( ( `Item` ) ( `Material` ) ) ) ).
+                                         titles = temp12 ) ).
 
     " a header row, repeated on every page; titles missing at the end are empty
     cl_abap_unit_assert=>assert_char_cp(
@@ -355,9 +423,14 @@ CLASS ltcl_table IMPLEMENTATION.
 
   METHOD widths.
 
-    DATA(lv_body) = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->table(
+    DATA temp14 TYPE zabapdoc_cl_adoc_docx_doc=>ty_t_mm.
+    DATA lv_body TYPE string.
+    CLEAR temp14.
+    INSERT `15` INTO TABLE temp14.
+    INSERT `40.5` INTO TABLE temp14.
+    lv_body = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->table(
                                          data   = items( )
-                                         widths = VALUE #( ( `15` ) ( `40.5` ) ) ) ).
+                                         widths = temp14 ) ).
 
     " 15 mm and 40.5 mm; the others share the 160 mm as if no width were given
     cl_abap_unit_assert=>assert_char_cp(
@@ -368,9 +441,15 @@ CLASS ltcl_table IMPLEMENTATION.
 
   METHOD alignments.
 
-    DATA(lv_body) = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->table(
+    DATA temp16 TYPE string_table.
+    DATA lv_body TYPE string.
+    CLEAR temp16.
+    INSERT `CENTER` INTO TABLE temp16.
+    INSERT `` INTO TABLE temp16.
+    INSERT `left` INTO TABLE temp16.
+    lv_body = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->table(
                                          data       = items( )
-                                         alignments = VALUE #( ( `CENTER` ) ( `` ) ( `left` ) ) ) ).
+                                         alignments = temp16 ) ).
 
     " the first centred, the quantity left as asked, the price right as a number
     cl_abap_unit_assert=>assert_char_cp(
@@ -381,12 +460,16 @@ CLASS ltcl_table IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD alignment_unknown.
+        DATA temp18 TYPE string_table.
+        DATA lx TYPE REF TO zabapdoc_cx_adoc_docx_error.
 
     TRY.
+        CLEAR temp18.
+        INSERT `justify` INTO TABLE temp18.
         zabapdoc_cl_adoc_docx=>create( )->table( data       = items( )
-                                                  alignments = VALUE #( ( `justify` ) ) ).
+                                                  alignments = temp18 ).
         cl_abap_unit_assert=>fail( `no exception for an alignment that is none` ).
-      CATCH zabapdoc_cx_adoc_docx_error INTO DATA(lx).
+      CATCH zabapdoc_cx_adoc_docx_error INTO lx.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*justify*` ).
     ENDTRY.
@@ -396,18 +479,47 @@ CLASS ltcl_table IMPLEMENTATION.
   METHOD formats.
 
     DATA lv_date TYPE d VALUE `20270104`.
-    DATA(lt_item) = items( ).
-    DATA(ls_item) = lt_item[ 1 ].
-    DATA(lt_table) = zabapdoc_cl_adoc_docx=>read( zabapdoc_cl_adoc_docx=>create( )->table( items( ) )->render( ) )->tables( ).
+    DATA lt_item TYPE ltcl_table=>ty_t_item.
+    DATA ls_item LIKE LINE OF lt_item.
+    FIELD-SYMBOLS <temp3> LIKE LINE OF lt_item.
+    DATA temp4 LIKE sy-tabix.
+    DATA lt_table TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_tables.
+    DATA temp20 TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_row.
+    FIELD-SYMBOLS <temp5> LIKE LINE OF lt_table.
+    DATA temp6 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp1> LIKE LINE OF <temp5>.
+    DATA temp2 LIKE sy-tabix.
+    lt_item = items( ).
+    temp4 = sy-tabix.
+    READ TABLE lt_item INDEX 1 ASSIGNING <temp3>.
+    sy-tabix = temp4.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    ls_item = <temp3>.
+    lt_table = zabapdoc_cl_adoc_docx=>read( zabapdoc_cl_adoc_docx=>create( )->table( items( ) )->render( ) )->tables( ).
 
+    CLEAR temp20.
+    INSERT `000010` INTO TABLE temp20.
+    INSERT `A-100` INTO TABLE temp20.
+    INSERT zabapdoc_cl_adoc_docx_context=>conv_get_text_by_user( ls_item-menge ) INTO TABLE temp20.
+    INSERT zabapdoc_cl_adoc_docx_context=>conv_get_text_by_user( lv_date ) INTO TABLE temp20.
+    INSERT zabapdoc_cl_adoc_docx_context=>conv_get_text_by_user( ls_item-price ) INTO TABLE temp20.
+    temp6 = sy-tabix.
+    READ TABLE lt_table INDEX 1 ASSIGNING <temp5>.
+    sy-tabix = temp6.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp2 = sy-tabix.
+    READ TABLE <temp5> INDEX 1 ASSIGNING <temp1>.
+    sy-tabix = temp2.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabapdoc_cl_adoc_docx_reader=>ty_t_row(
-                  ( `000010` )
-                  ( `A-100` )
-                  ( zabapdoc_cl_adoc_docx_context=>conv_get_text_by_user( ls_item-menge ) )
-                  ( zabapdoc_cl_adoc_docx_context=>conv_get_text_by_user( lv_date ) )
-                  ( zabapdoc_cl_adoc_docx_context=>conv_get_text_by_user( ls_item-price ) ) )
-        act = lt_table[ 1 ][ 1 ] ).
+        exp = temp20
+        act = <temp1> ).
 
   ENDMETHOD.
 
@@ -416,10 +528,16 @@ CLASS ltcl_table IMPLEMENTATION.
     TYPES: BEGIN OF ty_s_text,
              text TYPE string,
            END OF ty_s_text,
-           ty_t_text TYPE STANDARD TABLE OF ty_s_text WITH EMPTY KEY.
+           ty_t_text TYPE STANDARD TABLE OF ty_s_text WITH DEFAULT KEY.
 
-    DATA(lv_body) = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->table(
-                                         VALUE ty_t_text( ( text = |<b>not bold</b> & more\nsecond line| ) ) ) ).
+    DATA temp22 TYPE ty_t_text.
+    DATA temp23 LIKE LINE OF temp22.
+    DATA lv_body TYPE string.
+    CLEAR temp22.
+    temp23-text = |<b>not bold</b> & more\nsecond line|.
+    INSERT temp23 INTO TABLE temp22.
+    lv_body = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->table(
+                                         temp22 ) ).
 
     cl_abap_unit_assert=>assert_char_cp(
         act = lv_body
@@ -430,11 +548,29 @@ CLASS ltcl_table IMPLEMENTATION.
 
   METHOD scalars.
 
-    DATA(lt_table) = zabapdoc_cl_adoc_docx=>read( zabapdoc_cl_adoc_docx=>create( )->table(
-                                                       VALUE string_table( ( `a` ) ( `b` ) ) )->render( ) )->tables( ).
+    DATA temp24 TYPE string_table.
+    DATA lt_table TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_tables.
+    DATA temp26 TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_tables.
+    DATA temp7 TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_table.
+    DATA temp3 TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_row.
+    DATA temp5 TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_row.
+    CLEAR temp24.
+    INSERT `a` INTO TABLE temp24.
+    INSERT `b` INTO TABLE temp24.
+    lt_table = zabapdoc_cl_adoc_docx=>read( zabapdoc_cl_adoc_docx=>create( )->table(
+                                                       temp24 )->render( ) )->tables( ).
 
+    CLEAR temp26.
+    CLEAR temp7.
+    CLEAR temp3.
+    INSERT `a` INTO TABLE temp3.
+    INSERT temp3 INTO TABLE temp7.
+    CLEAR temp5.
+    INSERT `b` INTO TABLE temp5.
+    INSERT temp5 INTO TABLE temp7.
+    INSERT temp7 INTO TABLE temp26.
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabapdoc_cl_adoc_docx_reader=>ty_t_tables( ( VALUE #( ( VALUE #( ( `a` ) ) ) ( VALUE #( ( `b` ) ) ) ) ) )
+        exp = temp26
         act = lt_table ).
 
   ENDMETHOD.
@@ -442,29 +578,68 @@ CLASS ltcl_table IMPLEMENTATION.
   METHOD empty.
 
     DATA lt_item TYPE ty_t_item.
+    DATA temp28 TYPE string_table.
 
     " no rows, no titles: no table
     cl_abap_unit_assert=>assert_equals( exp = `<w:p/>`
                                         act = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->table( lt_item ) ) ).
     " titles: the header row alone
+    CLEAR temp28.
+    INSERT `Item` INTO TABLE temp28.
     cl_abap_unit_assert=>assert_equals(
         exp = 1
         act = count( val = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->table( data   = lt_item
-                                                                                      titles = VALUE #( ( `Item` ) ) ) )
+                                                                                      titles = temp28 ) )
                      sub = `<w:tr>` ) ).
 
   ENDMETHOD.
 
   METHOD read_back.
 
-    DATA(lt_table) = zabapdoc_cl_adoc_docx=>read( zabapdoc_cl_adoc_docx=>create( )->table(
+    DATA temp30 TYPE string_table.
+    DATA lt_table TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_tables.
+    FIELD-SYMBOLS <temp32> LIKE LINE OF lt_table.
+    DATA temp33 LIKE sy-tabix.
+    DATA temp34 TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_row.
+    FIELD-SYMBOLS <temp9> LIKE LINE OF lt_table.
+    DATA temp10 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp7> LIKE LINE OF <temp9>.
+    DATA temp8 LIKE sy-tabix.
+    CLEAR temp30.
+    INSERT `Item` INTO TABLE temp30.
+    INSERT `Material` INTO TABLE temp30.
+    lt_table = zabapdoc_cl_adoc_docx=>read( zabapdoc_cl_adoc_docx=>create( )->table(
                                                        data   = items( )
-                                                       titles = VALUE #( ( `Item` ) ( `Material` ) ) )->render( ) )->tables( ).
+                                                       titles = temp30 )->render( ) )->tables( ).
 
+    temp33 = sy-tabix.
+    READ TABLE lt_table INDEX 1 ASSIGNING <temp32>.
+    sy-tabix = temp33.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = 3
-                                        act = lines( lt_table[ 1 ] ) ).
-    cl_abap_unit_assert=>assert_equals( exp = VALUE zabapdoc_cl_adoc_docx_reader=>ty_t_row( ( `Item` ) ( `Material` ) ( `` ) ( `` ) ( `` ) )
-                                        act = lt_table[ 1 ][ 1 ] ).
+                                        act = lines( <temp32> ) ).
+    CLEAR temp34.
+    INSERT `Item` INTO TABLE temp34.
+    INSERT `Material` INTO TABLE temp34.
+    INSERT `` INTO TABLE temp34.
+    INSERT `` INTO TABLE temp34.
+    INSERT `` INTO TABLE temp34.
+    temp10 = sy-tabix.
+    READ TABLE lt_table INDEX 1 ASSIGNING <temp9>.
+    sy-tabix = temp10.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp8 = sy-tabix.
+    READ TABLE <temp9> INDEX 1 ASSIGNING <temp7>.
+    sy-tabix = temp8.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = temp34
+                                        act = <temp7> ).
 
   ENDMETHOD.
 
@@ -489,22 +664,42 @@ CLASS ltcl_list IMPLEMENTATION.
 
   METHOD bullets.
 
+    DATA temp36 TYPE string_table.
+    CLEAR temp36.
+    INSERT `first` INTO TABLE temp36.
+    INSERT `<b>second</b>` INTO TABLE temp36.
     cl_abap_unit_assert=>assert_equals(
         exp = `<w:p><w:pPr><w:pStyle w:val="ListParagraph"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>`
            && `<w:r><w:t xml:space="preserve">first</w:t></w:r></w:p>`
            && `<w:p><w:pPr><w:pStyle w:val="ListParagraph"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>`
            && `<w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">second</w:t></w:r></w:p>`
-        act = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->list( VALUE #( ( `first` ) ( `<b>second</b>` ) ) ) ) ).
+        act = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->list( temp36 ) ) ).
 
   ENDMETHOD.
 
   METHOD numbered_restart.
 
-    DATA(lo_doc) = zabapdoc_cl_adoc_docx=>create( ).
-    lo_doc->list( t_text   = VALUE #( ( `a` ) ( `b` ) )
+    DATA lo_doc TYPE REF TO zabapdoc_cl_adoc_docx_doc.
+    DATA temp38 TYPE string_table.
+    DATA temp40 TYPE string_table.
+    DATA temp42 TYPE string_table.
+    DATA lv_body TYPE string.
+    DATA temp11 TYPE string_table.
+    DATA temp44 LIKE temp11.
+    DATA lv_item LIKE LINE OF temp44.
+      DATA temp1 TYPE xsdboolean.
+    lo_doc = zabapdoc_cl_adoc_docx=>create( ).
+    CLEAR temp38.
+    INSERT `a` INTO TABLE temp38.
+    INSERT `b` INTO TABLE temp38.
+    lo_doc->list( t_text   = temp38
                   numbered = abap_true ).
-    lo_doc->list( VALUE #( ( `c` ) ) ).
-    lo_doc->list( t_text   = VALUE #( ( `d` ) )
+    CLEAR temp40.
+    INSERT `c` INTO TABLE temp40.
+    lo_doc->list( temp40 ).
+    CLEAR temp42.
+    INSERT `d` INTO TABLE temp42.
+    lo_doc->list( t_text   = temp42
                   numbered = abap_true ).
 
     " a w:num per list: the numbered ones on the definition of numbers, starting at 1
@@ -513,12 +708,16 @@ CLASS ltcl_list IMPLEMENTATION.
         exp = `*<w:num w:numId="1"><w:abstractNumId w:val="1"/><w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride></w:num>`
            && `<w:num w:numId="2"><w:abstractNumId w:val="0"/></w:num>`
            && `<w:num w:numId="3"><w:abstractNumId w:val="1"/><w:lvlOverride*</w:num></w:numbering>` ).
-    DATA(lv_body) = ltcl_text=>body( lo_doc ).
-    LOOP AT VALUE string_table( ( `<w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t xml:space="preserve">b<` )
-                                ( `<w:numId w:val="2"/></w:numPr></w:pPr><w:r><w:t xml:space="preserve">c<` )
-                                ( `<w:numId w:val="3"/></w:numPr></w:pPr><w:r><w:t xml:space="preserve">d<` ) ) INTO DATA(lv_item).
-      cl_abap_unit_assert=>assert_true( act = xsdbool( find( val = lv_body
-                                                             sub = lv_item ) >= 0 )
+    lv_body = ltcl_text=>body( lo_doc ).
+    CLEAR temp11.
+    INSERT `<w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t xml:space="preserve">b<` INTO TABLE temp11.
+    INSERT `<w:numId w:val="2"/></w:numPr></w:pPr><w:r><w:t xml:space="preserve">c<` INTO TABLE temp11.
+    INSERT `<w:numId w:val="3"/></w:numPr></w:pPr><w:r><w:t xml:space="preserve">d<` INTO TABLE temp11.
+    temp44 = temp11.
+    LOOP AT temp44 INTO lv_item.
+      temp1 = boolc( find( val = lv_body
+sub = lv_item ) >= 0 ).
+      cl_abap_unit_assert=>assert_true( act = temp1
                                         msg = lv_item ).
     ENDLOOP.
 
@@ -526,14 +725,36 @@ CLASS ltcl_list IMPLEMENTATION.
 
   METHOD numbering_part.
 
-    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx=>create( )->list( VALUE #( ( `a` ) ) )->render( ) ).
+    DATA temp45 TYPE string_table.
+    DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    DATA lt_part TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_part.
+    FIELD-SYMBOLS <temp47> LIKE LINE OF lt_part.
+    DATA temp48 LIKE sy-tabix.
+    DATA lt_rel TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_rel.
+    FIELD-SYMBOLS <temp49> LIKE LINE OF lt_rel.
+    DATA temp50 LIKE sy-tabix.
+    CLEAR temp45.
+    INSERT `a` INTO TABLE temp45.
+    lo_pkg = zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx=>create( )->list( temp45 )->render( ) ).
 
-    DATA(lt_part) = lo_pkg->parts( ).
+    lt_part = lo_pkg->parts( ).
+    temp48 = sy-tabix.
+    READ TABLE lt_part WITH KEY name = `word/numbering.xml` ASSIGNING <temp47>.
+    sy-tabix = temp48.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = zabapdoc_cl_adoc_docx_doc=>cs_part-ct_numbering
-                                        act = lt_part[ name = `word/numbering.xml` ]-content_type ).
-    DATA(lt_rel) = lo_pkg->rels( `word/document.xml` ).
+                                        act = <temp47>-content_type ).
+    lt_rel = lo_pkg->rels( `word/document.xml` ).
+    temp50 = sy-tabix.
+    READ TABLE lt_rel WITH KEY type = zabapdoc_cl_adoc_docx_doc=>cs_part-rel_numbering ASSIGNING <temp49>.
+    sy-tabix = temp50.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `word/numbering.xml`
-                                        act = lt_rel[ type = zabapdoc_cl_adoc_docx_doc=>cs_part-rel_numbering ]-part ).
+                                        act = <temp49>-part ).
     cl_abap_unit_assert=>assert_char_cp( act = lo_pkg->get_text( `word/numbering.xml` )
                                          exp = `*<w:numFmt w:val="bullet"/><w:lvlText w:val="&##8226;"/>*` ).
 
@@ -548,9 +769,11 @@ CLASS ltcl_list IMPLEMENTATION.
 
   METHOD empty.
 
+    DATA temp51 TYPE string_table.
+    CLEAR temp51.
     cl_abap_unit_assert=>assert_equals(
         exp = `<w:p/>`
-        act = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->list( VALUE #( ) ) ) ).
+        act = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->list( temp51 ) ) ).
 
   ENDMETHOD.
 
@@ -620,7 +843,8 @@ CLASS ltcl_image IMPLEMENTATION.
 
   METHOD png_in_its_paragraph.
 
-    DATA(lv_body) = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->image( content = png( )
+    DATA lv_body TYPE string.
+    lv_body = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->image( content = png( )
                                                                                width   = 30
                                                                                height  = 15 ) ).
 
@@ -633,23 +857,51 @@ CLASS ltcl_image IMPLEMENTATION.
 
   METHOD parts_and_relationships.
 
-    DATA(lo_doc) = zabapdoc_cl_adoc_docx=>create( ).
+    DATA lo_doc TYPE REF TO zabapdoc_cl_adoc_docx_doc.
+    DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    DATA lt_part TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_part.
+    FIELD-SYMBOLS <temp52> LIKE LINE OF lt_part.
+    DATA temp53 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp54> LIKE LINE OF lt_part.
+    DATA temp55 LIKE sy-tabix.
+    DATA lt_rel TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_rel.
+    FIELD-SYMBOLS <temp56> LIKE LINE OF lt_rel.
+    DATA temp57 LIKE sy-tabix.
+    lo_doc = zabapdoc_cl_adoc_docx=>create( ).
     lo_doc->image( png( ) ).
     lo_doc->image( jpeg( ) ).
-    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( lo_doc->render( ) ).
+    lo_pkg = zabapdoc_cl_adoc_docx_pkg=>load( lo_doc->render( ) ).
 
     cl_abap_unit_assert=>assert_equals( exp = png( )
                                         act = lo_pkg->get( `word/media/image1.png` ) ).
     cl_abap_unit_assert=>assert_equals( exp = jpeg( )
                                         act = lo_pkg->get( `word/media/image2.jpeg` ) ).
-    DATA(lt_part) = lo_pkg->parts( ).
+    lt_part = lo_pkg->parts( ).
+    temp53 = sy-tabix.
+    READ TABLE lt_part WITH KEY name = `word/media/image1.png` ASSIGNING <temp52>.
+    sy-tabix = temp53.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `image/png`
-                                        act = lt_part[ name = `word/media/image1.png` ]-content_type ).
+                                        act = <temp52>-content_type ).
+    temp55 = sy-tabix.
+    READ TABLE lt_part WITH KEY name = `word/media/image2.jpeg` ASSIGNING <temp54>.
+    sy-tabix = temp55.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `image/jpeg`
-                                        act = lt_part[ name = `word/media/image2.jpeg` ]-content_type ).
-    DATA(lt_rel) = lo_pkg->rels( `word/document.xml` ).
+                                        act = <temp54>-content_type ).
+    lt_rel = lo_pkg->rels( `word/document.xml` ).
+    temp57 = sy-tabix.
+    READ TABLE lt_rel WITH KEY id = `rIdImage2` ASSIGNING <temp56>.
+    sy-tabix = temp57.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `word/media/image2.jpeg`
-                                        act = lt_rel[ id = `rIdImage2` ]-part ).
+                                        act = <temp56>-part ).
     cl_abap_unit_assert=>assert_char_cp( act = lo_pkg->get_text( `word/document.xml` )
                                          exp = `*<wp:docPr id="1" *<wp:docPr id="2" *` ).
 
@@ -697,11 +949,14 @@ CLASS ltcl_image IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD no_image.
+        DATA temp58 TYPE xstring.
+        DATA lx TYPE REF TO zabapdoc_cx_adoc_docx_error.
 
     TRY.
-        zabapdoc_cl_adoc_docx=>create( )->image( CONV xstring( `47494638396101000100` ) ).
+        temp58 = `47494638396101000100`.
+        zabapdoc_cl_adoc_docx=>create( )->image( temp58 ).
         cl_abap_unit_assert=>fail( `no exception for a GIF` ).
-      CATCH zabapdoc_cx_adoc_docx_error INTO DATA(lx).
+      CATCH zabapdoc_cx_adoc_docx_error INTO lx.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*no PNG and no JPEG*` ).
     ENDTRY.
@@ -709,12 +964,15 @@ CLASS ltcl_image IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD size_out_of_range.
+        DATA temp59 TYPE xstring.
+        DATA lx TYPE REF TO zabapdoc_cx_adoc_docx_error.
 
     " a PNG header whose width does not fit a number of 4 bytes with a sign
     TRY.
-        zabapdoc_cl_adoc_docx=>create( )->image( CONV xstring( `89504E470D0A1A0A0000000D49484452FFFFFFFF00000003` ) ).
+        temp59 = `89504E470D0A1A0A0000000D49484452FFFFFFFF00000003`.
+        zabapdoc_cl_adoc_docx=>create( )->image( temp59 ).
         cl_abap_unit_assert=>fail( `no exception for a width out of range` ).
-      CATCH zabapdoc_cx_adoc_docx_error INTO DATA(lx).
+      CATCH zabapdoc_cx_adoc_docx_error INTO lx.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*size can be read*` ).
     ENDTRY.
@@ -743,7 +1001,8 @@ CLASS ltcl_header_footer IMPLEMENTATION.
 
   METHOD header.
 
-    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx=>create( )->header( `ACME <b>GmbH</b>` )->render( ) ).
+    DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    lo_pkg = zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx=>create( )->header( `ACME <b>GmbH</b>` )->render( ) ).
 
     cl_abap_unit_assert=>assert_char_cp(
         act = lo_pkg->get_text( `word/header1.xml` )
@@ -757,7 +1016,8 @@ CLASS ltcl_header_footer IMPLEMENTATION.
 
   METHOD footer_fields.
 
-    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx=>create( )->footer(
+    DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    lo_pkg = zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx=>create( )->footer(
                                                          text      = `Page {PAGE} of {PAGES}`
                                                          alignment = `center` )->render( ) ).
 
@@ -773,16 +1033,43 @@ CLASS ltcl_header_footer IMPLEMENTATION.
 
   METHOD parts.
 
-    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx=>create( )->header( `a` )->footer( `b` )->render( ) ).
+    DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    DATA lt_part TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_part.
+    FIELD-SYMBOLS <temp60> LIKE LINE OF lt_part.
+    DATA temp61 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp62> LIKE LINE OF lt_part.
+    DATA temp63 LIKE sy-tabix.
+    DATA lt_rel TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_rel.
+    FIELD-SYMBOLS <temp64> LIKE LINE OF lt_rel.
+    DATA temp65 LIKE sy-tabix.
+    lo_pkg = zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx=>create( )->header( `a` )->footer( `b` )->render( ) ).
 
-    DATA(lt_part) = lo_pkg->parts( ).
+    lt_part = lo_pkg->parts( ).
+    temp61 = sy-tabix.
+    READ TABLE lt_part WITH KEY name = `word/header1.xml` ASSIGNING <temp60>.
+    sy-tabix = temp61.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = zabapdoc_cl_adoc_docx_doc=>cs_part-ct_header
-                                        act = lt_part[ name = `word/header1.xml` ]-content_type ).
+                                        act = <temp60>-content_type ).
+    temp63 = sy-tabix.
+    READ TABLE lt_part WITH KEY name = `word/footer1.xml` ASSIGNING <temp62>.
+    sy-tabix = temp63.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = zabapdoc_cl_adoc_docx_doc=>cs_part-ct_footer
-                                        act = lt_part[ name = `word/footer1.xml` ]-content_type ).
-    DATA(lt_rel) = lo_pkg->rels( `word/document.xml` ).
+                                        act = <temp62>-content_type ).
+    lt_rel = lo_pkg->rels( `word/document.xml` ).
+    temp65 = sy-tabix.
+    READ TABLE lt_rel WITH KEY type = zabapdoc_cl_adoc_docx_tpl=>cs_rel-footer ASSIGNING <temp64>.
+    sy-tabix = temp65.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `word/footer1.xml`
-                                        act = lt_rel[ type = zabapdoc_cl_adoc_docx_tpl=>cs_rel-footer ]-part ).
+                                        act = <temp64>-part ).
     cl_abap_unit_assert=>assert_char_cp(
         act = lo_pkg->get_text( `word/document.xml` )
         exp = `*<w:headerReference w:type="default" r:id="rIdHeader"/><w:footerReference w:type="default" r:id="rIdFooter"/>*` ).
@@ -791,7 +1078,8 @@ CLASS ltcl_header_footer IMPLEMENTATION.
 
   METHOD none.
 
-    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx=>create( )->render( ) ).
+    DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    lo_pkg = zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx=>create( )->render( ) ).
 
     cl_abap_unit_assert=>assert_false( lo_pkg->has( `word/header1.xml` ) ).
     cl_abap_unit_assert=>assert_false( lo_pkg->has( `word/footer1.xml` ) ).
@@ -814,9 +1102,14 @@ CLASS ltcl_header_footer IMPLEMENTATION.
            END OF ty_s_data.
 
     " a document made here is a template: its header is filled too
-    DATA(lv_template) = zabapdoc_cl_adoc_docx=>create( )->header( `Order for {NAME}, page {PAGE}` )->paragraph( `Dear {NAME},` )->render( ).
-    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx=>fill( template = lv_template
-                                                                                   data     = VALUE ty_s_data( name = `Example AG` ) ) ).
+    DATA lv_template TYPE xstring.
+    DATA temp66 TYPE ty_s_data.
+    DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    lv_template = zabapdoc_cl_adoc_docx=>create( )->header( `Order for {NAME}, page {PAGE}` )->paragraph( `Dear {NAME},` )->render( ).
+    CLEAR temp66.
+    temp66-name = `Example AG`.
+    lo_pkg = zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx=>fill( template = lv_template
+                                                                                   data     = temp66 ) ).
 
     cl_abap_unit_assert=>assert_char_cp( act = lo_pkg->get_text( `word/header1.xml` )
                                          exp = `*>Order for Example AG, page <*<w:fldSimple w:instr=" PAGE ">*` ).
@@ -832,11 +1125,47 @@ CLASS ltcl_output IMPLEMENTATION.
 
   METHOD documents.
 
-    INSERT VALUE #( name = `doc-empty`
-                    docx = zabapdoc_cl_adoc_docx=>create( )->render( )
-                    text = VALUE #( ( `` ) ) ) INTO TABLE result.
+    DATA temp67 TYPE ltcl_output=>ty_s_document.
+    DATA temp13 TYPE string_table.
+    DATA lo_doc TYPE REF TO zabapdoc_cl_adoc_docx_doc.
+    DATA temp68 TYPE string_table.
+    DATA lt_rows LIKE temp68.
+    DATA temp69 TYPE ltcl_table=>ty_t_item.
+    DATA ls_item LIKE LINE OF temp69.
+      DATA lv_menge TYPE string.
+      DATA lv_datum TYPE string.
+      DATA lv_price TYPE string.
+      DATA temp70 LIKE LINE OF lt_rows.
+    DATA lo_table TYPE REF TO zabapdoc_cl_adoc_docx_doc.
+    DATA temp71 TYPE string_table.
+    DATA temp15 TYPE zabapdoc_cl_adoc_docx_doc=>ty_t_mm.
+    DATA temp9 TYPE string_table.
+    DATA temp73 TYPE string_table.
+    DATA lt_text LIKE temp73.
+    DATA temp75 TYPE ltcl_output=>ty_s_document.
+    DATA lo_list TYPE REF TO zabapdoc_cl_adoc_docx_doc.
+    DATA temp76 TYPE string_table.
+    DATA temp78 TYPE string_table.
+    DATA temp80 TYPE string_table.
+    DATA temp82 TYPE ltcl_output=>ty_s_document.
+    DATA temp17 TYPE string_table.
+    DATA lo_image TYPE REF TO zabapdoc_cl_adoc_docx_doc.
+    DATA temp83 TYPE ltcl_output=>ty_s_document.
+    DATA temp19 TYPE string_table.
+    DATA lo_pages TYPE REF TO zabapdoc_cl_adoc_docx_doc.
+    DATA temp84 TYPE ltcl_output=>ty_s_document.
+    DATA temp21 TYPE string_table.
+    DATA temp85 TYPE ltcl_output=>ty_s_document.
+    DATA temp23 TYPE string_table.
+    CLEAR temp67.
+    temp67-name = `doc-empty`.
+    temp67-docx = zabapdoc_cl_adoc_docx=>create( )->render( ).
+    CLEAR temp13.
+    INSERT `` INTO TABLE temp13.
+    temp67-text = temp13.
+    INSERT temp67 INTO TABLE result.
     " a statement per call: the downport writes a chain of calls on one line
-    DATA(lo_doc) = zabapdoc_cl_adoc_docx=>create( ).
+    lo_doc = zabapdoc_cl_adoc_docx=>create( ).
     lo_doc->paragraph( text      = `Delivery note`
                        style     = zabapdoc_cl_adoc_docx_doc=>cs_style-title
                        alignment = `center` ).
@@ -852,38 +1181,79 @@ CLASS ltcl_output IMPLEMENTATION.
     lo_doc->paragraph( text      = `On the second page.`
                        alignment = `justify` ).
     " the expected rows, each value as the user sees it
-    DATA(lt_rows) = VALUE string_table( ).
-    LOOP AT ltcl_table=>items( ) INTO DATA(ls_item).
-      DATA(lv_menge) = zabapdoc_cl_adoc_docx_context=>conv_get_text_by_user( ls_item-menge ).
-      DATA(lv_datum) = zabapdoc_cl_adoc_docx_context=>conv_get_text_by_user( ls_item-datum ).
-      DATA(lv_price) = zabapdoc_cl_adoc_docx_context=>conv_get_text_by_user( ls_item-price ).
-      INSERT |\| { ls_item-posnr } \| { ls_item-matnr } \| { lv_menge } \| { lv_datum } \| { lv_price } \|| INTO TABLE lt_rows.
+    CLEAR temp68.
+    lt_rows = temp68.
+    temp69 = ltcl_table=>items( ).
+    LOOP AT temp69 INTO ls_item.
+      lv_menge = zabapdoc_cl_adoc_docx_context=>conv_get_text_by_user( ls_item-menge ).
+      lv_datum = zabapdoc_cl_adoc_docx_context=>conv_get_text_by_user( ls_item-datum ).
+      lv_price = zabapdoc_cl_adoc_docx_context=>conv_get_text_by_user( ls_item-price ).
+      temp70 = |\| { ls_item-posnr } \| { ls_item-matnr } \| { lv_menge } \| { lv_datum } \| { lv_price } \||.
+      INSERT temp70 INTO TABLE lt_rows.
     ENDLOOP.
-    DATA(lo_table) = zabapdoc_cl_adoc_docx=>create( ).
+    lo_table = zabapdoc_cl_adoc_docx=>create( ).
     lo_table->heading( `Items` ).
+    CLEAR temp71.
+    INSERT `Item` INTO TABLE temp71.
+    INSERT `Material` INTO TABLE temp71.
+    INSERT `Quantity` INTO TABLE temp71.
+    INSERT `Date` INTO TABLE temp71.
+    INSERT `Price` INTO TABLE temp71.
+    CLEAR temp15.
+    INSERT `20` INTO TABLE temp15.
+    INSERT `50` INTO TABLE temp15.
+    INSERT `30` INTO TABLE temp15.
+    INSERT `30` INTO TABLE temp15.
+    INSERT `30` INTO TABLE temp15.
+    CLEAR temp9.
+    INSERT `center` INTO TABLE temp9.
     lo_table->table( data       = ltcl_table=>items( )
-                     titles     = VALUE #( ( `Item` ) ( `Material` ) ( `Quantity` ) ( `Date` ) ( `Price` ) )
-                     widths     = VALUE #( ( `20` ) ( `50` ) ( `30` ) ( `30` ) ( `30` ) )
-                     alignments = VALUE #( ( `center` ) ) ).
-    DATA(lt_text) = VALUE string_table( ( `Items` ) ( `| Item | Material | Quantity | Date | Price |` ) ).
+                     titles     = temp71
+                     widths     = temp15
+                     alignments = temp9 ).
+    CLEAR temp73.
+    INSERT `Items` INTO TABLE temp73.
+    INSERT `| Item | Material | Quantity | Date | Price |` INTO TABLE temp73.
+    lt_text = temp73.
     INSERT LINES OF lt_rows INTO TABLE lt_text.
     INSERT `` INTO TABLE lt_text.
-    INSERT VALUE #( name = `doc-table`
-                    docx = lo_table->render( )
-                    text = lt_text ) INTO TABLE result.
-    DATA(lo_list) = zabapdoc_cl_adoc_docx=>create( ).
+    CLEAR temp75.
+    temp75-name = `doc-table`.
+    temp75-docx = lo_table->render( ).
+    temp75-text = lt_text.
+    INSERT temp75 INTO TABLE result.
+    lo_list = zabapdoc_cl_adoc_docx=>create( ).
     lo_list->paragraph( `Steps:` ).
-    lo_list->list( t_text   = VALUE #( ( `Unpack` ) ( `Check the <b>quantity</b>` ) ( `Sign` ) )
+    CLEAR temp76.
+    INSERT `Unpack` INTO TABLE temp76.
+    INSERT `Check the <b>quantity</b>` INTO TABLE temp76.
+    INSERT `Sign` INTO TABLE temp76.
+    lo_list->list( t_text   = temp76
                    numbered = abap_true ).
     lo_list->paragraph( `Contents:` ).
-    lo_list->list( VALUE #( ( `A-100` ) ( `B-200` ) ) ).
-    lo_list->list( t_text   = VALUE #( ( `Again from one` ) )
+    CLEAR temp78.
+    INSERT `A-100` INTO TABLE temp78.
+    INSERT `B-200` INTO TABLE temp78.
+    lo_list->list( temp78 ).
+    CLEAR temp80.
+    INSERT `Again from one` INTO TABLE temp80.
+    lo_list->list( t_text   = temp80
                    numbered = abap_true ).
-    INSERT VALUE #( name = `doc-list`
-                    docx = lo_list->render( )
-                    text = VALUE #( ( `Steps:` ) ( `Unpack` ) ( `Check the quantity` ) ( `Sign` )
-                                    ( `Contents:` ) ( `A-100` ) ( `B-200` ) ( `Again from one` ) ) ) INTO TABLE result.
-    DATA(lo_image) = zabapdoc_cl_adoc_docx=>create( ).
+    CLEAR temp82.
+    temp82-name = `doc-list`.
+    temp82-docx = lo_list->render( ).
+    CLEAR temp17.
+    INSERT `Steps:` INTO TABLE temp17.
+    INSERT `Unpack` INTO TABLE temp17.
+    INSERT `Check the quantity` INTO TABLE temp17.
+    INSERT `Sign` INTO TABLE temp17.
+    INSERT `Contents:` INTO TABLE temp17.
+    INSERT `A-100` INTO TABLE temp17.
+    INSERT `B-200` INTO TABLE temp17.
+    INSERT `Again from one` INTO TABLE temp17.
+    temp82-text = temp17.
+    INSERT temp82 INTO TABLE result.
+    lo_image = zabapdoc_cl_adoc_docx=>create( ).
     lo_image->paragraph( `A PNG of 30 x 15 mm:` ).
     lo_image->image( content = ltcl_image=>png( )
                      width   = 30
@@ -891,10 +1261,17 @@ CLASS ltcl_output IMPLEMENTATION.
     lo_image->paragraph( `A JPEG of 20 mm:` ).
     lo_image->image( content = ltcl_image=>jpeg( )
                      width   = 20 ).
-    INSERT VALUE #( name = `doc-image`
-                    docx = lo_image->render( )
-                    text = VALUE #( ( `A PNG of 30 x 15 mm:` ) ( `` ) ( `A JPEG of 20 mm:` ) ( `` ) ) ) INTO TABLE result.
-    DATA(lo_pages) = zabapdoc_cl_adoc_docx=>create( ).
+    CLEAR temp83.
+    temp83-name = `doc-image`.
+    temp83-docx = lo_image->render( ).
+    CLEAR temp19.
+    INSERT `A PNG of 30 x 15 mm:` INTO TABLE temp19.
+    INSERT `` INTO TABLE temp19.
+    INSERT `A JPEG of 20 mm:` INTO TABLE temp19.
+    INSERT `` INTO TABLE temp19.
+    temp83-text = temp19.
+    INSERT temp83 INTO TABLE result.
+    lo_pages = zabapdoc_cl_adoc_docx=>create( ).
     lo_pages->header( text      = `ACME GmbH - <b>Delivery note</b>`
                       alignment = `right` ).
     lo_pages->footer( text      = `Page {PAGE} of {PAGES}`
@@ -902,22 +1279,38 @@ CLASS ltcl_output IMPLEMENTATION.
     lo_pages->paragraph( `First page.` ).
     lo_pages->page_break( ).
     lo_pages->paragraph( `Second page.` ).
-    INSERT VALUE #( name = `doc-header-footer`
-                    docx = lo_pages->render( )
-                    text = VALUE #( ( `First page.` ) ( `` ) ( `Second page.` ) ) ) INTO TABLE result.
-    INSERT VALUE #( name = `doc-text`
-                    docx = lo_doc->render( )
-                    text = VALUE #( ( `Delivery note` ) ( `ACME GmbH` ) ( `Example AG` ) ( `Items` )
-                                    ( `A bold, italic and underlined word & more.` )
-                                    ( `Main Street 1\nExample Town` )
-                                    ( `` )
-                                    ( `On the second page.` ) ) ) INTO TABLE result.
+    CLEAR temp84.
+    temp84-name = `doc-header-footer`.
+    temp84-docx = lo_pages->render( ).
+    CLEAR temp21.
+    INSERT `First page.` INTO TABLE temp21.
+    INSERT `` INTO TABLE temp21.
+    INSERT `Second page.` INTO TABLE temp21.
+    temp84-text = temp21.
+    INSERT temp84 INTO TABLE result.
+    CLEAR temp85.
+    temp85-name = `doc-text`.
+    temp85-docx = lo_doc->render( ).
+    CLEAR temp23.
+    INSERT `Delivery note` INTO TABLE temp23.
+    INSERT `ACME GmbH` INTO TABLE temp23.
+    INSERT `Example AG` INTO TABLE temp23.
+    INSERT `Items` INTO TABLE temp23.
+    INSERT `A bold, italic and underlined word & more.` INTO TABLE temp23.
+    INSERT `Main Street 1\nExample Town` INTO TABLE temp23.
+    INSERT `` INTO TABLE temp23.
+    INSERT `On the second page.` INTO TABLE temp23.
+    temp85-text = temp23.
+    INSERT temp85 INTO TABLE result.
 
   ENDMETHOD.
 
   METHOD every_document_reads.
 
-    LOOP AT documents( ) INTO DATA(ls_document).
+    DATA temp86 TYPE ltcl_output=>ty_t_document.
+    DATA ls_document LIKE LINE OF temp86.
+    temp86 = documents( ).
+    LOOP AT temp86 INTO ls_document.
       cl_abap_unit_assert=>assert_not_initial( act = zabapdoc_cl_adoc_docx=>read( ls_document-docx )->paragraphs( )
                                                msg = ls_document-name ).
     ENDLOOP.
@@ -932,10 +1325,32 @@ CLASS ltcl_sections DEFINITION FINAL FOR TESTING DURATION SHORT RISK LEVEL HARML
 ENDCLASS.
 CLASS ltcl_sections IMPLEMENTATION.
   METHOD sections.
-    DATA(doc) = zabapdoc_cl_adoc_docx=>create( ).
-    doc->sections( VALUE #( ( title = `A` paragraphs = VALUE #( ( `North` ) ) rows = VALUE #( ( `Box 4` ) ) )
-                            ( title = `B` paragraphs = VALUE #( ( `South` ) ) ) ) ).
-    DATA(pkg) = zabapdoc_cl_adoc_docx_pkg=>load( doc->render( ) ).
+    DATA doc TYPE REF TO zabapdoc_cl_adoc_docx_doc.
+    DATA temp87 TYPE zabapdoc_cl_adoc_docx_doc=>ty_sections.
+    DATA temp88 LIKE LINE OF temp87.
+    DATA temp25 TYPE string_table.
+    DATA temp27 TYPE string_table.
+    DATA temp29 TYPE string_table.
+    DATA pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    doc = zabapdoc_cl_adoc_docx=>create( ).
+    CLEAR temp87.
+    CLEAR temp88.
+    temp88-title = `A`.
+    CLEAR temp25.
+    INSERT `North` INTO TABLE temp25.
+    temp88-paragraphs = temp25.
+    CLEAR temp27.
+    INSERT `Box 4` INTO TABLE temp27.
+    temp88-rows = temp27.
+    INSERT temp88 INTO TABLE temp87.
+    CLEAR temp88.
+    temp88-title = `B`.
+    CLEAR temp29.
+    INSERT `South` INTO TABLE temp29.
+    temp88-paragraphs = temp29.
+    INSERT temp88 INTO TABLE temp87.
+    doc->sections( temp87 ).
+    pkg = zabapdoc_cl_adoc_docx_pkg=>load( doc->render( ) ).
     cl_abap_unit_assert=>assert_char_cp( act = pkg->get_text( `word/document.xml` )
       exp = `*North*<w:tbl>*<w:tc><w:tbl>*Box 4*</w:tbl><w:p/></w:tc>*South*` ).
   ENDMETHOD.
