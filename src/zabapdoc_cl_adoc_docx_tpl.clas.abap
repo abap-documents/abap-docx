@@ -1448,9 +1448,18 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
         " a date in a text or a number field is a date all the same, if it is
         " one: eight digits
         DATA lv_date TYPE d.
-        IF lv_kind <> `D` AND <node> IS NOT INITIAL AND is_digits( val = <node>
-                                                                   len = 8 ) = abap_false.
-          RETURN.
+        IF lv_kind <> `D`.
+          " a text without a date is as empty as a date field without one: moved
+          " into a date it is eight blanks, and that is not the initial date
+          DATA(lv_shown) = |{ <node> }|.
+          IF lv_shown CO ` `.
+            found = abap_true.
+            RETURN.
+          ENDIF.
+          IF <node> IS NOT INITIAL AND is_digits( val = <node>
+                                                  len = 8 ) = abap_false.
+            RETURN.
+          ENDIF.
         ENDIF.
         lv_date = <node>.
         text = zabapdoc_cl_adoc_docx_context=>conv_get_text_by_user( lv_date ).

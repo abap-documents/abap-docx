@@ -356,7 +356,8 @@ Choices TODO.md left open, and what was taken.
 - **Formats (3.3)**: `date`, `time`, `number[:decimals]`, `amount:currency` and
   `quantity:unit` - the formats the forms of abap-pdf know, with their rules, through
   `conv_get_text_by_user` of the context class: a date in a text or number field is taken
-  when it is eight digits, a time when it is six; the currency or unit of the option is the
+  when it is eight digits, a time when it is six; an empty text (or one of blanks) is an
+  empty date, as an initial date is; the currency or unit of the option is the
   value of the component it names (innermost data first), else the option as written; an
   amount or a quantity gets its code behind a blank. A value that is no date or time for
   these formats, a `number` option that is no number of two digits at most, and a format
