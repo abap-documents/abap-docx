@@ -48,9 +48,8 @@ abap-pdf  -  MIT
 https://github.com/abap-documents/abap-pdf
 ============================================================================
 
-The build setup (package.json, the abaplint configurations, node/setup/),
-the workflows and .github/scripts/vendor-context.mjs are taken from it,
-under the names of this repository. How zabapdoc_cl_adoc_docx_tpl looks
+The build setup (package.json, the abaplint configurations) and the
+workflows are taken from it, under the names of this repository. How zabapdoc_cl_adoc_docx_tpl looks
 up the name of a placeholder (component_ref, component_of) and shows a
 value in a format (date, time, number, amount, quantity; option_value,
 is_digits) is adapted from its form class zabapdoc_cl_adoc_pdf_form.
