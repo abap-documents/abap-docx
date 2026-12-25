@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1
+
+Fixes. A block inside a block that stands in one paragraph is expanded: `{#T}{A}{?B}, {/B}{/T}` and a repeat in a repeat of one paragraph left the inner markers in the document and listed them as missing.
+
 ## 0.6.0
 
 Append reusable sections with nested item tables and optionally prune unreferenced media.
