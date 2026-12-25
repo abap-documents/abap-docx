@@ -2,7 +2,7 @@
 
 ## 0.6.1
 
-Fixes. A block inside a block that stands in one paragraph is expanded: `{#T}{A}{?B}, {/B}{/T}` and a repeat in a repeat of one paragraph left the inner markers in the document and listed them as missing. `{NAME:date}` of an empty text field is empty, as it is for an initial date: it was shown as the date of eight blanks (`00000000` in the tests). The reader no longer reads the tab stops of a paragraph (`w:pPr/w:tabs/w:tab`) as tab characters at the start of its text. The header row of a table without rows leaves out the components that are no values, as a table with rows does - it had a column for each of them. A table whose rows have no value to show (nothing but structures, tables or references) raises `DOCX_CREATE` instead of ending in a runtime error.
+Fixes. A block inside a block that stands in one paragraph is expanded: `{#T}{A}{?B}, {/B}{/T}` and a repeat in a repeat of one paragraph left the inner markers in the document and listed them as missing. `{NAME:date}` of an empty text field is empty, as it is for an initial date: it was shown as the date of eight blanks (`00000000` in the tests). The reader no longer reads the tab stops of a paragraph (`w:pPr/w:tabs/w:tab`) as tab characters at the start of its text. The header row of a table without rows leaves out the components that are no values, as a table with rows does - it had a column for each of them. A table whose rows have no value to show (nothing but structures, tables or references) raises `DOCX_CREATE` instead of ending in a runtime error. Faster: the pieces of split placeholders are joined paragraph by paragraph, so a template with many of them no longer takes quadratic time.
 
 ## 0.6.0
 

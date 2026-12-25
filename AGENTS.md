@@ -386,7 +386,11 @@ Choices TODO.md left open, and what was taken.
   it is written, its references not resolved - a placeholder holds no character that
   needs one. A `w:t` that gets new text gets `xml:space="preserve"`. The prefix of
   WordprocessingML is the one the root of the part binds to its namespace (`w:` in every
-  document Word writes); a fragment without the declaration is read with `w:`. A
+  document Word writes); a fragment without the declaration is read with `w:`. The
+  pieces are joined paragraph by paragraph (the outermost `w:p`, a text box with the
+  paragraph around it), then once more over the part as a whole: a join reads the tags
+  of what it works on anew, and reading the whole part for every placeholder took
+  quadratic time (400 split placeholders: 47 s in the transpiled run, under 2 s now). A
   placeholder is `{`, optionally one of `# ? ! /`, a name of letters, digits, `_` and
   `-` that starts with a letter or `_`, optionally formats after colons (letters, digits,
   `_ - . :`), and `}`.

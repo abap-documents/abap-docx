@@ -1627,12 +1627,59 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
 
   METHOD join.
 
+    DATA lv_depth TYPE i.
+    DATA lv_start TYPE i.
+    DATA lv_from  TYPE i.
+    DATA lv_next  TYPE string.
+
     DATA(lv_prefix) = prefix( xml ).
-    result = xml.
-    " one placeholder at a time: each join removes a run at least
+
+    " paragraph by paragraph first: runs join with their siblings, and those
+    " stand in one paragraph - a part of many placeholders is then not read
+    " anew for each of them. The paragraph of a text box goes with the one
+    " around it
+    DATA(lv_p) = |{ lv_prefix }p|.
+    LOOP AT zabapdoc_cl_adoc_docx_pkg=>xml_tags( xml ) INTO DATA(ls_tag) WHERE name = lv_p.
+      IF ls_tag-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open.
+        IF lv_depth = 0.
+          lv_start = ls_tag-offset.
+        ENDIF.
+        lv_depth = lv_depth + 1.
+      ELSEIF ls_tag-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-close AND lv_depth > 0.
+        lv_depth = lv_depth - 1.
+        IF lv_depth > 0.
+          CONTINUE.
+        ENDIF.
+        DATA(lv_end) = ls_tag-offset + ls_tag-length.
+        DATA(lv_piece) = substring( val = xml
+                                    off = lv_start
+                                    len = lv_end - lv_start ).
+        IF find( val = lv_piece
+                 sub = `{` ) < 0.
+          CONTINUE.
+        ENDIF.
+        " one placeholder at a time: each join removes a run at least
+        DO.
+          lv_next = join_one( xml    = lv_piece
+                              prefix = lv_prefix ).
+          IF lv_next = lv_piece.
+            EXIT.
+          ENDIF.
+          lv_piece = lv_next.
+        ENDDO.
+        result = result && substring( val = xml
+                                      off = lv_from
+                                      len = lv_start - lv_from ) && lv_piece.
+        lv_from = lv_end.
+      ENDIF.
+    ENDLOOP.
+    result = result && substring( val = xml
+                                  off = lv_from ).
+
+    " then the part as a whole, for runs that stand in no paragraph
     DO.
-      DATA(lv_next) = join_one( xml    = result
-                                prefix = lv_prefix ).
+      lv_next = join_one( xml    = result
+                          prefix = lv_prefix ).
       IF lv_next = result.
         RETURN.
       ENDIF.
