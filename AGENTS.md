@@ -225,8 +225,10 @@ Choices TODO.md left open, and what was taken.
   nothing.
 - **Tables (6.3)**: `table( data titles widths alignments )`. The columns are the
   components of the row type (`rtti_get_t_attri_by_any`); a component that is a structure,
-  a table or a reference is left out; rows without components (a `string_table`) give one
-  column. A value is shown as `conv_get_text_by_user` shows a date, a time or a number - the
+  a table or a reference is left out - also in a table without rows, whose header row has
+  the columns a filled one has; rows without components (a `string_table`) give one
+  column. Rows with no value at all (nothing but such components, or a table of tables)
+  raise. A value is shown as `conv_get_text_by_user` shows a date, a time or a number - the
   rule of the formats date, time and number of 3.3 without decimals given; any other value
   as `|{ value }|`, never read as markup, a line feed a line break. Widths are millimetres
   (`ty_mm`, one decimal), written as twips; columns without a width share the 160 mm
