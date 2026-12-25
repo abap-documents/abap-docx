@@ -1462,6 +1462,7 @@ CLASS ltcl_formats DEFINITION FINAL
     METHODS date FOR TESTING.
     METHODS date_in_text FOR TESTING.
     METHODS no_date FOR TESTING.
+    METHODS empty_date_text FOR TESTING.
     METHODS time FOR TESTING.
     METHODS number FOR TESTING.
     METHODS amount FOR TESTING.
@@ -1510,6 +1511,20 @@ CLASS ltcl_formats IMPLEMENTATION.
 
     cl_abap_unit_assert=>assert_equals( exp = `{TEXT:date}`
                                         act = filled( `{TEXT:date}` ) ).
+
+  ENDMETHOD.
+
+  METHOD empty_date_text.
+
+    " a text field without a date is as empty as a date field without one
+    DATA(ls_data) = ltcl_data=>formats( ).
+    CLEAR: ls_data-date, ls_data-datum, ls_data-text.
+    DATA(lv_body) = ltcl_data=>body( zabapdoc_cl_adoc_docx_tpl=>fill(
+                        template = ltcl_data=>template( `<w:p><w:r><w:t>[{DATE:date}] [{DATUM:date}] [{TEXT:date}]</w:t></w:r></w:p>` )
+                        data     = ls_data )->document( ) ).
+
+    cl_abap_unit_assert=>assert_char_cp( act = lv_body
+                                         exp = `*>[] [] []<*` ).
 
   ENDMETHOD.
 
