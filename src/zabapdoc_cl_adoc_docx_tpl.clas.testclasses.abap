@@ -1614,6 +1614,7 @@ CLASS ltcl_join DEFINITION FINAL
     METHODS untouched_byte_for_byte FOR TESTING.
     METHODS rest_stays_in_last_run FOR TESTING.
     METHODS two_placeholders FOR TESTING.
+    METHODS every_paragraph FOR TESTING.
     METHODS not_across_a_tab FOR TESTING.
     METHODS not_across_parents FOR TESTING.
     METHODS not_a_placeholder FOR TESTING.
@@ -1696,6 +1697,23 @@ CLASS ltcl_join IMPLEMENTATION.
         exp = body( `<w:p><w:r><w:t xml:space="preserve">{A}</w:t></w:r><w:r><w:t xml:space="preserve"> {B}</w:t></w:r>`
                  && `<w:proofErr w:type="spellEnd"/></w:p>` )
         act = zabapdoc_cl_adoc_docx_tpl=>join( lv_xml ) ).
+
+  ENDMETHOD.
+
+  METHOD every_paragraph.
+
+    " the paragraphs are joined one by one: those of the body, of a cell and of
+    " a text box inside a paragraph, and what stands between them stays
+    DATA(lv_split) = `<w:r><w:t>{NA</w:t></w:r><w:proofErr w:type="spellStart"/><w:r><w:t>ME}</w:t></w:r>`.
+    DATA(lv_whole) = `<w:r><w:t xml:space="preserve">{NAME}</w:t></w:r>`.
+    DATA(lv_box) = `<w:r><w:pict><w:txbxContent><w:p>#</w:p></w:txbxContent></w:pict></w:r>`.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = body( |<w:p>{ lv_whole }</w:p><w:p/><w:tbl><w:tr><w:tc><w:p>{ lv_whole }</w:p></w:tc></w:tr></w:tbl>|
+                 && |<w:p>{ replace( val = lv_box sub = `#` with = lv_whole ) }{ lv_whole }</w:p><w:sectPr/>| )
+        act = zabapdoc_cl_adoc_docx_tpl=>join(
+                  body( |<w:p>{ lv_split }</w:p><w:p/><w:tbl><w:tr><w:tc><w:p>{ lv_split }</w:p></w:tc></w:tr></w:tbl>|
+                     && |<w:p>{ replace( val = lv_box sub = `#` with = lv_split ) }{ lv_split }</w:p><w:sectPr/>| ) ) ).
 
   ENDMETHOD.
 
