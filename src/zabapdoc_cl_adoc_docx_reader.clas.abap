@@ -609,8 +609,9 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
       DATA(ls_node) = mt_node[ lv_index ].
       DATA(lv_next) = lv_index + 1.
       IF ls_node-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open OR ls_node-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-empty.
-        IF ls_node-name = |{ mv_w }txbxContent| OR ls_node-name = |{ mv_w }p|.
-          " a text box or a paragraph in it: no text of this paragraph
+        IF ls_node-name = |{ mv_w }txbxContent| OR ls_node-name = |{ mv_w }p| OR ls_node-name = |{ mv_w }pPr|.
+          " a text box or a paragraph in it: no text of this paragraph. Nor are its
+          " properties: a tab stop (w:pPr/w:tabs/w:tab) has the name of a tab character
           IF ls_node-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open AND ls_node-match > 0.
             lv_next = ls_node-match + 1.
           ENDIF.

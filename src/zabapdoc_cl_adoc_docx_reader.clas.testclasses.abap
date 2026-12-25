@@ -249,6 +249,7 @@ CLASS ltcl_paragraphs DEFINITION FINAL
     METHODS default_style FOR TESTING.
     METHODS without_styles FOR TESTING.
     METHODS no_document FOR TESTING.
+    METHODS tab_stops FOR TESTING.
     METHODS word_files FOR TESTING.
 
 ENDCLASS.
@@ -311,6 +312,37 @@ CLASS ltcl_paragraphs IMPLEMENTATION.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*main document*` ).
     ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD tab_stops.
+
+    " the tab stops of a paragraph (w:pPr/w:tabs/w:tab) are no tab characters of its text
+    DATA(lv_types) = `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">`
+                  && `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>`
+                  && `<Default Extension="xml" ContentType="application/xml"/></Types>`.
+    DATA(lv_rels) = `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">`
+                 && `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument"`
+                 && ` Target="word/document.xml"/></Relationships>`.
+    DATA(lv_document) = `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>`
+                     && `<w:p><w:pPr><w:tabs><w:tab w:val="center" w:pos="4536"/><w:tab w:val="right" w:pos="9072"/></w:tabs></w:pPr>`
+                     && `<w:r><w:t>Left</w:t><w:tab/><w:t>Right</w:t></w:r></w:p>`
+                     && `<w:tbl><w:tr><w:tc><w:p><w:pPr><w:tabs><w:tab w:val="left" w:pos="720"/></w:tabs></w:pPr>`
+                     && `<w:r><w:t>Cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>`
+                     && `</w:body></w:document>`.
+    DATA(lo_reader) = zabapdoc_cl_adoc_docx_reader=>load( zabapdoc_cl_adoc_docx_context=>zip_pack( VALUE #(
+        ( name    = `[Content_Types].xml`
+          content = zabapdoc_cl_adoc_docx_context=>conv_get_xstring_by_string( lv_types ) )
+        ( name    = `_rels/.rels`
+          content = zabapdoc_cl_adoc_docx_context=>conv_get_xstring_by_string( lv_rels ) )
+        ( name    = `word/document.xml`
+          content = zabapdoc_cl_adoc_docx_context=>conv_get_xstring_by_string( lv_document ) ) ) ) ).
+
+    cl_abap_unit_assert=>assert_equals( exp = |Left\tRight|
+                                        act = lo_reader->text( ) ).
+    DATA(lt_table) = lo_reader->tables( ).
+    cl_abap_unit_assert=>assert_equals( exp = `Cell`
+                                        act = lt_table[ 1 ][ 1 ][ 1 ] ).
 
   ENDMETHOD.
 
