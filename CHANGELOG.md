@@ -2,7 +2,7 @@
 
 ## 0.6.1
 
-Fixes. A block inside a block that stands in one paragraph is expanded: `{#T}{A}{?B}, {/B}{/T}` and a repeat in a repeat of one paragraph left the inner markers in the document and listed them as missing. `{NAME:date}` of an empty text field is empty, as it is for an initial date: it was shown as the date of eight blanks (`00000000` in the tests).
+Fixes. A block inside a block that stands in one paragraph is expanded: `{#T}{A}{?B}, {/B}{/T}` and a repeat in a repeat of one paragraph left the inner markers in the document and listed them as missing. `{NAME:date}` of an empty text field is empty, as it is for an initial date: it was shown as the date of eight blanks (`00000000` in the tests). The reader no longer reads the tab stops of a paragraph (`w:pPr/w:tabs/w:tab`) as tab characters at the start of its text.
 
 ## 0.6.0
 

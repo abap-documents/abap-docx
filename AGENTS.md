@@ -282,7 +282,8 @@ Choices TODO.md left open, and what was taken.
   the body is a `w:p` that stands in `w:body`, also inside a content control (`w:sdt`) of
   the body; paragraphs of tables, text boxes, headers and notes are not. Its text is the
   text of its `w:t` (references resolved), a `w:tab` a tab character, a `w:br` or `w:cr` a
-  line feed; text boxes inside it and deleted text (`w:delText`) are no part of it. The
+  line feed; text boxes inside it, deleted text (`w:delText`) and its properties (`w:pPr`,
+  whose tab stops are `w:tab` as well) are no part of it. The
   style is the name `styles.xml` gives the `w:pStyle` (as written there: Word writes
   `heading 1`), for a paragraph without one the name of the default paragraph style, for
   an id `styles.xml` does not have the id. `text( )` joins the paragraphs with a line
