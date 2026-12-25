@@ -767,7 +767,9 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
       IF ls_start-p <> 0 AND ls_end-p <> 0.
         lv_siblings = xsdbool( lt_node[ ls_start-p ]-parent = lt_node[ ls_end-p ]-parent ).
       ENDIF.
-      IF ls_start-p <> 0 AND ls_start-p = ls_end-p.
+      " the content of a block that stood in one paragraph is runs without a
+      " paragraph around them: two markers there stand in one paragraph as well
+      IF ls_start-p = ls_end-p AND ( ls_start-p <> 0 OR ( ls_start-run <> 0 AND ls_end-run <> 0 ) ).
         " in one paragraph: each marker in a run of its own, then the runs between
         IF ls_start-run = 0 OR ls_end-run = 0.
           CONTINUE.

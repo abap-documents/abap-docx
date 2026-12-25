@@ -1014,6 +1014,8 @@ CLASS ltcl_nested DEFINITION FINAL
     METHODS text_in_a_row FOR TESTING.
     METHODS names_of_every_level FOR TESTING.
     METHODS rows_in_a_block FOR TESTING.
+    METHODS in_one_paragraph FOR TESTING.
+    METHODS condition_in_one_paragraph FOR TESTING.
 
 ENDCLASS.
 
@@ -1085,6 +1087,35 @@ CLASS ltcl_nested IMPLEMENTATION.
     cl_abap_unit_assert=>assert_char_cp(
         act = lv_xml
         exp = `*>Item A-100<*<w:tbl>*>S1<*>A-100<*>S2<*>A-100<*</w:tbl>*>Item B-200<*>Item C-300<*<w:tbl>*>S3<*>C-300<*</w:tbl>` ).
+
+  ENDMETHOD.
+
+  METHOD in_one_paragraph.
+
+    " a repeat in a repeat, all four markers in one paragraph: the content of the
+    " outer block is runs without a paragraph around them
+    DATA(lo_filled) = zabapdoc_cl_adoc_docx_tpl=>fill(
+                          template = ltcl_data=>template(
+                                         ltcl_repeat=>p( `{#T_ITEMS}{MATNR}:{#T_SERIALS} {SERNR}{/T_SERIALS}; {/T_ITEMS}` ) )
+                          data     = ltcl_data=>delivery( ) ).
+
+    cl_abap_unit_assert=>assert_equals( exp = `A-100: S1 S2; B-200:; C-300: S3; `
+                                        act = zabapdoc_cl_adoc_docx_reader=>load( lo_filled->document( ) )->text( ) ).
+    cl_abap_unit_assert=>assert_initial( lo_filled->missing( ) ).
+
+  ENDMETHOD.
+
+  METHOD condition_in_one_paragraph.
+
+    " a list in a sentence: what stands behind an item depends on the item
+    DATA(lo_filled) = zabapdoc_cl_adoc_docx_tpl=>fill(
+                          template = ltcl_data=>template( ltcl_repeat=>p(
+                              `{#T_ITEMS}{MATNR}{?T_SERIALS} (serials){/T_SERIALS}{!T_SERIALS} (none){/T_SERIALS}, {/T_ITEMS}` ) )
+                          data     = ltcl_data=>delivery( ) ).
+
+    cl_abap_unit_assert=>assert_equals( exp = `A-100 (serials), B-200 (none), C-300 (serials), `
+                                        act = zabapdoc_cl_adoc_docx_reader=>load( lo_filled->document( ) )->text( ) ).
+    cl_abap_unit_assert=>assert_initial( lo_filled->missing( ) ).
 
   ENDMETHOD.
 
