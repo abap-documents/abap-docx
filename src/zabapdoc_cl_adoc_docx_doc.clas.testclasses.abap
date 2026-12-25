@@ -286,7 +286,17 @@ CLASS ltcl_table DEFINITION FINAL
         datum TYPE d,
         price TYPE i,
       END OF ty_s_item,
-      ty_t_item TYPE STANDARD TABLE OF ty_s_item WITH EMPTY KEY.
+      ty_t_item TYPE STANDARD TABLE OF ty_s_item WITH EMPTY KEY,
+      BEGIN OF ty_s_deep,
+        matnr   TYPE string,
+        serials TYPE string_table,
+        menge   TYPE i,
+      END OF ty_s_deep,
+      ty_t_deep TYPE STANDARD TABLE OF ty_s_deep WITH EMPTY KEY,
+      BEGIN OF ty_s_serials,
+        serials TYPE string_table,
+      END OF ty_s_serials,
+      ty_t_serials TYPE STANDARD TABLE OF ty_s_serials WITH EMPTY KEY.
 
     "! Two items
     CLASS-METHODS items
@@ -304,6 +314,8 @@ CLASS ltcl_table DEFINITION FINAL
     METHODS no_markup_in_values FOR TESTING.
     METHODS scalars FOR TESTING.
     METHODS empty FOR TESTING.
+    METHODS titles_without_rows FOR TESTING.
+    METHODS no_column FOR TESTING.
     METHODS read_back FOR TESTING.
 
 ENDCLASS.
@@ -452,6 +464,40 @@ CLASS ltcl_table IMPLEMENTATION.
         act = count( val = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->table( data   = lt_item
                                                                                       titles = VALUE #( ( `Item` ) ) ) )
                      sub = `<w:tr>` ) ).
+
+  ENDMETHOD.
+
+  METHOD titles_without_rows.
+
+    DATA lt_deep TYPE ty_t_deep.
+
+    " a component that is a table is no column - with rows and without them
+    DATA(lt_title) = VALUE string_table( ( `Material` ) ( `Quantity` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = 2
+        act = count( val = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->table( data   = lt_deep
+                                                                                      titles = lt_title ) )
+                     sub = `<w:tc>` ) ).
+    INSERT VALUE #( matnr = `A-100`
+                    menge = 3 ) INTO TABLE lt_deep.
+    cl_abap_unit_assert=>assert_equals(
+        exp = 4
+        act = count( val = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->table( data   = lt_deep
+                                                                                      titles = lt_title ) )
+                     sub = `<w:tc>` ) ).
+
+  ENDMETHOD.
+
+  METHOD no_column.
+
+    " rows of nothing but a table have no value to show
+    TRY.
+        zabapdoc_cl_adoc_docx=>create( )->table( VALUE ty_t_serials( ( serials = VALUE #( ( `S1` ) ) ) ) ).
+        cl_abap_unit_assert=>fail( `no exception for a table without a column` ).
+      CATCH zabapdoc_cx_adoc_docx_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
+                                             exp = `DOCX_CREATE*no column*` ).
+    ENDTRY.
 
   ENDMETHOD.
 

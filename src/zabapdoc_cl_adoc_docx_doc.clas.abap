@@ -609,8 +609,10 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
     DATA lt_width  TYPE STANDARD TABLE OF i WITH EMPTY KEY.
     DATA lt_align  TYPE string_table.
     DATA lv_column TYPE i.
+    DATA lr_row    TYPE REF TO data.
 
     FIELD-SYMBOLS <value> TYPE any.
+    FIELD-SYMBOLS <first> TYPE any.
 
     result = me.
     IF data IS INITIAL AND titles IS INITIAL.
@@ -625,18 +627,27 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
       CATCH cx_root.
         CLEAR lt_name.
     ENDTRY.
-    " a component that is no flat value is no column
-    LOOP AT data ASSIGNING FIELD-SYMBOL(<first>).
-      LOOP AT lt_name INTO DATA(lv_name).
-        DATA(lv_index) = sy-tabix.
-        ASSIGN COMPONENT lv_name OF STRUCTURE <first> TO <value>.
-        DATA(lv_kind) = zabapdoc_cl_adoc_docx_context=>rtti_get_type_kind( <value> ).
-        IF lv_kind CA `uvhrl`.
-          DELETE lt_name INDEX lv_index.
-        ENDIF.
-      ENDLOOP.
-      EXIT.
+    " a component that is no flat value is no column. Told by a row of the type
+    " of the table, not by its first row: a table without rows has the same columns
+    CREATE DATA lr_row LIKE LINE OF data.
+    ASSIGN lr_row->* TO <first>.
+    DATA(lv_row_kind) = zabapdoc_cl_adoc_docx_context=>rtti_get_type_kind( <first> ).
+    DATA(lv_components) = lines( lt_name ).
+    LOOP AT lt_name INTO DATA(lv_name).
+      DATA(lv_index) = sy-tabix.
+      ASSIGN COMPONENT lv_name OF STRUCTURE <first> TO <value>.
+      DATA(lv_kind) = zabapdoc_cl_adoc_docx_context=>rtti_get_type_kind( <value> ).
+      IF lv_kind CA `uvhrl`.
+        DELETE lt_name INDEX lv_index.
+      ENDIF.
     ENDLOOP.
+    " rows that are, or hold nothing but, structures, tables and references
+    " have no value to show
+    IF ( lv_components = 0 AND lv_row_kind CA `uvhrl` ) OR ( lv_components > 0 AND lt_name IS INITIAL ).
+      RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
+        EXPORTING
+          val = `DOCX_CREATE - the rows of the table have no column: no component is a value`.
+    ENDIF.
     DATA(lv_columns) = nmax( val1 = 1
                              val2 = lines( lt_name ) ).
 
