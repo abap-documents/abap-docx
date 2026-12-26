@@ -85,7 +85,7 @@ CLASS zabapdoc_cl_adoc_docx_demo IMPLEMENTATION.
                     alignment = zabapdoc_cl_adoc_docx_doc=>cs_alignment-right ).
     lo_doc->footer( text      = `Delivery note {NUMBER} - page {PAGE} of {PAGES}`
                     alignment = zabapdoc_cl_adoc_docx_doc=>cs_alignment-center ).
-    lo_doc->paragraph( |{ `{CUSTOMER-NAME}` }<br>{ `{CUSTOMER-STREET}` }<br>{ `{CUSTOMER-CITY}` }| ).
+    lo_doc->paragraph( `{CUSTOMER-NAME}<br>{CUSTOMER-STREET}<br>{CUSTOMER-CITY}` ).
     lo_doc->paragraph( text      = `Example Town, {DATE:date}`
                        alignment = zabapdoc_cl_adoc_docx_doc=>cs_alignment-right ).
     lo_doc->paragraph( text  = `Delivery note {NUMBER}`
@@ -133,7 +133,7 @@ CLASS zabapdoc_cl_adoc_docx_demo IMPLEMENTATION.
   METHOD document.
 
     result = zabapdoc_cl_adoc_docx=>fill( template = template( )
-                                           data     = data( ) ).
+                                          data     = data( ) ).
 
   ENDMETHOD.
 

@@ -79,14 +79,15 @@ CLASS ltcl_docx IMPLEMENTATION.
            END OF ty_s_data.
     DATA(ls_data) = VALUE ty_s_data( name = `Example AG` ).
     DATA(lv_docx) = zabapdoc_cl_adoc_docx=>fill_strict( template = template( `Dear {NAME}` )
-                                                       data     = ls_data ).
+                                                        data     = ls_data ).
     cl_abap_unit_assert=>assert_not_initial( lv_docx ).
     TRY.
         zabapdoc_cl_adoc_docx=>fill_strict( template = template( `{NAME} {UNKNOWN}` )
                                             data     = ls_data ).
         cl_abap_unit_assert=>fail( ).
       CATCH zabapdoc_cx_adoc_docx_error INTO DATA(lx_error).
-        cl_abap_unit_assert=>assert_char_cp( act = lx_error->get_text( ) exp = `*{UNKNOWN}*` ).
+        cl_abap_unit_assert=>assert_char_cp( act = lx_error->get_text( )
+                                             exp = `*{UNKNOWN}*` ).
     ENDTRY.
 
   ENDMETHOD.
@@ -99,7 +100,7 @@ CLASS ltcl_docx IMPLEMENTATION.
            END OF ty_s_data.
 
     DATA(lv_docx) = zabapdoc_cl_adoc_docx=>fill( template = lv_template
-                                                  data     = VALUE ty_s_data( name = `Example AG` ) ).
+                                                 data     = VALUE ty_s_data( name = `Example AG` ) ).
 
     cl_abap_unit_assert=>assert_char_cp(
         act = zabapdoc_cl_adoc_docx_pkg=>load( lv_docx )->get_text( `word/document.xml` )

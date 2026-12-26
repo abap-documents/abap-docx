@@ -159,13 +159,14 @@ CLASS zabapdoc_cl_adoc_docx IMPLEMENTATION.
 
     DATA(lv_text) = zabapdoc_cl_adoc_docx_context=>c_escape_xml( text ).
     DATA(lt_node) = zabapdoc_cl_adoc_docx_pkg=>xml_nodes( xml ).
-    DATA(lv_prefix) = zabapdoc_cl_adoc_docx_pkg=>xml_prefix( xml       = xml
-                                                              namespace = namespace ).
 
-    " the element there is: its text replaced
+    " the element there is: its text replaced. Found by its local name, as the
+    " reader finds it: the prefix may be declared on the element itself, not on
+    " the root - as it is on the one put in below
     LOOP AT lt_node INTO DATA(ls_node)
-         WHERE ( kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open OR kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-empty ).
-      IF ls_node-name <> |{ lv_prefix }{ local }|.
+         WHERE kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open OR kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-empty.
+      IF ls_node-name <> local AND substring_after( val = ls_node-name
+                                                    sub = `:` ) <> local.
         CONTINUE.
       ENDIF.
       IF ls_node-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-empty.
@@ -217,6 +218,10 @@ CLASS zabapdoc_cl_adoc_docx IMPLEMENTATION.
             && condense( lv_open ) && `>` && lv_element && |</{ ls_root-name }>|
             && substring( val = xml
                           off = ls_root-offset + ls_root-length ).
+    ELSEIF ls_root-match = 0.
+      RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
+        EXPORTING
+          val = |DOCX_PROPERTIES - the root element { ls_root-name } of the core properties is not closed|.
     ELSE.
       ls_close = lt_node[ ls_root-match ].
       result = substring( val = xml
@@ -264,7 +269,7 @@ CLASS zabapdoc_cl_adoc_docx IMPLEMENTATION.
   METHOD fill_with_log.
 
     result = zabapdoc_cl_adoc_docx_tpl=>fill( template = template
-                                                data     = data ).
+                                              data     = data ).
 
   ENDMETHOD.
 

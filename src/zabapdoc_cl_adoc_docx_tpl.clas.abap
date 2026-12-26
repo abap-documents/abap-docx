@@ -181,18 +181,18 @@ CLASS zabapdoc_cl_adoc_docx_tpl DEFINITION
       "! A marker of a repeat or a condition, or the end of one
       BEGIN OF ty_s_marker,
         "! as written: {#T_ITEMS}
-        text   TYPE string,
+        text     TYPE string,
         "! # ? ! or /
-        kind   TYPE string,
+        kind     TYPE string,
         "! the name in upper case: T_ITEMS
-        name   TYPE string,
+        name     TYPE string,
         "! the offset of its { in the XML
-        offset TYPE i,
+        offset   TYPE i,
         "! the nodes of its w:t, its run, its paragraph and its table row; 0 where there is none
-        t      TYPE i,
-        run    TYPE i,
-        p      TYPE i,
-        tr     TYPE i,
+        t        TYPE i,
+        run      TYPE i,
+        p        TYPE i,
+        tr       TYPE i,
         "! abap_true when its run is a run of text that holds the marker and nothing else
         alone    TYPE abap_bool,
         "! where the open tag of its w:t stands, and its length
@@ -251,7 +251,7 @@ CLASS zabapdoc_cl_adoc_docx_tpl DEFINITION
         VALUE(result) TYPE string.
 
     "! The content between the markers, once for every row of the table
-    METHODS repeat
+    METHODS repeat_rows
       IMPORTING
         !xml          TYPE string
         !prefix       TYPE string
@@ -419,13 +419,13 @@ CLASS zabapdoc_cl_adoc_docx_tpl DEFINITION
     "! The run as a run of text, when it is one
     CLASS-METHODS text_run
       IMPORTING
-        !xml          TYPE string
-        !nodes        TYPE ty_t_node
-        !run          TYPE i
-        !prefix       TYPE string
+        !xml     TYPE string
+        !nodes   TYPE ty_t_node
+        !run     TYPE i
+        !prefix  TYPE string
       EXPORTING
-        !result       TYPE ty_s_text_run
-        !is_text      TYPE abap_bool.
+        !result  TYPE ty_s_text_run
+        !is_text TYPE abap_bool.
 
     "! The open tag of a w:t with xml:space="preserve"
     CLASS-METHODS preserve
@@ -546,7 +546,7 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
                                   len = ls_tag-length ).
         IF ls_tag-name = `docPr` OR ls_tag-name CP `*:docPr`.
           lv_value = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = lv_tag
-                                                           name = `id` ).
+                                                          name = `id` ).
           IF lv_value CO `0123456789` AND strlen( lv_value ) BETWEEN 1 AND 9.
             lv_number = lv_value.
             lv_max_draw = nmax( val1 = lv_max_draw
@@ -554,7 +554,7 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
           ENDIF.
         ELSEIF ls_tag-name = |{ lv_prefix }bookmarkStart|.
           lv_value = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = lv_tag
-                                                           name = |{ lv_prefix }id| ).
+                                                          name = |{ lv_prefix }id| ).
           IF lv_value CO `0123456789` AND strlen( lv_value ) BETWEEN 1 AND 9.
             lv_number = lv_value.
             lv_max_id = nmax( val1 = lv_max_id
@@ -566,6 +566,7 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
 
     " in the order of the parts and their text: the first keeps its id
     LOOP AT parts ASSIGNING FIELD-SYMBOL(<part>).
+      CLEAR lt_pending.
       lv_prefix = prefix( <part>-xml ).
       DATA(lv_result) = ``.
       lv_from = 0.
@@ -577,7 +578,7 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
         DATA(lv_new) = lv_tag.
         IF ls_tag-name = `docPr` OR ls_tag-name CP `*:docPr`.
           lv_value = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = lv_tag
-                                                           name = `id` ).
+                                                          name = `id` ).
           IF line_exists( lt_drawing[ table_line = lv_value ] ).
             lv_max_draw = lv_max_draw + 1.
             lv_value = |{ lv_max_draw }|.
@@ -589,7 +590,7 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
 
         ELSEIF ls_tag-name = |{ lv_prefix }bookmarkStart|.
           lv_value = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = lv_tag
-                                                           name = |{ lv_prefix }id| ).
+                                                          name = |{ lv_prefix }id| ).
           IF line_exists( lt_id[ table_line = lv_value ] ).
             lv_max_id = lv_max_id + 1.
             " its end follows with the old id
@@ -602,7 +603,7 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
           ENDIF.
           INSERT lv_value INTO TABLE lt_id.
           DATA(lv_name) = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = lv_tag
-                                                                name = |{ lv_prefix }name| ).
+                                                               name = |{ lv_prefix }name| ).
           IF lv_name IS NOT INITIAL AND line_exists( lt_name[ table_line = to_lower( lv_name ) ] ).
             " the number at its end, the name cut to the 40 characters Word takes
             lv_number = 1.
@@ -627,12 +628,13 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
 
         ELSEIF ls_tag-name = |{ lv_prefix }bookmarkEnd|.
           lv_value = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = lv_tag
-                                                           name = |{ lv_prefix }id| ).
+                                                          name = |{ lv_prefix }id| ).
           LOOP AT lt_pending INTO DATA(ls_pending) WHERE old = lv_value.
+            DATA(lv_pending) = sy-tabix.
             lv_new = set_attr( tag   = lv_tag
                                name  = |{ lv_prefix }id|
                                value = ls_pending-new ).
-            DELETE lt_pending.
+            DELETE lt_pending INDEX lv_pending.
             EXIT.
           ENDLOOP.
         ENDIF.
@@ -655,8 +657,12 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
   METHOD set_attr.
 
     result = tag.
+    " any white space may stand before the name: a line feed in indented XML
+    DATA(lv_tag) = translate( val  = tag
+                              from = |\t\r\n|
+                              to   = `   ` ).
     LOOP AT VALUE string_table( ( `"` ) ( `'` ) ) INTO DATA(lv_quote).
-      DATA(lv_at) = find( val = tag
+      DATA(lv_at) = find( val = lv_tag
                           sub = | { name }={ lv_quote }| ).
       IF lv_at < 0.
         CONTINUE.
@@ -822,10 +828,10 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
       ENDIF.
 
       IF ls_start-kind = `#`.
-        lv_expanded = repeat( xml      = lv_inner
-                              prefix   = prefix
-                              contexts = contexts
-                              table    = lr_data ).
+        lv_expanded = repeat_rows( xml      = lv_inner
+                                   prefix   = prefix
+                                   contexts = contexts
+                                   table    = lr_data ).
       ELSEIF ( ls_start-kind = `?` AND <data> IS NOT INITIAL ) OR ( ls_start-kind = `!` AND <data> IS INITIAL ).
         lv_expanded = process( xml      = lv_inner
                                prefix   = prefix
@@ -876,7 +882,7 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
 
   ENDMETHOD.
 
-  METHOD repeat.
+  METHOD repeat_rows.
 
     FIELD-SYMBOLS <table> TYPE ANY TABLE.
 
@@ -947,7 +953,7 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
           CONTINUE.
         ENDIF.
         lv_kind = lv_placeholder+1(1).
-        IF NOT lv_kind CA `#?!/`.
+        IF lv_kind NA `#?!/`.
           CONTINUE.
         ENDIF.
         ls_marker-text = lv_placeholder.
@@ -1085,6 +1091,10 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
     DATA(lv_tr) = |{ prefix }tr|.
     DATA(lv_sdt) = |{ prefix }sdt|.
     DATA(lv_empty_p) = |<{ prefix }p/>|.
+    " what may stand behind the last paragraph of a cell without being content:
+    " the end of a bookmark, of a comment, of a permission ...
+    DATA(lt_content) = VALUE string_table( ( lv_p ) ( lv_tbl ) ( lv_sdt )
+                                           ( |{ prefix }customXml| ) ( |{ prefix }altChunk| ) ).
     DATA(lt_holder) = VALUE string_table( ( |{ prefix }hdr| ) ( |{ prefix }ftr| ) ( |{ prefix }footnote| )
                                           ( |{ prefix }endnote| ) ( |{ prefix }txbxContent| ) ).
     DO.
@@ -1094,20 +1104,20 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
         DATA(lv_index) = sy-tabix.
         DATA(ls_end) = lt_node[ ls_node-match ].
         IF ls_node-name <> lv_tbl AND ls_node-name <> |{ prefix }tc|
-           AND NOT line_exists( lt_holder[ table_line = ls_node-name ] ).
+            AND NOT line_exists( lt_holder[ table_line = ls_node-name ] ).
           CONTINUE.
         ENDIF.
-        " the element children: the last one, and whether one is a row or a paragraph
+        " the element children: the last one of content, and whether there is one
         CLEAR lv_last.
         lv_has = abap_false.
         DATA(lv_child) = lv_index + 1.
         WHILE lv_child < ls_node-match.
           DATA(ls_child) = lt_node[ lv_child ].
           IF ls_child-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open OR ls_child-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-empty.
-            IF ls_child-name <> |{ prefix }tcPr|.
+            IF line_exists( lt_content[ table_line = ls_child-name ] ).
               lv_last = ls_child-name.
             ENDIF.
-            IF ls_child-name = |{ prefix }tr| OR ls_child-name = lv_p OR ls_child-name = lv_tbl OR ls_child-name = lv_sdt.
+            IF ls_child-name = lv_p OR ls_child-name = lv_tbl OR ls_child-name = lv_sdt.
               lv_has = abap_true.
             ENDIF.
           ENDIF.
@@ -1117,7 +1127,22 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
         ENDWHILE.
 
         IF ls_node-name = lv_tbl.
-          IF NOT line_exists( lt_node[ parent = lv_index name = lv_tr ] ).
+          " its rows, also those in a content control: not those of a table in a cell
+          DATA(lv_row) = abap_false.
+          LOOP AT lt_node INTO ls_child FROM lv_index + 1 TO ls_node-match
+               WHERE name = lv_tr AND kind <> zabapdoc_cl_adoc_docx_pkg=>cs_kind-close.
+            DATA(lv_parent) = ls_child-parent.
+            DATA(lv_above) = lt_node[ lv_parent ]-name.
+            WHILE lv_above <> lv_tbl.
+              lv_parent = lt_node[ lv_parent ]-parent.
+              lv_above = lt_node[ lv_parent ]-name.
+            ENDWHILE.
+            IF lv_parent = lv_index.
+              lv_row = abap_true.
+              EXIT.
+            ENDIF.
+          ENDLOOP.
+          IF lv_row = abap_false.
             " a table without a row
             result = substring( val = result
                                 len = ls_node-offset )
@@ -1157,7 +1182,7 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
                                 off = ls_node-offset
                                 len = ls_node-length ).
       DATA(lv_descr) = condense( zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = lv_tag
-                                                                         name = `descr` ) ).
+                                                                      name = `descr` ) ).
       IF is_placeholder( lv_descr ) = abap_false OR lv_descr+1(1) CA `#?!/:`.
         CONTINUE.
       ENDIF.
@@ -1275,7 +1300,7 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
                            sub = `/`
                            occ = -1 ).
     DATA(lv_folder) = COND string( WHEN lv_slash >= 0 THEN substring( val = mv_part
-                                                                     len = lv_slash + 1 ) ).
+                                                                      len = lv_slash + 1 ) ).
     DO.
       lv_number = lv_number + 1.
       lv_name = |media/image_filled{ lv_number }.{ lv_extension }|.
@@ -1415,9 +1440,12 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
 
   METHOD value.
 
-    DATA lv_path   TYPE string.
-    DATA lv_format TYPE string.
-    DATA lv_option TYPE string.
+    DATA lv_path     TYPE string.
+    DATA lv_format   TYPE string.
+    DATA lv_option   TYPE string.
+    DATA lv_date     TYPE d.
+    DATA lv_time     TYPE t.
+    DATA lv_decimals TYPE i.
 
     FIELD-SYMBOLS <node> TYPE any.
 
@@ -1439,6 +1467,7 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
     ENDIF.
 
     lv_option = condense( lv_option ).
+    DATA(lv_shown) = condense( |{ <node> }| ).
     CASE to_lower( condense( lv_format ) ).
 
       WHEN ``.
@@ -1447,37 +1476,48 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
       WHEN `date`.
         " a date in a text or a number field is a date all the same, if it is
         " one: eight digits
-        DATA lv_date TYPE d.
-        IF lv_kind <> `D`.
+        IF lv_kind = `D`.
+          lv_date = <node>.
+        ELSE.
           " a text without a date is as empty as a date field without one: moved
           " into a date it is eight blanks, and that is not the initial date
-          DATA(lv_shown) = |{ <node> }|.
-          IF lv_shown CO ` `.
+          IF lv_shown IS INITIAL.
             found = abap_true.
             RETURN.
           ENDIF.
-          IF <node> IS NOT INITIAL AND is_digits( val = <node>
-                                                  len = 8 ) = abap_false.
-            RETURN.
+          " by way of its text: a number moved into a date is a count of days
+          IF <node> IS NOT INITIAL.
+            IF is_digits( val = <node>
+                          len = 8 ) = abap_false.
+              RETURN.
+            ENDIF.
+            lv_date = lv_shown.
           ENDIF.
         ENDIF.
-        lv_date = <node>.
         text = zabapdoc_cl_adoc_docx_context=>conv_get_text_by_user( lv_date ).
 
       WHEN `time`.
-        DATA lv_time TYPE t.
-        IF lv_kind <> `T` AND is_digits( val = <node>
-                                         len = 6 ) = abap_false.
-          RETURN.
+        IF lv_kind = `T`.
+          lv_time = <node>.
+        ELSE.
+          " a text without a time is empty, as one without a date is
+          IF lv_shown IS INITIAL.
+            found = abap_true.
+            RETURN.
+          ENDIF.
+          IF is_digits( val = <node>
+                        len = 6 ) = abap_false.
+            RETURN.
+          ENDIF.
+          " by way of its text: a number moved into a time is a count of seconds
+          lv_time = lv_shown.
         ENDIF.
-        lv_time = <node>.
         text = zabapdoc_cl_adoc_docx_context=>conv_get_text_by_user( lv_time ).
 
       WHEN `number`.
-        DATA lv_decimals TYPE i.
         lv_decimals = -1.
         IF lv_option IS NOT INITIAL.
-          IF NOT lv_option CO `0123456789` OR strlen( lv_option ) > 2.
+          IF lv_option CN `0123456789` OR strlen( lv_option ) > 2.
             RETURN.
           ENDIF.
           lv_decimals = lv_option.
@@ -1797,7 +1837,6 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
             DATA(ls_t_close) = lt_node[ ls_first-t_close ].
             DATA(ls_last_run) = lt_node[ ls_last-run ].
             DATA(ls_last_end) = lt_node[ ls_last_run-match ].
-            DATA(lv_after_first) = ls_t_close-offset.
             " what stands behind the first run up to the end of the last one
             DATA(lv_tail) = ``.
             IF lv_rest_of_last IS NOT INITIAL.
@@ -1822,8 +1861,8 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
                                           len = ls_t_open-length ) )
                   && lv_new_first
                   && substring( val = xml
-                                off = lv_after_first
-                                len = ls_first_end-offset + ls_first_end-length - lv_after_first )
+                                off = ls_t_close-offset
+                                len = ls_first_end-offset + ls_first_end-length - ls_t_close-offset )
                   && lv_tail
                   && substring( val = xml
                                 off = ls_last_end-offset + ls_last_end-length ).
@@ -1884,7 +1923,7 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
   METHOD preserve.
 
     IF zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = tag
-                                             name = `xml:space` ) = `preserve`.
+                                            name = `xml:space` ) = `preserve`.
       result = tag.
       RETURN.
     ENDIF.
@@ -1908,7 +1947,7 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
     result = abap_false.
     DATA(lv_length) = strlen( val ).
     IF lv_length < 3 OR val(1) <> `{` OR substring( val = val
-                                                     off = lv_length - 1 ) <> `}`.
+                                                    off = lv_length - 1 ) <> `}`.
       RETURN.
     ENDIF.
     DATA(lv_inner) = substring( val = val
@@ -1927,11 +1966,11 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
                                  ELSE substring( val = lv_inner
                                                  len = lv_colon ) ).
     DATA(lv_format) = COND string( WHEN lv_colon >= 0 THEN substring( val = lv_inner
-                                                                     off = lv_colon ) ).
-    IF lv_name IS INITIAL OR NOT lv_name(1) CO lc_first OR NOT lv_name CO lc_name.
+                                                                      off = lv_colon ) ).
+    IF lv_name IS INITIAL OR lv_name(1) CN lc_first OR lv_name CN lc_name.
       RETURN.
     ENDIF.
-    IF lv_format IS NOT INITIAL AND NOT lv_format CO lc_format.
+    IF lv_format IS NOT INITIAL AND lv_format CN lc_format.
       RETURN.
     ENDIF.
     result = abap_true.
@@ -1947,8 +1986,8 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
   METHOD prefix.
 
     result = zabapdoc_cl_adoc_docx_pkg=>xml_prefix( xml       = xml
-                                                     namespace = ns_main
-                                                     fallback  = `w:` ).
+                                                    namespace = ns_main
+                                                    fallback  = `w:` ).
 
   ENDMETHOD.
 

@@ -42,9 +42,9 @@ CLASS zabapdoc_cl_adoc_docx_doc DEFINITION
 
   PUBLIC SECTION.
     TYPES: BEGIN OF ty_section_data,
-             title TYPE string,
+             title      TYPE string,
              paragraphs TYPE string_table,
-             rows TYPE string_table,
+             rows       TYPE string_table,
            END OF ty_section_data,
            ty_sections TYPE STANDARD TABLE OF ty_section_data WITH EMPTY KEY.
     "! Append repeatable sections. Each nonempty item list is a table inside a single outer cell.
@@ -266,10 +266,11 @@ CLASS zabapdoc_cl_adoc_docx_doc DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
-    "! The runs of a text with markup
+    "! The runs of a text with markup; with fields {PAGE} and {PAGES} are fields
     CLASS-METHODS runs
       IMPORTING
         !text         TYPE string
+        !fields       TYPE abap_bool DEFAULT abap_false
       RETURNING
         VALUE(result) TYPE string.
 
@@ -277,6 +278,7 @@ CLASS zabapdoc_cl_adoc_docx_doc DEFINITION
     CLASS-METHODS plain_runs
       IMPORTING
         !text         TYPE string
+        !bold         TYPE i DEFAULT 0
       RETURNING
         VALUE(result) TYPE string.
 
@@ -287,6 +289,30 @@ CLASS zabapdoc_cl_adoc_docx_doc DEFINITION
         !bold         TYPE i
         !italic       TYPE i
         !underline    TYPE i
+        !fields       TYPE abap_bool DEFAULT abap_false
+      RETURNING
+        VALUE(result) TYPE string.
+
+    "! A run of a text with its run properties (w:rPr, or empty)
+    CLASS-METHODS text_run
+      IMPORTING
+        !text         TYPE string
+        !properties   TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
+    "! The runs of a text with the fields {PAGE} and {PAGES}, all with the same run properties
+    CLASS-METHODS field_runs
+      IMPORTING
+        !text         TYPE string
+        !properties   TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
+    "! The text with a line feed for every line break: CR LF and CR alone too
+    CLASS-METHODS line_feeds
+      IMPORTING
+        !text         TYPE string
       RETURNING
         VALUE(result) TYPE string.
 
@@ -388,7 +414,14 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
 
   METHOD header_footer.
 
-    DATA lv_runs TYPE string.
+    result = p( runs      = runs( text   = text
+                                  fields = abap_true )
+                alignment = jc( alignment ) ).
+
+  ENDMETHOD.
+
+  METHOD field_runs.
+
     DATA lv_from TYPE i.
 
     " the text between the fields as runs, a field as w:fldSimple with its last value
@@ -406,22 +439,21 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
       DATA(lv_is_pages) = xsdbool( lv_page < 0 OR ( lv_pages >= 0 AND lv_pages < lv_page ) ).
       DATA(lv_field) = COND i( WHEN lv_is_pages = abap_true THEN lv_pages ELSE lv_page ).
       IF lv_field > lv_from.
-        lv_runs = lv_runs && runs( substring( val = text
-                                              off = lv_from
-                                              len = lv_field - lv_from ) ).
+        result = result && text_run( text       = substring( val = text
+                                                             off = lv_from
+                                                             len = lv_field - lv_from )
+                                     properties = properties ).
       ENDIF.
-      lv_runs = lv_runs && COND string( WHEN lv_is_pages = abap_true
-                                        THEN `<w:fldSimple w:instr=" NUMPAGES "><w:r><w:t>1</w:t></w:r></w:fldSimple>`
-                                        ELSE `<w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple>` ).
+      DATA(lv_instruction) = COND string( WHEN lv_is_pages = abap_true THEN `NUMPAGES` ELSE `PAGE` ).
+      result = |{ result }<w:fldSimple w:instr=" { lv_instruction } "><w:r>{ properties }<w:t>1</w:t></w:r></w:fldSimple>|.
       lv_from = lv_field + COND i( WHEN lv_is_pages = abap_true THEN 7 ELSE 6 ).
       lv_at = lv_from.
     ENDDO.
     IF lv_from < strlen( text ).
-      lv_runs = lv_runs && runs( substring( val = text
-                                            off = lv_from ) ).
+      result = result && text_run( text       = substring( val = text
+                                                           off = lv_from )
+                                   properties = properties ).
     ENDIF.
-    result = p( runs      = lv_runs
-                alignment = jc( alignment ) ).
 
   ENDMETHOD.
 
@@ -527,6 +559,11 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
         DATA(lv_marker) = number( content = content
                                   offset  = lv_at + 1
                                   length  = 1 ).
+        IF lv_marker = 255.
+          " any number of FF may fill the space before a marker
+          lv_at = lv_at + 1.
+          CONTINUE.
+        ENDIF.
         IF lv_marker BETWEEN 192 AND 207 AND lv_marker <> 196 AND lv_marker <> 200 AND lv_marker <> 204.
           height = number( content = content
                            offset  = lv_at + 5
@@ -614,6 +651,7 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
     DATA lt_align  TYPE string_table.
     DATA lv_column TYPE i.
     DATA lr_row    TYPE REF TO data.
+    DATA lv_mm     TYPE ty_mm.
 
     FIELD-SYMBOLS <value> TYPE any.
     FIELD-SYMBOLS <first> TYPE any.
@@ -626,7 +664,7 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
     " the columns: the components of a row, or the row itself when it has none
     TRY.
         LOOP AT zabapdoc_cl_adoc_docx_context=>rtti_get_t_attri_by_any( data ) INTO DATA(ls_component).
-          INSERT CONV string( ls_component-name ) INTO TABLE lt_name.
+          INSERT ls_component-name INTO TABLE lt_name.
         ENDLOOP.
       CATCH cx_root.
         CLEAR lt_name.
@@ -658,11 +696,18 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
     " widths and alignments per column
     DO lv_columns TIMES.
       lv_column = sy-index.
-      INSERT COND i( WHEN lv_column <= lines( widths ) THEN twips( widths[ lv_column ] )
-                     ELSE twips( lc_text_width / lv_columns ) ) INTO TABLE lt_width.
+      " an initial width is none, as one that is not given
+      CLEAR lv_mm.
+      IF lv_column <= lines( widths ).
+        lv_mm = widths[ lv_column ].
+      ENDIF.
+      IF lv_mm <= 0.
+        lv_mm = lc_text_width / lv_columns.
+      ENDIF.
+      INSERT twips( lv_mm ) INTO TABLE lt_width.
       DATA(lv_align) = COND string( WHEN lv_column <= lines( alignments ) THEN to_lower( condense( alignments[ lv_column ] ) ) ).
       IF lv_align IS NOT INITIAL AND lv_align <> cs_alignment-left AND lv_align <> cs_alignment-center
-         AND lv_align <> cs_alignment-right.
+          AND lv_align <> cs_alignment-right.
         RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
           EXPORTING
             val = |DOCX_CREATE - the alignment { lv_align } is none of left, center, right|.
@@ -688,10 +733,8 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
         lv_xml = lv_xml && cell( width     = lt_width[ lv_column ]
                                  alignment = lt_align[ lv_column ]
                                  runs      = COND #( WHEN lv_column <= lines( titles )
-                                                     THEN run( text      = titles[ lv_column ]
-                                                               bold      = 1
-                                                               italic    = 0
-                                                               underline = 0 ) ) ).
+                                                     THEN plain_runs( text = titles[ lv_column ]
+                                                                      bold = 1 ) ) ).
       ENDDO.
       lv_xml = lv_xml && `</w:tr>`.
     ENDIF.
@@ -789,10 +832,7 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
     DATA lv_from      TYPE i.
     DATA lv_tag       TYPE string.
 
-    DATA(lv_text) = replace( val  = text
-                             sub  = |\r\n|
-                             with = |\n|
-                             occ  = 0 ).
+    DATA(lv_text) = line_feeds( text ).
     DATA(lv_length) = strlen( lv_text ).
     DATA(lv_at) = 0.
     WHILE lv_at < lv_length.
@@ -825,7 +865,7 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
         ENDIF.
       ENDIF.
       IF lv_tag <> `b` AND lv_tag <> `/b` AND lv_tag <> `i` AND lv_tag <> `/i` AND lv_tag <> `u` AND lv_tag <> `/u`
-         AND lv_tag <> `br` AND lv_tag <> `br/`.
+          AND lv_tag <> `br` AND lv_tag <> `br/`.
         " no markup: text
         lv_at = lv_next + 1.
         CONTINUE.
@@ -836,7 +876,8 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
                                                        len = lv_next - lv_from )
                                 bold      = lv_bold
                                 italic    = lv_italic
-                                underline = lv_underline ).
+                                underline = lv_underline
+                                fields    = fields ).
       ENDIF.
       CASE lv_tag.
         WHEN `b`.
@@ -865,17 +906,28 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
                                                      off = lv_from )
                               bold      = lv_bold
                               italic    = lv_italic
-                              underline = lv_underline ).
+                              underline = lv_underline
+                              fields    = fields ).
     ENDIF.
+
+  ENDMETHOD.
+
+  METHOD line_feeds.
+
+    result = replace( val  = text
+                      sub  = |\r\n|
+                      with = |\n|
+                      occ  = 0 ).
+    result = replace( val  = result
+                      sub  = |\r|
+                      with = |\n|
+                      occ  = 0 ).
 
   ENDMETHOD.
 
   METHOD plain_runs.
 
-    DATA(lv_text) = replace( val  = text
-                             sub  = |\r\n|
-                             with = |\n|
-                             occ  = 0 ).
+    DATA(lv_text) = line_feeds( text ).
     SPLIT lv_text AT |\n| INTO TABLE DATA(lt_line).
     LOOP AT lt_line INTO DATA(lv_line).
       IF sy-tabix > 1.
@@ -883,11 +935,16 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
       ENDIF.
       IF lv_line IS NOT INITIAL.
         result = result && run( text      = lv_line
-                                bold      = 0
+                                bold      = bold
                                 italic    = 0
                                 underline = 0 ).
       ENDIF.
     ENDLOOP.
+    " SPLIT leaves out an empty last line: a break at the end is a break all the same
+    IF lv_text IS NOT INITIAL AND substring( val = lv_text
+                                             off = strlen( lv_text ) - 1 ) = |\n|.
+      result = result && `<w:r><w:br/></w:r>`.
+    ENDIF.
 
   ENDMETHOD.
 
@@ -906,7 +963,19 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
     IF lv_properties IS NOT INITIAL.
       lv_properties = |<w:rPr>{ lv_properties }</w:rPr>|.
     ENDIF.
-    result = |<w:r>{ lv_properties }<w:t xml:space="preserve">{ zabapdoc_cl_adoc_docx_context=>c_escape_xml( text ) }</w:t></w:r>|.
+    IF fields = abap_true.
+      result = field_runs( text       = text
+                           properties = lv_properties ).
+    ELSE.
+      result = text_run( text       = text
+                         properties = lv_properties ).
+    ENDIF.
+
+  ENDMETHOD.
+
+  METHOD text_run.
+
+    result = |<w:r>{ properties }<w:t xml:space="preserve">{ zabapdoc_cl_adoc_docx_context=>c_escape_xml( text ) }</w:t></w:r>|.
 
   ENDMETHOD.
 

@@ -57,7 +57,10 @@ def transform(xml,values,part):
             value=choices[value] or value
         for i,node in enumerate(body.getElementsByTagNameNS(W,'t')):
             while node.firstChild:node.removeChild(node.firstChild)
-            if i==0:node.appendChild(doc.createTextNode(value))
+            if i==0:
+                node.appendChild(doc.createTextNode(value))
+                # without it Word drops the blanks at the start and the end
+                if value!=value.strip():node.setAttribute('xml:space','preserve')
         marker=child(props,'showingPlcHdr')
         if marker:props.removeChild(marker)
         row['changed']=True
@@ -88,4 +91,4 @@ if __name__=='__main__':
     cli.add_argument('--output')
     cli.add_argument('--values',type=Path)
     args=cli.parse_args()
-    print(json.dumps(process(args.source,args.output,json.loads(args.values.read_text()) if args.values else {}),indent=2))
+    print(json.dumps(process(args.source,args.output,json.loads(args.values.read_text(encoding='utf-8')) if args.values else {}),indent=2))

@@ -387,6 +387,7 @@ CLASS ltcl_pkg DEFINITION FINAL
     METHODS add_rel_no_source FOR TESTING.
     METHODS remove_part FOR TESTING.
     METHODS remove_with_rels FOR TESTING.
+    METHODS remove_id_of_another_case FOR TESTING.
     METHODS remove_not_allowed FOR TESTING.
     METHODS render_unchanged FOR TESTING.
     METHODS render_content_types_first FOR TESTING.
@@ -498,10 +499,10 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
     cl_abap_unit_assert=>assert_equals(
         exp = VALUE zabapdoc_cl_adoc_docx_pkg=>ty_t_rel( ( id       = `rId1`
-                                                            type     = c_office
-                                                            target   = `word/document.xml`
-                                                            external = abap_false
-                                                            part     = `word/document.xml` ) )
+                                                           type     = c_office
+                                                           target   = `word/document.xml`
+                                                           external = abap_false
+                                                           part     = `word/document.xml` ) )
         act = lo_pkg->rels( ) ).
 
   ENDMETHOD.
@@ -624,9 +625,11 @@ CLASS ltcl_pkg IMPLEMENTATION.
                  content = utf8( `<w:document/>` ) ).
     cl_abap_unit_assert=>assert_equals( exp = `<w:document/>`
                                         act = lo_pkg->get_text( `word/document.xml` ) ).
+    " a character of two bytes in UTF-8, built from them: the source is ASCII
+    DATA(lv_text) = |<w:document>{ zabapdoc_cl_adoc_docx_context=>conv_get_string_by_xstring( CONV xstring( `C3A4` ) ) }</w:document>|.
     lo_pkg->set_text( name = `/Word/Document.xml`
-                      text = `<w:document>ä</w:document>` ).
-    cl_abap_unit_assert=>assert_equals( exp = `<w:document>ä</w:document>`
+                      text = lv_text ).
+    cl_abap_unit_assert=>assert_equals( exp = lv_text
                                         act = lo_pkg->get_text( `word/document.xml` ) ).
     cl_abap_unit_assert=>assert_equals( exp = 2
                                         act = lines( lo_pkg->parts( ) ) ).
@@ -814,6 +817,24 @@ CLASS ltcl_pkg IMPLEMENTATION.
         act = lo_pkg->get_text( `word/_rels/document.xml.rels` ) ).
     cl_abap_unit_assert=>assert_char_np( act = lo_pkg->get_text( zabapdoc_cl_adoc_docx_pkg=>content_types )
                                          exp = `*a.png*` ).
+
+  ENDMETHOD.
+
+  METHOD remove_id_of_another_case.
+
+    " an id is compared with regard to case: Ra and RA are two relationships
+    DATA(lo_pkg) = with_image( ).
+    lo_pkg->set_text( name = `word/_rels/document.xml.rels`
+                      text = `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">`
+                          && `<Relationship Id="Ra" Type="urn:t:image" Target="media/a.png"/>`
+                          && `<Relationship Id="RA" Type="urn:t:styles" Target="styles.xml"/></Relationships>` ).
+
+    lo_pkg->remove( `word/media/a.png` ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabapdoc_cl_adoc_docx_pkg=>ty_t_rel(
+                  ( id = `RA` type = `urn:t:styles` target = `styles.xml` part = `word/styles.xml` ) )
+        act = lo_pkg->rels( `word/document.xml` ) ).
 
   ENDMETHOD.
 
@@ -1029,17 +1050,17 @@ CLASS ltcl_pkg IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals(
         exp = `x:`
         act = zabapdoc_cl_adoc_docx_pkg=>xml_prefix( xml       = |<?xml version="1.0"?><x:a xmlns:y="urn:y" xmlns:x="{ lv_ns }"/>|
-                                                      namespace = lv_ns ) ).
+                                                     namespace = lv_ns ) ).
     cl_abap_unit_assert=>assert_equals(
         exp = ``
         act = zabapdoc_cl_adoc_docx_pkg=>xml_prefix( xml       = |<a xmlns="{ lv_ns }"><b/></a>|
-                                                      namespace = lv_ns
-                                                      fallback  = `w:` ) ).
+                                                     namespace = lv_ns
+                                                     fallback  = `w:` ) ).
     cl_abap_unit_assert=>assert_equals(
         exp = `w:`
         act = zabapdoc_cl_adoc_docx_pkg=>xml_prefix( xml       = `<w:p><w:r/></w:p>`
-                                                      namespace = lv_ns
-                                                      fallback  = `w:` ) ).
+                                                     namespace = lv_ns
+                                                     fallback  = `w:` ) ).
 
   ENDMETHOD.
 
@@ -1049,15 +1070,15 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
     cl_abap_unit_assert=>assert_equals( exp = `preserve`
                                         act = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = lv_tag
-                                                                                    name = `xml:space` ) ).
+                                                                                   name = `xml:space` ) ).
     cl_abap_unit_assert=>assert_equals( exp = `a & "b"`
                                         act = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = lv_tag
-                                                                                    name = `w:val` ) ).
+                                                                                   name = `w:val` ) ).
     cl_abap_unit_assert=>assert_equals( exp = `x<y`
                                         act = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = lv_tag
-                                                                                    name = `Id` ) ).
+                                                                                   name = `Id` ) ).
     cl_abap_unit_assert=>assert_initial( zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = lv_tag
-                                                                               name = `val` ) ).
+                                                                              name = `val` ) ).
 
   ENDMETHOD.
 
@@ -1071,13 +1092,21 @@ CLASS ltcl_media IMPLEMENTATION.
   METHOD media.
     DATA(pkg) = zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx=>create( )->render( ) ).
     DATA(raw) = CONV xstring( '89504E47' ).
-    pkg->add( name = `word/media/lost.png` content = raw content_type = `image/png` ).
-    pkg->add( name = `word/media/live.png` content = raw content_type = `image/png` ).
-    DATA(id) = pkg->add_rel( part = `word/document.xml` type = zabapdoc_cl_adoc_docx_tpl=>cs_rel-image target = `media/live.png` ).
+    pkg->add( name         = `word/media/lost.png`
+              content      = raw
+              content_type = `image/png` ).
+    pkg->add( name         = `word/media/live.png`
+              content      = raw
+              content_type = `image/png` ).
+    DATA(id) = pkg->add_rel( part   = `word/document.xml`
+                             type   = zabapdoc_cl_adoc_docx_tpl=>cs_rel-image
+                             target = `media/live.png` ).
     DATA(xml) = pkg->get_text( `word/document.xml` ).
-    pkg->set_text( name = `word/document.xml` text = xml && |<!-- { id } -->| ).
+    pkg->set_text( name = `word/document.xml`
+                   text = xml && |<!-- { id } -->| ).
     DATA(removed) = pkg->prune_media( ).
-    cl_abap_unit_assert=>assert_equals( act = lines( removed ) exp = 1 ).
+    cl_abap_unit_assert=>assert_equals( act = lines( removed )
+                                        exp = 1 ).
     cl_abap_unit_assert=>assert_true( pkg->has( `word/media/live.png` ) ).
     cl_abap_unit_assert=>assert_false( pkg->has( `word/media/lost.png` ) ).
   ENDMETHOD.

@@ -244,12 +244,21 @@ CLASS ltcl_paragraphs DEFINITION FINAL
 
   PRIVATE SECTION.
 
+    "! A reader of a document of one part with the body given
+    CLASS-METHODS reader
+      IMPORTING
+        !body         TYPE string
+      RETURNING
+        VALUE(result) TYPE REF TO zabapdoc_cl_adoc_docx_reader.
+
     METHODS paragraphs FOR TESTING.
     METHODS text FOR TESTING.
     METHODS default_style FOR TESTING.
     METHODS without_styles FOR TESTING.
     METHODS no_document FOR TESTING.
     METHODS tab_stops FOR TESTING.
+    METHODS revisions FOR TESTING.
+    METHODS no_break_hyphen FOR TESTING.
     METHODS word_files FOR TESTING.
 
 ENDCLASS.
@@ -264,12 +273,12 @@ CLASS ltcl_paragraphs IMPLEMENTATION.
     " the paragraphs of the body; the text box, the table and the paragraph in it are none
     cl_abap_unit_assert=>assert_equals(
         exp = VALUE zabapdoc_cl_adoc_docx_reader=>ty_t_paragraph(
-                  ( text = `Delivery note`                                  style = `Title` )
-                  ( text = `ACME GmbH`                                      style = `heading 1` )
-                  ( text = |Name:\tExample AG\nMain Street 1 & 2|         style = `Normal` )
-                  ( text = `See the site.`                                  style = `Normal` )
-                  ( text = `Regards`                                        style = `heading 2` )
-                  ( text = ``                                               style = `Normal` ) )
+                  ( text = `Delivery note` style = `Title` )
+                  ( text = `ACME GmbH` style = `heading 1` )
+                  ( text = |Name:\tExample AG\nMain Street 1 & 2| style = `Normal` )
+                  ( text = `See the site.` style = `Normal` )
+                  ( text = `Regards` style = `heading 2` )
+                  ( text = `` style = `Normal` ) )
         act = lt_paragraph ).
 
   ENDMETHOD.
@@ -315,9 +324,8 @@ CLASS ltcl_paragraphs IMPLEMENTATION.
 
   ENDMETHOD.
 
-  METHOD tab_stops.
+  METHOD reader.
 
-    " the tab stops of a paragraph (w:pPr/w:tabs/w:tab) are no tab characters of its text
     DATA(lv_types) = `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">`
                   && `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>`
                   && `<Default Extension="xml" ContentType="application/xml"/></Types>`.
@@ -325,18 +333,47 @@ CLASS ltcl_paragraphs IMPLEMENTATION.
                  && `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument"`
                  && ` Target="word/document.xml"/></Relationships>`.
     DATA(lv_document) = `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>`
-                     && `<w:p><w:pPr><w:tabs><w:tab w:val="center" w:pos="4536"/><w:tab w:val="right" w:pos="9072"/></w:tabs></w:pPr>`
-                     && `<w:r><w:t>Left</w:t><w:tab/><w:t>Right</w:t></w:r></w:p>`
-                     && `<w:tbl><w:tr><w:tc><w:p><w:pPr><w:tabs><w:tab w:val="left" w:pos="720"/></w:tabs></w:pPr>`
-                     && `<w:r><w:t>Cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>`
-                     && `</w:body></w:document>`.
-    DATA(lo_reader) = zabapdoc_cl_adoc_docx_reader=>load( zabapdoc_cl_adoc_docx_context=>zip_pack( VALUE #(
+                     && body && `</w:body></w:document>`.
+    result = zabapdoc_cl_adoc_docx_reader=>load( zabapdoc_cl_adoc_docx_context=>zip_pack( VALUE #(
         ( name    = `[Content_Types].xml`
           content = zabapdoc_cl_adoc_docx_context=>conv_get_xstring_by_string( lv_types ) )
         ( name    = `_rels/.rels`
           content = zabapdoc_cl_adoc_docx_context=>conv_get_xstring_by_string( lv_rels ) )
         ( name    = `word/document.xml`
           content = zabapdoc_cl_adoc_docx_context=>conv_get_xstring_by_string( lv_document ) ) ) ) ).
+
+  ENDMETHOD.
+
+  METHOD revisions.
+
+    " deleted: neither its text nor its tab nor its break; moved: once, where it is now
+    DATA(lo_reader) = reader( `<w:p><w:r><w:t>one</w:t></w:r>`
+                           && `<w:del w:id="1" w:author="a"><w:r><w:delText>two</w:delText><w:tab/><w:br/></w:r></w:del>`
+                           && `<w:ins w:id="2" w:author="a"><w:r><w:t> three</w:t></w:r></w:ins>`
+                           && `<w:moveFrom w:id="3" w:author="a"><w:r><w:t> four</w:t></w:r></w:moveFrom></w:p>`
+                           && `<w:p><w:moveTo w:id="4" w:author="a"><w:r><w:t>four</w:t></w:r></w:moveTo></w:p>` ).
+
+    cl_abap_unit_assert=>assert_equals( exp = |one three\nfour|
+                                        act = lo_reader->text( ) ).
+
+  ENDMETHOD.
+
+  METHOD no_break_hyphen.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `DN-2027`
+        act = reader( `<w:p><w:r><w:t>DN</w:t><w:noBreakHyphen/><w:t>2027</w:t></w:r></w:p>` )->text( ) ).
+
+  ENDMETHOD.
+
+  METHOD tab_stops.
+
+    " the tab stops of a paragraph (w:pPr/w:tabs/w:tab) are no tab characters of its text
+    DATA(lo_reader) = reader(
+        `<w:p><w:pPr><w:tabs><w:tab w:val="center" w:pos="4536"/><w:tab w:val="right" w:pos="9072"/></w:tabs></w:pPr>`
+        && `<w:r><w:t>Left</w:t><w:tab/><w:t>Right</w:t></w:r></w:p>`
+        && `<w:tbl><w:tr><w:tc><w:p><w:pPr><w:tabs><w:tab w:val="left" w:pos="720"/></w:tabs></w:pPr>`
+        && `<w:r><w:t>Cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>` ).
 
     cl_abap_unit_assert=>assert_equals( exp = |Left\tRight|
                                         act = lo_reader->text( ) ).
@@ -533,6 +570,16 @@ CLASS ltcl_properties DEFINITION FINAL
     METHODS set_replaces FOR TESTING.
     METHODS set_keeps_others FOR TESTING.
     METHODS set_escapes FOR TESTING.
+    METHODS set_twice FOR TESTING.
+    METHODS set_root_not_closed FOR TESTING.
+    METHODS fraction_of_a_second FOR TESTING.
+
+    "! The package of placeholder.docx with the XML given as its core properties
+    CLASS-METHODS with_core
+      IMPORTING
+        !xml          TYPE string
+      RETURNING
+        VALUE(result) TYPE xstring.
 
 ENDCLASS.
 
@@ -552,9 +599,9 @@ CLASS ltcl_properties IMPLEMENTATION.
 
     cl_abap_unit_assert=>assert_equals(
         exp = VALUE zabapdoc_cl_adoc_docx_reader=>ty_s_properties( title   = `Delivery note`
-                                                                    author  = `Example AG`
-                                                                    created = `20261102081500`
-                                                                    changed = `20261201163045` )
+                                                                   author  = `Example AG`
+                                                                   created = `20261102081500`
+                                                                   changed = `20261201163045` )
         act = zabapdoc_cl_adoc_docx_reader=>load( ltcl_files=>docx( `read` ) )->properties( ) ).
 
   ENDMETHOD.
@@ -569,7 +616,7 @@ CLASS ltcl_properties IMPLEMENTATION.
 
     " a document without core properties: the part, its type and its relationship are made
     DATA(lv_docx) = zabapdoc_cl_adoc_docx=>set_properties( docx       = ltcl_files=>docx( `placeholder` )
-                                                            properties = sample( ) ).
+                                                           properties = sample( ) ).
 
     cl_abap_unit_assert=>assert_equals( exp = sample( )
                                         act = zabapdoc_cl_adoc_docx=>read( lv_docx )->properties( ) ).
@@ -589,7 +636,7 @@ CLASS ltcl_properties IMPLEMENTATION.
   METHOD set_replaces.
 
     DATA(lv_docx) = zabapdoc_cl_adoc_docx=>set_properties( docx       = ltcl_files=>docx( `read` )
-                                                            properties = sample( ) ).
+                                                           properties = sample( ) ).
 
     cl_abap_unit_assert=>assert_equals( exp = sample( )
                                         act = zabapdoc_cl_adoc_docx=>read( lv_docx )->properties( ) ).
@@ -605,13 +652,13 @@ CLASS ltcl_properties IMPLEMENTATION.
 
     " only the title: the rest stays as it was
     DATA(lv_docx) = zabapdoc_cl_adoc_docx=>set_properties( docx       = ltcl_files=>docx( `read` )
-                                                            properties = VALUE #( title = `New title` ) ).
+                                                           properties = VALUE #( title = `New title` ) ).
 
     cl_abap_unit_assert=>assert_equals(
         exp = VALUE zabapdoc_cl_adoc_docx_reader=>ty_s_properties( title   = `New title`
-                                                                    author  = `Example AG`
-                                                                    created = `20261102081500`
-                                                                    changed = `20261201163045` )
+                                                                   author  = `Example AG`
+                                                                   created = `20261102081500`
+                                                                   changed = `20261201163045` )
         act = zabapdoc_cl_adoc_docx=>read( lv_docx )->properties( ) ).
 
   ENDMETHOD.
@@ -619,10 +666,67 @@ CLASS ltcl_properties IMPLEMENTATION.
   METHOD set_escapes.
 
     DATA(lv_docx) = zabapdoc_cl_adoc_docx=>set_properties( docx       = ltcl_files=>docx( `read` )
-                                                            properties = VALUE #( author = `Smith & Sons <Ltd>` ) ).
+                                                           properties = VALUE #( author = `Smith & Sons <Ltd>` ) ).
 
     cl_abap_unit_assert=>assert_equals( exp = `Smith & Sons <Ltd>`
                                         act = zabapdoc_cl_adoc_docx=>read( lv_docx )->properties( )-author ).
+
+  ENDMETHOD.
+
+  METHOD with_core.
+
+    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+    lo_pkg->add( name         = `docProps/core.xml`
+                 content      = zabapdoc_cl_adoc_docx_context=>conv_get_xstring_by_string( xml )
+                 content_type = zabapdoc_cl_adoc_docx_reader=>cs_core-content_type ).
+    lo_pkg->add_rel( part   = ``
+                     type   = zabapdoc_cl_adoc_docx_reader=>cs_core-relationship
+                     target = `docProps/core.xml` ).
+    result = lo_pkg->render( ).
+
+  ENDMETHOD.
+
+  METHOD set_twice.
+
+    " a root that does not declare the namespace of the title: the element put in
+    " declares it, and the second call finds that one instead of adding another
+    DATA(lv_docx) = with_core( |<cp:coreProperties xmlns:cp="{ zabapdoc_cl_adoc_docx_reader=>cs_core-namespace }"/>| ).
+    lv_docx = zabapdoc_cl_adoc_docx=>set_properties( docx       = lv_docx
+                                                     properties = VALUE #( title = `First` ) ).
+    lv_docx = zabapdoc_cl_adoc_docx=>set_properties( docx       = lv_docx
+                                                     properties = VALUE #( title = `Second` ) ).
+
+    DATA(lv_xml) = zabapdoc_cl_adoc_docx_pkg=>load( lv_docx )->get_text( `docProps/core.xml` ).
+    cl_abap_unit_assert=>assert_equals( exp = 1
+                                        act = count( val = lv_xml
+                                                     sub = `</dc:title>` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `Second`
+                                        act = zabapdoc_cl_adoc_docx=>read( lv_docx )->properties( )-title ).
+
+  ENDMETHOD.
+
+  METHOD set_root_not_closed.
+
+    TRY.
+        zabapdoc_cl_adoc_docx=>set_properties( docx       = with_core( `<cp:coreProperties>` )
+                                               properties = VALUE #( title = `First` ) ).
+        cl_abap_unit_assert=>fail( `no exception for core properties that are cut off` ).
+      CATCH zabapdoc_cx_adoc_docx_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
+                                             exp = `*not closed*` ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD fraction_of_a_second.
+
+    " 59.9 seconds are the second 59, not a second 60
+    DATA(lv_docx) = with_core( |<cp:coreProperties xmlns:cp="{ zabapdoc_cl_adoc_docx_reader=>cs_core-namespace }"|
+                            && | xmlns:dcterms="{ zabapdoc_cl_adoc_docx_reader=>cs_core-dcterms }">|
+                            && `<dcterms:created>2027-01-04T09:00:59.9Z</dcterms:created></cp:coreProperties>` ).
+
+    cl_abap_unit_assert=>assert_equals( exp = CONV timestamp( `20270104090059` )
+                                        act = zabapdoc_cl_adoc_docx=>read( lv_docx )->properties( )-created ).
 
   ENDMETHOD.
 
@@ -665,12 +769,12 @@ CLASS ltcl_output IMPLEMENTATION.
     DATA(ls_sample) = ltcl_properties=>sample( ).
     INSERT VALUE #( name       = `reader-properties-new`
                     docx       = zabapdoc_cl_adoc_docx=>set_properties( docx       = ltcl_files=>docx( `placeholder` )
-                                                                         properties = ls_sample )
+                                                                        properties = ls_sample )
                     text       = VALUE #( ( `Dear {NAME},` ) ( `Thank you for your order.` ) )
                     properties = VALUE #( ( |title={ ls_sample-title }| ) ( |author={ ls_sample-author }| ) ) ) INTO TABLE result.
     INSERT VALUE #( name       = `reader-properties-set`
                     docx       = zabapdoc_cl_adoc_docx=>set_properties( docx       = ltcl_files=>docx( `read` )
-                                                                         properties = VALUE #( author = `Smith & Sons <Ltd>` ) )
+                                                                        properties = VALUE #( author = `Smith & Sons <Ltd>` ) )
                     original   = ltcl_files=>docx( `read` )
                     properties = VALUE #( ( `title=Delivery note` ) ( `author=Smith & Sons <Ltd>` ) ) ) INTO TABLE result.
 

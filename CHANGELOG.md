@@ -6,6 +6,14 @@ Fixes. A block inside a block that stands in one paragraph is expanded: `{#T}{A}
 
 Two tables added one after the other, with `table( )` or `sections( )`, stay two tables: Word showed them as one, as no paragraph stood between them.
 
+Filling a template: a table whose rows stand in a content control is no longer removed as a table without rows. A cell whose last paragraph is followed by the end of a bookmark no longer gets an empty paragraph. `{NAME:date}` and `{NAME:time}` of a number field take its digits (`20261216`) as the date or the time: moved into a date, a number is a count of days. `{NAME:time}` of an empty text field is empty, as `{NAME:date}` is. Ids and bookmark names in a repeat stay unique also when a line feed stands before the attribute.
+
+Creating a document: markup around `{PAGE}` and `{PAGES}` holds to its end (`<b>Page {PAGE} of {PAGES}</b>` was bold only up to the first field). A line feed in a title of a table is a line break, as is one at the end of a value; a carriage return alone is one everywhere. An initial entry of `widths` counts as no width, not as a column of 0 mm. A JPEG with fill bytes before a marker is read.
+
+Reading: text a revision moved away is not read a second time, and tabs and breaks of deleted text are not read. A hyphen that does not break is read as a hyphen. A created or changed date with a fraction of a second no longer becomes a second 60. `set_properties( )` replaces a property it added before instead of adding it twice, and raises `DOCX_PROPERTIES` when the core properties are cut off.
+
+`remove( )` of the package keeps a relationship whose id differs in upper and lower case only. `tools/controls.py` keeps blanks at the start and the end of a value and reads `--values` as UTF-8.
+
 ## 0.6.0
 
 Append reusable sections with nested item tables and optionally prune unreferenced media.

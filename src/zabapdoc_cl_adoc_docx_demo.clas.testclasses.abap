@@ -43,9 +43,9 @@ CLASS ltcl_output IMPLEMENTATION.
                       ( `| Item | Material | Quantity | Amount |` ) ).
     LOOP AT ls_data-t_items INTO DATA(ls_item).
       DATA(lv_quantity) = zabapdoc_cl_adoc_docx_context=>conv_get_text_by_user( val  = ls_item-menge
-                                                                               unit = ls_item-meins ).
+                                                                                unit = ls_item-meins ).
       DATA(lv_amount) = zabapdoc_cl_adoc_docx_context=>conv_get_text_by_user( val      = ls_item-netwr
-                                                                             currency = ls_item-waers ).
+                                                                              currency = ls_item-waers ).
       INSERT |\| { ls_item-posnr } \| { ls_item-matnr } \| { lv_quantity } { ls_item-meins } \| { lv_amount } { ls_item-waers } \||
              INTO TABLE result.
     ENDLOOP.
@@ -108,7 +108,7 @@ CLASS ltcl_demo IMPLEMENTATION.
 
     " every placeholder of the template gets its value
     cl_abap_unit_assert=>assert_initial( zabapdoc_cl_adoc_docx=>fill_with_log( template = zabapdoc_cl_adoc_docx_demo=>template( )
-                                                                                data     = zabapdoc_cl_adoc_docx_demo=>data( ) )->missing( ) ).
+                                                                               data     = zabapdoc_cl_adoc_docx_demo=>data( ) )->missing( ) ).
 
   ENDMETHOD.
 
