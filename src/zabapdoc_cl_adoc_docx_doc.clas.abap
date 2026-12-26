@@ -197,6 +197,10 @@ CLASS zabapdoc_cl_adoc_docx_doc DEFINITION
   PROTECTED SECTION.
 
   PRIVATE SECTION.
+    "! Adds an empty paragraph when the body ends with a table: Word shows
+    "! two tables without one between them as a single table.
+    METHODS separate_table.
+
 
     "! the content of the body, as it is added
     DATA mv_body TYPE string.
@@ -713,7 +717,17 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
       ENDDO.
       lv_xml = lv_xml && `</w:tr>`.
     ENDLOOP.
+    separate_table( ).
     mv_body = |{ mv_body }{ lv_xml }</w:tbl>|.
+
+  ENDMETHOD.
+
+  METHOD separate_table.
+
+    IF strlen( mv_body ) >= 8 AND substring( val = mv_body
+                                             off = strlen( mv_body ) - 8 ) = `</w:tbl>`.
+      mv_body = mv_body && `<w:p/>`.
+    ENDIF.
 
   ENDMETHOD.
 
@@ -1070,6 +1084,7 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
       IF block-rows IS NOT INITIAL.
         DATA(nested) = zabapdoc_cl_adoc_docx=>create( ).
         nested->table( block-rows ).
+        separate_table( ).
         mv_body = mv_body && `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/></w:tblPr>`
           && `<w:tblGrid><w:gridCol w:w="9071"/></w:tblGrid><w:tr><w:tc>`
           && nested->mv_body && `<w:p/></w:tc></w:tr></w:tbl>`.

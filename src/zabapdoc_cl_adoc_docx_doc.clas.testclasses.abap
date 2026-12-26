@@ -306,6 +306,7 @@ CLASS ltcl_table DEFINITION FINAL
   PRIVATE SECTION.
 
     METHODS columns_and_rows FOR TESTING.
+    METHODS tables_in_a_row FOR TESTING.
     METHODS titles FOR TESTING.
     METHODS widths FOR TESTING.
     METHODS alignments FOR TESTING.
@@ -348,6 +349,22 @@ CLASS ltcl_table IMPLEMENTATION.
     " a paragraph behind a table that ends the body
     cl_abap_unit_assert=>assert_char_cp( act = lv_body
                                          exp = `*</w:tbl><w:p/>` ).
+
+  ENDMETHOD.
+
+  METHOD tables_in_a_row.
+
+    " Word shows two tables without a paragraph between them as one table
+    DATA(lo_doc) = zabapdoc_cl_adoc_docx=>create( ).
+    lo_doc->table( items( ) ).
+    lo_doc->table( items( ) ).
+    DATA(lv_body) = ltcl_text=>body( lo_doc ).
+    cl_abap_unit_assert=>assert_equals( exp = 0
+                                        act = count( val = lv_body
+                                                     sub = `</w:tbl><w:tbl>` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = 2
+                                        act = count( val = lv_body
+                                                     sub = `</w:tbl><w:p/>` ) ).
 
   ENDMETHOD.
 
