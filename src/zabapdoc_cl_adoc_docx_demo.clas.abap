@@ -23,7 +23,7 @@ CLASS zabapdoc_cl_adoc_docx_demo DEFINITION
         netwr TYPE p LENGTH 12 DECIMALS 2,
         waers TYPE c LENGTH 5,
       END OF ty_s_item,
-      ty_t_item TYPE STANDARD TABLE OF ty_s_item WITH EMPTY KEY,
+      ty_t_item TYPE STANDARD TABLE OF ty_s_item WITH DEFAULT KEY,
       "! The customer
       BEGIN OF ty_s_customer,
         name   TYPE string,
@@ -71,7 +71,7 @@ CLASS zabapdoc_cl_adoc_docx_demo DEFINITION
         quantity TYPE string,
         amount   TYPE string,
       END OF ty_s_row,
-      ty_t_row TYPE STANDARD TABLE OF ty_s_row WITH EMPTY KEY.
+      ty_t_row TYPE STANDARD TABLE OF ty_s_row WITH DEFAULT KEY.
 
 ENDCLASS.
 
@@ -80,7 +80,13 @@ CLASS zabapdoc_cl_adoc_docx_demo IMPLEMENTATION.
 
   METHOD template.
 
-    DATA(lo_doc) = zabapdoc_cl_adoc_docx=>create( ).
+    DATA lo_doc TYPE REF TO zabapdoc_cl_adoc_docx_doc.
+    DATA temp19 TYPE ty_t_row.
+    DATA temp20 LIKE LINE OF temp19.
+    DATA temp14 TYPE string_table.
+    DATA temp1 TYPE zabapdoc_cl_adoc_docx_doc=>ty_t_mm.
+    DATA temp5 TYPE string_table.
+    lo_doc = zabapdoc_cl_adoc_docx=>create( ).
     lo_doc->header( text      = `ACME GmbH - Main Street 1 - Example Town`
                     alignment = zabapdoc_cl_adoc_docx_doc=>cs_alignment-right ).
     lo_doc->footer( text      = `Delivery note {NUMBER} - page {PAGE} of {PAGES}`
@@ -93,13 +99,31 @@ CLASS zabapdoc_cl_adoc_docx_demo IMPLEMENTATION.
     lo_doc->paragraph( `Dear customer,` ).
     lo_doc->paragraph( `we deliver the following <b>items</b>:` ).
     " one row of placeholders: the row is repeated for every item
-    lo_doc->table( data       = VALUE ty_t_row( ( item     = `{#T_ITEMS}{POSNR}`
-                                                  material = `{MATNR}`
-                                                  quantity = `{MENGE:quantity:MEINS}`
-                                                  amount   = `{NETWR:amount:WAERS}{/T_ITEMS}` ) )
-                   titles     = VALUE #( ( `Item` ) ( `Material` ) ( `Quantity` ) ( `Amount` ) )
-                   widths     = VALUE #( ( `20` ) ( `60` ) ( `40` ) ( `40` ) )
-                   alignments = VALUE #( ( `left` ) ( `left` ) ( `right` ) ( `right` ) ) ).
+    CLEAR temp19.
+    temp20-item = `{#T_ITEMS}{POSNR}`.
+    temp20-material = `{MATNR}`.
+    temp20-quantity = `{MENGE:quantity:MEINS}`.
+    temp20-amount = `{NETWR:amount:WAERS}{/T_ITEMS}`.
+    INSERT temp20 INTO TABLE temp19.
+    CLEAR temp14.
+    INSERT `Item` INTO TABLE temp14.
+    INSERT `Material` INTO TABLE temp14.
+    INSERT `Quantity` INTO TABLE temp14.
+    INSERT `Amount` INTO TABLE temp14.
+    CLEAR temp1.
+    INSERT `20` INTO TABLE temp1.
+    INSERT `60` INTO TABLE temp1.
+    INSERT `40` INTO TABLE temp1.
+    INSERT `40` INTO TABLE temp1.
+    CLEAR temp5.
+    INSERT `left` INTO TABLE temp5.
+    INSERT `left` INTO TABLE temp5.
+    INSERT `right` INTO TABLE temp5.
+    INSERT `right` INTO TABLE temp5.
+    lo_doc->table( data       = temp19
+                   titles     = temp14
+                   widths     = temp1
+                   alignments = temp5 ).
     lo_doc->paragraph( `{?NOTE}<i>Note: {NOTE}</i>{/NOTE}` ).
     lo_doc->paragraph( `Kind regards` ).
     lo_doc->paragraph( `ACME GmbH` ).
@@ -108,25 +132,33 @@ CLASS zabapdoc_cl_adoc_docx_demo IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD data.
+    DATA temp16 TYPE zabapdoc_cl_adoc_docx_demo=>ty_t_item.
+    DATA temp17 LIKE LINE OF temp16.
 
-    result = VALUE #( number   = `DN-2027-0042`
-                      date     = `20270115`
-                      customer = VALUE #( name   = `Example AG`
-                                          street = `Sample Road 7`
-                                          city   = `12345 Sample City` )
-                      note     = `Please deliver to the gate on the north side.`
-                      t_items  = VALUE #( ( posnr = `000010`
-                                            matnr = `A-100 Bracket`
-                                            menge = `12`
-                                            meins = `PC`
-                                            netwr = `150.00`
-                                            waers = `EUR` )
-                                          ( posnr = `000020`
-                                            matnr = `B-200 Cable, 5 m`
-                                            menge = `2.5`
-                                            meins = `KG`
-                                            netwr = `1234.50`
-                                            waers = `EUR` ) ) ).
+    CLEAR result.
+    result-number = `DN-2027-0042`.
+    result-date = `20270115`.
+    CLEAR result-customer.
+    result-customer-name = `Example AG`.
+    result-customer-street = `Sample Road 7`.
+    result-customer-city = `12345 Sample City`.
+    result-note = `Please deliver to the gate on the north side.`.
+    CLEAR temp16.
+    temp17-posnr = `000010`.
+    temp17-matnr = `A-100 Bracket`.
+    temp17-menge = `12`.
+    temp17-meins = `PC`.
+    temp17-netwr = `150.00`.
+    temp17-waers = `EUR`.
+    INSERT temp17 INTO TABLE temp16.
+    temp17-posnr = `000020`.
+    temp17-matnr = `B-200 Cable, 5 m`.
+    temp17-menge = `2.5`.
+    temp17-meins = `KG`.
+    temp17-netwr = `1234.50`.
+    temp17-waers = `EUR`.
+    INSERT temp17 INTO TABLE temp16.
+    result-t_items = temp16.
 
   ENDMETHOD.
 

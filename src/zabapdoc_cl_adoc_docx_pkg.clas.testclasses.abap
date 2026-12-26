@@ -44,7 +44,8 @@ CLASS ltcl_files IMPLEMENTATION.
 
   METHOD docx.
 
-    DATA(lv_base64) = docx_base64( name ).
+    DATA lv_base64 TYPE string.
+    lv_base64 = docx_base64( name ).
     cl_abap_unit_assert=>assert_not_initial( act = lv_base64
                                              msg = |no document { name } in test/| ).
     result = zabapdoc_cl_adoc_docx_context=>conv_decode_x_base64( lv_base64 ).
@@ -53,7 +54,8 @@ CLASS ltcl_files IMPLEMENTATION.
 
   METHOD word_names.
 
-    DATA(lv_names) = word_base64( `*` ).
+    DATA lv_names TYPE string.
+    lv_names = word_base64( `*` ).
     IF lv_names IS NOT INITIAL.
       SPLIT lv_names AT ` ` INTO TABLE result.
     ENDIF.
@@ -259,7 +261,7 @@ CLASS ltcl_output DEFINITION FINAL
         "! must read the same text in both
         original TYPE xstring,
       END OF ty_s_document,
-      ty_t_document TYPE STANDARD TABLE OF ty_s_document WITH EMPTY KEY.
+      ty_t_document TYPE STANDARD TABLE OF ty_s_document WITH DEFAULT KEY.
 
     CLASS-METHODS documents
       RETURNING
@@ -279,22 +281,50 @@ CLASS ltcl_output IMPLEMENTATION.
   METHOD documents.
 
     " the documents written by hand, loaded and rendered without a change
-    DATA(lt_text) = VALUE string_table( ( `Dear {NAME},` ) ( `Thank you for your order.` ) ).
-    LOOP AT VALUE string_table( ( `placeholder` ) ( `split` ) ( `table-row` ) ) INTO DATA(lv_name).
-      DATA(lv_docx) = ltcl_files=>docx( lv_name ).
-      INSERT VALUE #( name     = |pkg-{ lv_name }|
-                      docx     = zabapdoc_cl_adoc_docx_pkg=>load( lv_docx )->render( )
-                      original = lv_docx
-                      text     = COND #( WHEN lv_name = `table-row`
-                                         THEN VALUE #( ( `Delivery note {NUMBER}` )
-                                                       ( `| Item | Material | Quantity |` )
-                                                       ( `| {#T_ITEMS}{POSNR} | {MATNR} | {MENGE}{/T_ITEMS} |` )
-                                                       ( `ACME GmbH` ) )
-                                         ELSE lt_text ) ) INTO TABLE result.
+    DATA temp1 TYPE string_table.
+    DATA lt_text LIKE temp1.
+    DATA temp2 TYPE string_table.
+    DATA temp3 LIKE temp2.
+    DATA lv_name LIKE LINE OF temp3.
+      DATA lv_docx TYPE xstring.
+      DATA temp4 TYPE ltcl_output=>ty_s_document.
+      DATA temp9 TYPE string_table.
+      DATA temp8 TYPE string_table.
+    DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    DATA temp5 TYPE ltcl_output=>ty_s_document.
+    DATA temp6 TYPE string_table.
+      DATA temp7 TYPE ltcl_output=>ty_s_document.
+    CLEAR temp1.
+    INSERT `Dear {NAME},` INTO TABLE temp1.
+    INSERT `Thank you for your order.` INTO TABLE temp1.
+    lt_text = temp1.
+    CLEAR temp2.
+    INSERT `placeholder` INTO TABLE temp2.
+    INSERT `split` INTO TABLE temp2.
+    INSERT `table-row` INTO TABLE temp2.
+    temp3 = temp2.
+    LOOP AT temp3 INTO lv_name.
+      lv_docx = ltcl_files=>docx( lv_name ).
+      CLEAR temp4.
+      temp4-name = |pkg-{ lv_name }|.
+      temp4-docx = zabapdoc_cl_adoc_docx_pkg=>load( lv_docx )->render( ).
+      temp4-original = lv_docx.
+      CLEAR temp9.
+      INSERT `Delivery note {NUMBER}` INTO TABLE temp9.
+      INSERT `| Item | Material | Quantity |` INTO TABLE temp9.
+      INSERT `| {#T_ITEMS}{POSNR} | {MATNR} | {MENGE}{/T_ITEMS} |` INTO TABLE temp9.
+      INSERT `ACME GmbH` INTO TABLE temp9.
+      IF lv_name = `table-row`.
+        temp8 = temp9.
+      ELSE.
+        temp8 = lt_text.
+      ENDIF.
+      temp4-text = temp8.
+      INSERT temp4 INTO TABLE result.
     ENDLOOP.
 
     " a part and its relationship added: a custom XML part of the main document
-    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+    lo_pkg = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
     lo_pkg->add( name         = `customXml/item1.xml`
                  content      = zabapdoc_cl_adoc_docx_context=>conv_get_xstring_by_string(
                                     `<order xmlns="urn:example:order"><customer>Example AG</customer></order>` )
@@ -302,24 +332,33 @@ CLASS ltcl_output IMPLEMENTATION.
     lo_pkg->add_rel( part   = `word/document.xml`
                      type   = c_custom_xml
                      target = `../customXml/item1.xml` ).
-    INSERT VALUE #( name = `pkg-added-part`
-                    docx = lo_pkg->render( )
-                    text = lt_text ) INTO TABLE result.
+    CLEAR temp5.
+    temp5-name = `pkg-added-part`.
+    temp5-docx = lo_pkg->render( ).
+    temp5-text = lt_text.
+    INSERT temp5 INTO TABLE result.
 
     " the documents saved by Word, loaded and rendered without a change
-    LOOP AT ltcl_files=>word_names( ) INTO lv_name.
+    temp6 = ltcl_files=>word_names( ).
+    LOOP AT temp6 INTO lv_name.
       lv_docx = ltcl_files=>word( lv_name ).
-      INSERT VALUE #( name     = |pkg-word-{ lv_name }|
-                      docx     = zabapdoc_cl_adoc_docx_pkg=>load( lv_docx )->render( )
-                      original = lv_docx ) INTO TABLE result.
+      CLEAR temp7.
+      temp7-name = |pkg-word-{ lv_name }|.
+      temp7-docx = zabapdoc_cl_adoc_docx_pkg=>load( lv_docx )->render( ).
+      temp7-original = lv_docx.
+      INSERT temp7 INTO TABLE result.
     ENDLOOP.
 
   ENDMETHOD.
 
   METHOD every_document_loads.
 
-    LOOP AT documents( ) INTO DATA(ls_document).
-      DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ls_document-docx ).
+    DATA temp8 TYPE ltcl_output=>ty_t_document.
+    DATA ls_document LIKE LINE OF temp8.
+      DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    temp8 = documents( ).
+    LOOP AT temp8 INTO ls_document.
+      lo_pkg = zabapdoc_cl_adoc_docx_pkg=>load( ls_document-docx ).
       cl_abap_unit_assert=>assert_true( act = lo_pkg->has( `word/document.xml` )
                                         msg = ls_document-name ).
     ENDLOOP.
@@ -420,21 +459,31 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
   METHOD load_parts.
 
-    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+    DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    DATA temp9 TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_part.
+    DATA temp10 LIKE LINE OF temp9.
+    lo_pkg = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
 
+    CLEAR temp9.
+    temp10-name = `_rels/.rels`.
+    temp10-content_type = c_rels.
+    INSERT temp10 INTO TABLE temp9.
+    temp10-name = `word/document.xml`.
+    temp10-content_type = c_main.
+    INSERT temp10 INTO TABLE temp9.
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabapdoc_cl_adoc_docx_pkg=>ty_t_part( ( name = `_rels/.rels`        content_type = c_rels )
-                                                           ( name = `word/document.xml` content_type = c_main ) )
+        exp = temp9
         act = lo_pkg->parts( ) ).
 
   ENDMETHOD.
 
   METHOD load_no_zip.
+        DATA lx TYPE REF TO zabapdoc_cx_adoc_docx_error.
 
     TRY.
         zabapdoc_cl_adoc_docx_pkg=>load( utf8( `<w:document/>` ) ).
         cl_abap_unit_assert=>fail( `no exception for bytes that are no ZIP` ).
-      CATCH zabapdoc_cx_adoc_docx_error INTO DATA(lx).
+      CATCH zabapdoc_cx_adoc_docx_error INTO lx.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*no ZIP*` ).
     ENDTRY.
@@ -442,11 +491,18 @@ CLASS ltcl_pkg IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD load_no_content_types.
+        DATA temp11 TYPE zabapdoc_cl_adoc_docx_context=>ty_t_zip_file.
+        DATA temp12 LIKE LINE OF temp11.
+        DATA lx TYPE REF TO zabapdoc_cx_adoc_docx_error.
 
     TRY.
-        zabapdoc_cl_adoc_docx_pkg=>load( zip( VALUE #( ( name = `a.xml` content = utf8( `<a/>` ) ) ) ) ).
+        CLEAR temp11.
+        temp12-name = `a.xml`.
+        temp12-content = utf8( `<a/>` ).
+        INSERT temp12 INTO TABLE temp11.
+        zabapdoc_cl_adoc_docx_pkg=>load( zip( temp11 ) ).
         cl_abap_unit_assert=>fail( `no exception for a ZIP without [Content_Types].xml` ).
-      CATCH zabapdoc_cx_adoc_docx_error INTO DATA(lx).
+      CATCH zabapdoc_cx_adoc_docx_error INTO lx.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*[Content_Types].xml*` ).
     ENDTRY.
@@ -455,9 +511,11 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
   METHOD get_part.
 
-    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+    DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    DATA lv_xml TYPE string.
+    lo_pkg = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
 
-    DATA(lv_xml) = lo_pkg->get_text( `word/document.xml` ).
+    lv_xml = lo_pkg->get_text( `word/document.xml` ).
     cl_abap_unit_assert=>assert_char_cp( act = lv_xml
                                          exp = `*<w:t xml:space="preserve">Dear {NAME},</w:t>*` ).
     cl_abap_unit_assert=>assert_equals( act = lo_pkg->get( `word/document.xml` )
@@ -470,7 +528,8 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
   METHOD get_any_case.
 
-    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+    DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    lo_pkg = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
 
     cl_abap_unit_assert=>assert_equals( act = lo_pkg->get( `/WORD/Document.xml` )
                                         exp = lo_pkg->get( `word/document.xml` ) ).
@@ -481,12 +540,14 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
   METHOD get_missing.
 
-    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+    DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+        DATA lx TYPE REF TO zabapdoc_cx_adoc_docx_error.
+    lo_pkg = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
 
     TRY.
         lo_pkg->get( `word/styles.xml` ).
         cl_abap_unit_assert=>fail( `no exception for a part the package does not have` ).
-      CATCH zabapdoc_cx_adoc_docx_error INTO DATA(lx).
+      CATCH zabapdoc_cx_adoc_docx_error INTO lx.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*word/styles.xml*` ).
     ENDTRY.
@@ -495,45 +556,86 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
   METHOD rels_package.
 
-    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+    DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    DATA temp13 TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_rel.
+    DATA temp14 LIKE LINE OF temp13.
+    lo_pkg = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
 
+    CLEAR temp13.
+    temp14-id = `rId1`.
+    temp14-type = c_office.
+    temp14-target = `word/document.xml`.
+    temp14-external = abap_false.
+    temp14-part = `word/document.xml`.
+    INSERT temp14 INTO TABLE temp13.
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabapdoc_cl_adoc_docx_pkg=>ty_t_rel( ( id       = `rId1`
-                                                           type     = c_office
-                                                           target   = `word/document.xml`
-                                                           external = abap_false
-                                                           part     = `word/document.xml` ) )
+        exp = temp13
         act = lo_pkg->rels( ) ).
 
   ENDMETHOD.
 
   METHOD rels_resolved.
 
-    DATA(lv_rels) = `<?xml version="1.0" encoding="UTF-8"?>`
+    DATA lv_rels TYPE string.
+    DATA temp15 TYPE zabapdoc_cl_adoc_docx_context=>ty_t_zip_file.
+    DATA temp16 LIKE LINE OF temp15.
+    DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    DATA temp17 TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_rel.
+    DATA temp18 LIKE LINE OF temp17.
+    lv_rels = `<?xml version="1.0" encoding="UTF-8"?>`
                  && `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">`
                  && `<Relationship Id="rId2" Type="urn:t:image" Target="media/a.png"/>`
                  && `<Relationship Target="../customXml/item1.xml" Type="urn:t:xml" Id="rId1"></Relationship>`
                  && `<Relationship Id="rId3" Type="urn:t:link" Target="https://example.com/?a=1&amp;b=2" TargetMode="External"/>`
                  && `<Relationship Id='rId4' Type='urn:t:abs' Target='/word/./theme/theme1.xml'/>`
                  && `</Relationships>`.
-    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( zip( VALUE #(
-        ( name = `[Content_Types].xml` content = utf8( `<Types/>` ) )
-        ( name = `word/document.xml`   content = utf8( `<w:document/>` ) )
-        ( name = `word/_rels/document.xml.rels` content = utf8( lv_rels ) ) ) ) ).
+    CLEAR temp15.
+    temp16-name = `[Content_Types].xml`.
+    temp16-content = utf8( `<Types/>` ).
+    INSERT temp16 INTO TABLE temp15.
+    temp16-name = `word/document.xml`.
+    temp16-content = utf8( `<w:document/>` ).
+    INSERT temp16 INTO TABLE temp15.
+    temp16-name = `word/_rels/document.xml.rels`.
+    temp16-content = utf8( lv_rels ).
+    INSERT temp16 INTO TABLE temp15.
+    lo_pkg = zabapdoc_cl_adoc_docx_pkg=>load( zip( temp15 ) ).
 
+    CLEAR temp17.
+    CLEAR temp18.
+    temp18-id = `rId2`.
+    temp18-type = `urn:t:image`.
+    temp18-target = `media/a.png`.
+    temp18-part = `word/media/a.png`.
+    INSERT temp18 INTO TABLE temp17.
+    CLEAR temp18.
+    temp18-id = `rId1`.
+    temp18-type = `urn:t:xml`.
+    temp18-target = `../customXml/item1.xml`.
+    temp18-part = `customXml/item1.xml`.
+    INSERT temp18 INTO TABLE temp17.
+    CLEAR temp18.
+    temp18-id = `rId3`.
+    temp18-type = `urn:t:link`.
+    temp18-target = `https://example.com/?a=1&b=2`.
+    temp18-external = abap_true.
+    INSERT temp18 INTO TABLE temp17.
+    CLEAR temp18.
+    temp18-id = `rId4`.
+    temp18-type = `urn:t:abs`.
+    temp18-target = `/word/./theme/theme1.xml`.
+    temp18-part = `word/theme/theme1.xml`.
+    INSERT temp18 INTO TABLE temp17.
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabapdoc_cl_adoc_docx_pkg=>ty_t_rel(
-                  ( id = `rId2` type = `urn:t:image` target = `media/a.png` part = `word/media/a.png` )
-                  ( id = `rId1` type = `urn:t:xml` target = `../customXml/item1.xml` part = `customXml/item1.xml` )
-                  ( id = `rId3` type = `urn:t:link` target = `https://example.com/?a=1&b=2` external = abap_true )
-                  ( id = `rId4` type = `urn:t:abs` target = `/word/./theme/theme1.xml` part = `word/theme/theme1.xml` ) )
+        exp = temp17
         act = lo_pkg->rels( `word/document.xml` ) ).
 
   ENDMETHOD.
 
   METHOD rels_none.
 
-    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+    DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    lo_pkg = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
 
     cl_abap_unit_assert=>assert_initial( lo_pkg->rels( `word/document.xml` ) ).
 
@@ -552,24 +654,55 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
   METHOD content_type_default.
 
-    DATA(lv_types) = `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">`
+    DATA lv_types TYPE string.
+    DATA temp19 TYPE zabapdoc_cl_adoc_docx_context=>ty_t_zip_file.
+    DATA temp20 LIKE LINE OF temp19.
+    DATA temp11 TYPE zabapdoc_cl_adoc_docx_context=>ty_s_zip_file-content.
+    DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    DATA temp21 TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_part.
+    DATA temp22 LIKE LINE OF temp21.
+    lv_types = `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">`
                   && `<Default Extension="PNG" ContentType="image/png"/>`
                   && `<Default Extension="xml" ContentType="application/xml"/>`
                   && `<Override PartName="/Word/Document.xml" ContentType="urn:main"/>`
                   && `</Types>`.
-    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( zip( VALUE #(
-        ( name = `[Content_Types].xml` content = utf8( lv_types ) )
-        ( name = `word/document.xml`   content = utf8( `<w:document/>` ) )
-        ( name = `word/media/`         content = VALUE #( ) )
-        ( name = `word/media/a.png`    content = utf8( `png` ) )
-        ( name = `word/settings.xml`   content = utf8( `<w:settings/>` ) )
-        ( name = `word/media/b.emf`    content = utf8( `emf` ) ) ) ) ).
+    CLEAR temp19.
+    temp20-name = `[Content_Types].xml`.
+    temp20-content = utf8( lv_types ).
+    INSERT temp20 INTO TABLE temp19.
+    temp20-name = `word/document.xml`.
+    temp20-content = utf8( `<w:document/>` ).
+    INSERT temp20 INTO TABLE temp19.
+    temp20-name = `word/media/`.
+    CLEAR temp11.
+    temp20-content = temp11.
+    INSERT temp20 INTO TABLE temp19.
+    temp20-name = `word/media/a.png`.
+    temp20-content = utf8( `png` ).
+    INSERT temp20 INTO TABLE temp19.
+    temp20-name = `word/settings.xml`.
+    temp20-content = utf8( `<w:settings/>` ).
+    INSERT temp20 INTO TABLE temp19.
+    temp20-name = `word/media/b.emf`.
+    temp20-content = utf8( `emf` ).
+    INSERT temp20 INTO TABLE temp19.
+    lo_pkg = zabapdoc_cl_adoc_docx_pkg=>load( zip( temp19 ) ).
 
+    CLEAR temp21.
+    temp22-name = `word/document.xml`.
+    temp22-content_type = `urn:main`.
+    INSERT temp22 INTO TABLE temp21.
+    temp22-name = `word/media/a.png`.
+    temp22-content_type = `image/png`.
+    INSERT temp22 INTO TABLE temp21.
+    temp22-name = `word/settings.xml`.
+    temp22-content_type = `application/xml`.
+    INSERT temp22 INTO TABLE temp21.
+    temp22-name = `word/media/b.emf`.
+    temp22-content_type = ``.
+    INSERT temp22 INTO TABLE temp21.
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabapdoc_cl_adoc_docx_pkg=>ty_t_part( ( name = `word/document.xml` content_type = `urn:main` )
-                                                           ( name = `word/media/a.png`  content_type = `image/png` )
-                                                           ( name = `word/settings.xml` content_type = `application/xml` )
-                                                           ( name = `word/media/b.emf`  content_type = `` ) )
+        exp = temp21
         act = lo_pkg->parts( ) ).
 
   ENDMETHOD.
@@ -577,13 +710,37 @@ CLASS ltcl_pkg IMPLEMENTATION.
   METHOD word_files.
 
     " every document saved by Word (test/README.md) is opened - none until they are there
-    LOOP AT ltcl_files=>word_names( ) INTO DATA(lv_name).
-      DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>word( lv_name ) ).
-      DATA(lt_rel) = lo_pkg->rels( ).
+    DATA temp23 TYPE string_table.
+    DATA lv_name LIKE LINE OF temp23.
+      DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+      DATA lt_rel TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_rel.
+      DATA temp1 TYPE xsdboolean.
+      DATA temp2 LIKE sy-subrc.
+      DATA temp3 LIKE sy-subrc.
+      DATA temp4 LIKE sy-tabix.
+      FIELD-SYMBOLS <temp24> LIKE LINE OF lt_rel.
+      DATA temp25 LIKE sy-tabix.
+    temp23 = ltcl_files=>word_names( ).
+    LOOP AT temp23 INTO lv_name.
+      lo_pkg = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>word( lv_name ) ).
+      lt_rel = lo_pkg->rels( ).
+      temp3 = sy-subrc.
+      temp4 = sy-tabix.
+      READ TABLE lt_rel WITH KEY type = c_office TRANSPORTING NO FIELDS.
+      temp2 = sy-subrc.
+      sy-subrc = temp3.
+      sy-tabix = temp4.
+      temp1 = boolc( temp2 = 0 ).
       cl_abap_unit_assert=>assert_equals( exp = abap_true
-                                          act = xsdbool( line_exists( lt_rel[ type = c_office ] ) )
+                                          act = temp1
                                           msg = |{ lv_name }: no main document| ).
-      cl_abap_unit_assert=>assert_true( act = lo_pkg->has( lt_rel[ type = c_office ]-part )
+      temp25 = sy-tabix.
+      READ TABLE lt_rel WITH KEY type = c_office ASSIGNING <temp24>.
+      sy-tabix = temp25.
+      IF sy-subrc <> 0.
+        ASSERT 1 = 0.
+      ENDIF.
+      cl_abap_unit_assert=>assert_true( act = lo_pkg->has( <temp24>-part )
                                         msg = |{ lv_name }: the main document is not in the package| ).
     ENDLOOP.
 
@@ -591,42 +748,64 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
   METHOD with_image.
 
-    DATA(lv_types) = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`
+    DATA lv_types TYPE string.
+    DATA lv_rels TYPE string.
+    DATA lv_doc_rels TYPE string.
+    DATA temp26 TYPE zabapdoc_cl_adoc_docx_context=>ty_t_zip_file.
+    DATA temp27 LIKE LINE OF temp26.
+    lv_types = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`
                   && `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">`
                   && `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>`
                   && `<Default Extension="xml" ContentType="application/xml"/>`
                   && `<Override PartName="/word/document.xml" ContentType="` && c_main && `"/>`
                   && `<Override PartName="/word/media/a.png" ContentType="image/png"/>`
                   && `</Types>`.
-    DATA(lv_rels) = `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">`
+    lv_rels = `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">`
                  && `<Relationship Id="rId1" Type="` && c_office && `" Target="word/document.xml"/>`
                  && `</Relationships>`.
-    DATA(lv_doc_rels) = `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">`
+    lv_doc_rels = `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">`
                      && `<Relationship Id="rId1" Type="urn:t:link" Target="media/a.png" TargetMode="External"/>`
                      && `<Relationship Id="rId2" Type="urn:t:image" Target="media/a.png"/>`
                      && `<Relationship Id="rId3" Type="urn:t:image" Target="/word/media/A.png"></Relationship>`
                      && `<Relationship Id="rId4" Type="urn:t:styles" Target="styles.xml"/>`
                      && `</Relationships>`.
-    result = zabapdoc_cl_adoc_docx_pkg=>load( zip( VALUE #(
-        ( name = `[Content_Types].xml`          content = utf8( lv_types ) )
-        ( name = `_rels/.rels`                  content = utf8( lv_rels ) )
-        ( name = `word/document.xml`            content = utf8( `<w:document/>` ) )
-        ( name = `word/_rels/document.xml.rels` content = utf8( lv_doc_rels ) )
-        ( name = `word/styles.xml`              content = utf8( `<w:styles/>` ) )
-        ( name = `word/media/a.png`             content = utf8( `png` ) ) ) ) ).
+    CLEAR temp26.
+    temp27-name = `[Content_Types].xml`.
+    temp27-content = utf8( lv_types ).
+    INSERT temp27 INTO TABLE temp26.
+    temp27-name = `_rels/.rels`.
+    temp27-content = utf8( lv_rels ).
+    INSERT temp27 INTO TABLE temp26.
+    temp27-name = `word/document.xml`.
+    temp27-content = utf8( `<w:document/>` ).
+    INSERT temp27 INTO TABLE temp26.
+    temp27-name = `word/_rels/document.xml.rels`.
+    temp27-content = utf8( lv_doc_rels ).
+    INSERT temp27 INTO TABLE temp26.
+    temp27-name = `word/styles.xml`.
+    temp27-content = utf8( `<w:styles/>` ).
+    INSERT temp27 INTO TABLE temp26.
+    temp27-name = `word/media/a.png`.
+    temp27-content = utf8( `png` ).
+    INSERT temp27 INTO TABLE temp26.
+    result = zabapdoc_cl_adoc_docx_pkg=>load( zip( temp26 ) ).
 
   ENDMETHOD.
 
   METHOD set_part.
 
-    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+    DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    DATA temp28 TYPE xstring.
+    DATA lv_text TYPE string.
+    lo_pkg = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
 
     lo_pkg->set( name    = `word/document.xml`
                  content = utf8( `<w:document/>` ) ).
     cl_abap_unit_assert=>assert_equals( exp = `<w:document/>`
                                         act = lo_pkg->get_text( `word/document.xml` ) ).
     " a character of two bytes in UTF-8, built from them: the source is ASCII
-    DATA(lv_text) = |<w:document>{ zabapdoc_cl_adoc_docx_context=>conv_get_string_by_xstring( CONV xstring( `C3A4` ) ) }</w:document>|.
+    temp28 = `C3A4`.
+    lv_text = |<w:document>{ zabapdoc_cl_adoc_docx_context=>conv_get_string_by_xstring( temp28 ) }</w:document>|.
     lo_pkg->set_text( name = `/Word/Document.xml`
                       text = lv_text ).
     cl_abap_unit_assert=>assert_equals( exp = lv_text
@@ -638,13 +817,15 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
   METHOD set_missing.
 
-    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+    DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+        DATA lx TYPE REF TO zabapdoc_cx_adoc_docx_error.
+    lo_pkg = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
 
     TRY.
         lo_pkg->set( name    = `word/styles.xml`
                      content = utf8( `<w:styles/>` ) ).
         cl_abap_unit_assert=>fail( `no exception for a part the package does not have` ).
-      CATCH zabapdoc_cx_adoc_docx_error INTO DATA(lx).
+      CATCH zabapdoc_cx_adoc_docx_error INTO lx.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*word/styles.xml*` ).
     ENDTRY.
@@ -653,7 +834,10 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
   METHOD add_override.
 
-    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+    DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    DATA temp29 TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_part.
+    DATA temp30 LIKE LINE OF temp29.
+    lo_pkg = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
 
     lo_pkg->add( name         = `word/media/image1.png`
                  content      = utf8( `png` )
@@ -661,10 +845,18 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
     cl_abap_unit_assert=>assert_equals( exp = utf8( `png` )
                                         act = lo_pkg->get( `word/media/image1.png` ) ).
+    CLEAR temp29.
+    temp30-name = `_rels/.rels`.
+    temp30-content_type = c_rels.
+    INSERT temp30 INTO TABLE temp29.
+    temp30-name = `word/document.xml`.
+    temp30-content_type = c_main.
+    INSERT temp30 INTO TABLE temp29.
+    temp30-name = `word/media/image1.png`.
+    temp30-content_type = `image/png`.
+    INSERT temp30 INTO TABLE temp29.
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabapdoc_cl_adoc_docx_pkg=>ty_t_part( ( name = `_rels/.rels`            content_type = c_rels )
-                                                           ( name = `word/document.xml`     content_type = c_main )
-                                                           ( name = `word/media/image1.png` content_type = `image/png` ) )
+        exp = temp29
         act = lo_pkg->parts( ) ).
     cl_abap_unit_assert=>assert_char_cp(
         act = lo_pkg->get_text( zabapdoc_cl_adoc_docx_pkg=>content_types )
@@ -674,8 +866,13 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
   METHOD add_default.
 
-    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
-    DATA(lv_types) = lo_pkg->get( zabapdoc_cl_adoc_docx_pkg=>content_types ).
+    DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    DATA lv_types TYPE xstring.
+    DATA lt_part TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_part.
+    FIELD-SYMBOLS <temp31> LIKE LINE OF lt_part.
+    DATA temp32 LIKE sy-tabix.
+    lo_pkg = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+    lv_types = lo_pkg->get( zabapdoc_cl_adoc_docx_pkg=>content_types ).
 
     lo_pkg->add( name         = `/customXml/item1.xml`
                  content      = utf8( `<a/>` )
@@ -684,22 +881,30 @@ CLASS ltcl_pkg IMPLEMENTATION.
     " the Default of xml gives the type: [Content_Types].xml stays as it is
     cl_abap_unit_assert=>assert_equals( exp = lv_types
                                         act = lo_pkg->get( zabapdoc_cl_adoc_docx_pkg=>content_types ) ).
-    DATA(lt_part) = lo_pkg->parts( ).
+    lt_part = lo_pkg->parts( ).
+    temp32 = sy-tabix.
+    READ TABLE lt_part INDEX 3 ASSIGNING <temp31>.
+    sy-tabix = temp32.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `customXml/item1.xml`
-                                        act = lt_part[ 3 ]-name ).
+                                        act = <temp31>-name ).
 
   ENDMETHOD.
 
   METHOD add_twice.
 
-    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+    DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+        DATA lx TYPE REF TO zabapdoc_cx_adoc_docx_error.
+    lo_pkg = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
 
     TRY.
         lo_pkg->add( name         = `Word/Document.xml`
                      content      = utf8( `<w:document/>` )
                      content_type = c_main ).
         cl_abap_unit_assert=>fail( `no exception for a part that is there` ).
-      CATCH zabapdoc_cx_adoc_docx_error INTO DATA(lx).
+      CATCH zabapdoc_cx_adoc_docx_error INTO lx.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*already*` ).
     ENDTRY.
@@ -709,11 +914,17 @@ CLASS ltcl_pkg IMPLEMENTATION.
   METHOD add_to_empty_root.
 
     " [Content_Types].xml and a relationships part may be written as an empty root
-    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( zip( VALUE #(
-        ( name    = `[Content_Types].xml`
-          content = utf8( `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>` ) )
-        ( name    = `_rels/.rels`
-          content = utf8( `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships" />` ) ) ) ) ).
+    DATA temp33 TYPE zabapdoc_cl_adoc_docx_context=>ty_t_zip_file.
+    DATA temp34 LIKE LINE OF temp33.
+    DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    CLEAR temp33.
+    temp34-name = `[Content_Types].xml`.
+    temp34-content = utf8( `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>` ).
+    INSERT temp34 INTO TABLE temp33.
+    temp34-name = `_rels/.rels`.
+    temp34-content = utf8( `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships" />` ).
+    INSERT temp34 INTO TABLE temp33.
+    lo_pkg = zabapdoc_cl_adoc_docx_pkg=>load( zip( temp33 ) ).
 
     lo_pkg->add( name         = `word/document.xml`
                  content      = utf8( `<a/>` )
@@ -735,7 +946,14 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
   METHOD add_rel_new.
 
-    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+    DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    DATA temp35 TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_rel.
+    DATA temp36 LIKE LINE OF temp35.
+    DATA lt_part TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_part.
+    DATA temp37 TYPE zabapdoc_cl_adoc_docx_pkg=>ty_s_part.
+    FIELD-SYMBOLS <temp12> LIKE LINE OF lt_part.
+    DATA temp13 LIKE sy-tabix.
+    lo_pkg = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
 
     cl_abap_unit_assert=>assert_equals( exp = `rId1`
                                         act = lo_pkg->add_rel( part   = `word/document.xml`
@@ -747,15 +965,35 @@ CLASS ltcl_pkg IMPLEMENTATION.
                                                                target   = `https://example.com/?a=1&b=2`
                                                                external = abap_true ) ).
 
+    CLEAR temp35.
+    CLEAR temp36.
+    temp36-id = `rId1`.
+    temp36-type = `urn:t:image`.
+    temp36-target = `media/image1.png`.
+    temp36-part = `word/media/image1.png`.
+    INSERT temp36 INTO TABLE temp35.
+    CLEAR temp36.
+    temp36-id = `rId2`.
+    temp36-type = `urn:t:link`.
+    temp36-target = `https://example.com/?a=1&b=2`.
+    temp36-external = abap_true.
+    INSERT temp36 INTO TABLE temp35.
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabapdoc_cl_adoc_docx_pkg=>ty_t_rel(
-                  ( id = `rId1` type = `urn:t:image` target = `media/image1.png` part = `word/media/image1.png` )
-                  ( id = `rId2` type = `urn:t:link` target = `https://example.com/?a=1&b=2` external = abap_true ) )
+        exp = temp35
         act = lo_pkg->rels( `word/document.xml` ) ).
-    DATA(lt_part) = lo_pkg->parts( ).
+    lt_part = lo_pkg->parts( ).
+    CLEAR temp37.
+    temp37-name = `word/_rels/document.xml.rels`.
+    temp37-content_type = c_rels.
+    temp13 = sy-tabix.
+    READ TABLE lt_part INDEX 3 ASSIGNING <temp12>.
+    sy-tabix = temp13.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabapdoc_cl_adoc_docx_pkg=>ty_s_part( name = `word/_rels/document.xml.rels` content_type = c_rels )
-        act = lt_part[ 3 ] ).
+        exp = temp37
+        act = <temp12> ).
     cl_abap_unit_assert=>assert_char_cp(
         act = lo_pkg->get_text( `word/_rels/document.xml.rels` )
         exp = `*Target="https://example.com/?a=1&amp;b=2" TargetMode="External"/></Relationships>` ).
@@ -764,7 +1002,11 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
   METHOD add_rel_next.
 
-    DATA(lo_pkg) = with_image( ).
+    DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    DATA lt_rel TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_rel.
+    FIELD-SYMBOLS <temp38> LIKE LINE OF lt_rel.
+    DATA temp39 LIKE sy-tabix.
+    lo_pkg = with_image( ).
 
     cl_abap_unit_assert=>assert_equals( exp = `rId2`
                                         act = lo_pkg->add_rel( part   = ``
@@ -774,22 +1016,30 @@ CLASS ltcl_pkg IMPLEMENTATION.
                                         act = lo_pkg->add_rel( part   = `word/document.xml`
                                                                type   = `urn:t:image`
                                                                target = `media/b.png` ) ).
-    DATA(lt_rel) = lo_pkg->rels( ).
+    lt_rel = lo_pkg->rels( ).
+    temp39 = sy-tabix.
+    READ TABLE lt_rel INDEX 2 ASSIGNING <temp38>.
+    sy-tabix = temp39.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `docProps/core.xml`
-                                        act = lt_rel[ 2 ]-part ).
+                                        act = <temp38>-part ).
 
   ENDMETHOD.
 
   METHOD add_rel_no_source.
 
-    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
+    DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+        DATA lx TYPE REF TO zabapdoc_cx_adoc_docx_error.
+    lo_pkg = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( `placeholder` ) ).
 
     TRY.
         lo_pkg->add_rel( part   = `word/styles.xml`
                          type   = `urn:t:image`
                          target = `media/image1.png` ).
         cl_abap_unit_assert=>fail( `no exception for a source the package does not have` ).
-      CATCH zabapdoc_cx_adoc_docx_error INTO DATA(lx).
+      CATCH zabapdoc_cx_adoc_docx_error INTO lx.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*word/styles.xml*` ).
     ENDTRY.
@@ -798,16 +1048,30 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
   METHOD remove_part.
 
-    DATA(lo_pkg) = with_image( ).
+    DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    DATA temp40 TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_rel.
+    DATA temp41 LIKE LINE OF temp40.
+    lo_pkg = with_image( ).
 
     lo_pkg->remove( `word/media/a.png` ).
 
     cl_abap_unit_assert=>assert_false( lo_pkg->has( `word/media/a.png` ) ).
     " the relationships that target it went, the external one with the same target stayed
+    CLEAR temp40.
+    CLEAR temp41.
+    temp41-id = `rId1`.
+    temp41-type = `urn:t:link`.
+    temp41-target = `media/a.png`.
+    temp41-external = abap_true.
+    INSERT temp41 INTO TABLE temp40.
+    CLEAR temp41.
+    temp41-id = `rId4`.
+    temp41-type = `urn:t:styles`.
+    temp41-target = `styles.xml`.
+    temp41-part = `word/styles.xml`.
+    INSERT temp41 INTO TABLE temp40.
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabapdoc_cl_adoc_docx_pkg=>ty_t_rel(
-                  ( id = `rId1` type = `urn:t:link` target = `media/a.png` external = abap_true )
-                  ( id = `rId4` type = `urn:t:styles` target = `styles.xml` part = `word/styles.xml` ) )
+        exp = temp40
         act = lo_pkg->rels( `word/document.xml` ) ).
     cl_abap_unit_assert=>assert_equals(
         exp = `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">`
@@ -823,7 +1087,10 @@ CLASS ltcl_pkg IMPLEMENTATION.
   METHOD remove_id_of_another_case.
 
     " an id is compared with regard to case: Ra and RA are two relationships
-    DATA(lo_pkg) = with_image( ).
+    DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    DATA temp42 TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_rel.
+    DATA temp43 LIKE LINE OF temp42.
+    lo_pkg = with_image( ).
     lo_pkg->set_text( name = `word/_rels/document.xml.rels`
                       text = `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">`
                           && `<Relationship Id="Ra" Type="urn:t:image" Target="media/a.png"/>`
@@ -831,23 +1098,39 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
     lo_pkg->remove( `word/media/a.png` ).
 
+    CLEAR temp42.
+    temp43-id = `RA`.
+    temp43-type = `urn:t:styles`.
+    temp43-target = `styles.xml`.
+    temp43-part = `word/styles.xml`.
+    INSERT temp43 INTO TABLE temp42.
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabapdoc_cl_adoc_docx_pkg=>ty_t_rel(
-                  ( id = `RA` type = `urn:t:styles` target = `styles.xml` part = `word/styles.xml` ) )
+        exp = temp42
         act = lo_pkg->rels( `word/document.xml` ) ).
 
   ENDMETHOD.
 
   METHOD remove_with_rels.
 
-    DATA(lo_pkg) = with_image( ).
+    DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    DATA temp44 TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_part.
+    DATA temp45 LIKE LINE OF temp44.
+    lo_pkg = with_image( ).
 
     lo_pkg->remove( `word/document.xml` ).
 
+    CLEAR temp44.
+    temp45-name = `_rels/.rels`.
+    temp45-content_type = c_rels.
+    INSERT temp45 INTO TABLE temp44.
+    temp45-name = `word/styles.xml`.
+    temp45-content_type = `application/xml`.
+    INSERT temp45 INTO TABLE temp44.
+    temp45-name = `word/media/a.png`.
+    temp45-content_type = `image/png`.
+    INSERT temp45 INTO TABLE temp44.
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabapdoc_cl_adoc_docx_pkg=>ty_t_part( ( name = `_rels/.rels`       content_type = c_rels )
-                                                           ( name = `word/styles.xml`  content_type = `application/xml` )
-                                                           ( name = `word/media/a.png` content_type = `image/png` ) )
+        exp = temp44
         act = lo_pkg->parts( ) ).
     cl_abap_unit_assert=>assert_initial( lo_pkg->rels( ) ).
 
@@ -855,12 +1138,14 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
   METHOD remove_not_allowed.
 
-    DATA(lo_pkg) = with_image( ).
+    DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+        DATA lx TYPE REF TO zabapdoc_cx_adoc_docx_error.
+    lo_pkg = with_image( ).
 
     TRY.
         lo_pkg->remove( zabapdoc_cl_adoc_docx_pkg=>content_types ).
         cl_abap_unit_assert=>fail( `no exception for [Content_Types].xml` ).
-      CATCH zabapdoc_cx_adoc_docx_error INTO DATA(lx).
+      CATCH zabapdoc_cx_adoc_docx_error INTO lx.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*cannot be removed*` ).
     ENDTRY.
@@ -875,6 +1160,8 @@ CLASS ltcl_pkg IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD assert_same_parts.
+    DATA temp46 TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_part.
+    DATA ls_part LIKE LINE OF temp46.
 
     cl_abap_unit_assert=>assert_equals( exp = expected->parts( )
                                         act = actual->parts( )
@@ -882,7 +1169,8 @@ CLASS ltcl_pkg IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( exp = expected->get( zabapdoc_cl_adoc_docx_pkg=>content_types )
                                         act = actual->get( zabapdoc_cl_adoc_docx_pkg=>content_types )
                                         msg = msg ).
-    LOOP AT expected->parts( ) INTO DATA(ls_part).
+    temp46 = expected->parts( ).
+    LOOP AT temp46 INTO ls_part.
       cl_abap_unit_assert=>assert_equals( exp = expected->get( ls_part-name )
                                           act = actual->get( ls_part-name )
                                           msg = |{ msg } { ls_part-name }| ).
@@ -892,8 +1180,17 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
   METHOD render_unchanged.
 
-    LOOP AT VALUE string_table( ( `placeholder` ) ( `split` ) ( `table-row` ) ) INTO DATA(lv_name).
-      DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( lv_name ) ).
+    DATA temp14 TYPE string_table.
+    DATA temp47 LIKE temp14.
+    DATA lv_name LIKE LINE OF temp47.
+      DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    CLEAR temp14.
+    INSERT `placeholder` INTO TABLE temp14.
+    INSERT `split` INTO TABLE temp14.
+    INSERT `table-row` INTO TABLE temp14.
+    temp47 = temp14.
+    LOOP AT temp47 INTO lv_name.
+      lo_pkg = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>docx( lv_name ) ).
       assert_same_parts( expected = lo_pkg
                          actual   = zabapdoc_cl_adoc_docx_pkg=>load( lo_pkg->render( ) )
                          msg      = lv_name ).
@@ -904,34 +1201,71 @@ CLASS ltcl_pkg IMPLEMENTATION.
   METHOD render_content_types_first.
 
     " the test file has its parts in another order: _rels/.rels comes first
-    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( zip( VALUE #(
-        ( name = `_rels/.rels`         content = utf8( `<Relationships/>` ) )
-        ( name = `[Content_Types].xml` content = utf8( `<Types/>` ) )
-        ( name = `word/document.xml`   content = utf8( `<w:document/>` ) ) ) ) ).
+    DATA temp48 TYPE zabapdoc_cl_adoc_docx_context=>ty_t_zip_file.
+    DATA temp49 LIKE LINE OF temp48.
+    DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    DATA lv_zip TYPE xstring.
+    DATA lv_first TYPE xstring.
+    DATA lt_file TYPE zabapdoc_cl_adoc_docx_context=>ty_t_zip_file.
+    FIELD-SYMBOLS <temp50> LIKE LINE OF lt_file.
+    DATA temp51 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp52> LIKE LINE OF lt_file.
+    DATA temp53 LIKE sy-tabix.
+    CLEAR temp48.
+    temp49-name = `_rels/.rels`.
+    temp49-content = utf8( `<Relationships/>` ).
+    INSERT temp49 INTO TABLE temp48.
+    temp49-name = `[Content_Types].xml`.
+    temp49-content = utf8( `<Types/>` ).
+    INSERT temp49 INTO TABLE temp48.
+    temp49-name = `word/document.xml`.
+    temp49-content = utf8( `<w:document/>` ).
+    INSERT temp49 INTO TABLE temp48.
+    lo_pkg = zabapdoc_cl_adoc_docx_pkg=>load( zip( temp48 ) ).
 
-    DATA(lv_zip) = lo_pkg->render( ).
+    lv_zip = lo_pkg->render( ).
 
     " the name of the first local file header, at byte 30
-    DATA(lv_first) = lv_zip+30(19).
+    lv_first = lv_zip+30(19).
     cl_abap_unit_assert=>assert_equals( exp = utf8( zabapdoc_cl_adoc_docx_pkg=>content_types )
                                         act = lv_first ).
-    DATA(lt_file) = zabapdoc_cl_adoc_docx_context=>zip_unpack( lv_zip ).
+    lt_file = zabapdoc_cl_adoc_docx_context=>zip_unpack( lv_zip ).
+    temp51 = sy-tabix.
+    READ TABLE lt_file INDEX 2 ASSIGNING <temp50>.
+    sy-tabix = temp51.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `_rels/.rels`
-                                        act = lt_file[ 2 ]-name ).
+                                        act = <temp50>-name ).
+    temp53 = sy-tabix.
+    READ TABLE lt_file INDEX 3 ASSIGNING <temp52>.
+    sy-tabix = temp53.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `word/document.xml`
-                                        act = lt_file[ 3 ]-name ).
+                                        act = <temp52>-name ).
 
   ENDMETHOD.
 
   METHOD render_unknown_part.
 
-    DATA(lo_pkg) = with_image( ).
+    DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    DATA temp54 TYPE xstring.
+    DATA lv_unknown LIKE temp54.
+    DATA lo_first TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    DATA lo_second TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    DATA temp55 TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_part.
+    DATA ls_part LIKE LINE OF temp55.
+    lo_pkg = with_image( ).
     " bytes that are no UTF-8 and no XML
-    DATA(lv_unknown) = CONV xstring( `00FFFE80C3283C3E0D0A` ).
+    temp54 = `00FFFE80C3283C3E0D0A`.
+    lv_unknown = temp54.
     lo_pkg->add( name         = `custom/unknown.bin`
                  content      = lv_unknown
                  content_type = `application/octet-stream` ).
-    DATA(lo_first) = zabapdoc_cl_adoc_docx_pkg=>load( lo_pkg->render( ) ).
+    lo_first = zabapdoc_cl_adoc_docx_pkg=>load( lo_pkg->render( ) ).
 
     " a change elsewhere: the unknown part and every other one keep their bytes
     lo_first->set_text( name = `word/document.xml`
@@ -939,11 +1273,12 @@ CLASS ltcl_pkg IMPLEMENTATION.
     lo_first->add_rel( part   = `word/document.xml`
                        type   = `urn:t:header`
                        target = `header1.xml` ).
-    DATA(lo_second) = zabapdoc_cl_adoc_docx_pkg=>load( lo_first->render( ) ).
+    lo_second = zabapdoc_cl_adoc_docx_pkg=>load( lo_first->render( ) ).
 
     cl_abap_unit_assert=>assert_equals( exp = lv_unknown
                                         act = lo_second->get( `custom/unknown.bin` ) ).
-    LOOP AT lo_pkg->parts( ) INTO DATA(ls_part)
+    temp55 = lo_pkg->parts( ).
+    LOOP AT temp55 INTO ls_part
          WHERE name <> `word/document.xml` AND name <> `word/_rels/document.xml.rels`.
       cl_abap_unit_assert=>assert_equals( exp = lo_pkg->get( ls_part-name )
                                           act = lo_second->get( ls_part-name )
@@ -957,8 +1292,12 @@ CLASS ltcl_pkg IMPLEMENTATION.
   METHOD render_word_files.
 
     " every document saved by Word comes back with the same parts and bytes
-    LOOP AT ltcl_files=>word_names( ) INTO DATA(lv_name).
-      DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>word( lv_name ) ).
+    DATA temp56 TYPE string_table.
+    DATA lv_name LIKE LINE OF temp56.
+      DATA lo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    temp56 = ltcl_files=>word_names( ).
+    LOOP AT temp56 INTO lv_name.
+      lo_pkg = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_files=>word( lv_name ) ).
       assert_same_parts( expected = lo_pkg
                          actual   = zabapdoc_cl_adoc_docx_pkg=>load( lo_pkg->render( ) )
                          msg      = lv_name ).
@@ -968,37 +1307,87 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
   METHOD tags.
 
-    DATA(lv_xml) = `<?xml version="1.0"?><!-- a <b> --><a x="1"><b/>text<![CDATA[<c>]]></a>`.
+    DATA lv_xml TYPE string.
+    DATA temp57 TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_tag.
+    DATA temp58 LIKE LINE OF temp57.
+    lv_xml = `<?xml version="1.0"?><!-- a <b> --><a x="1"><b/>text<![CDATA[<c>]]></a>`.
 
+    CLEAR temp57.
+    CLEAR temp58.
+    temp58-offset = 0.
+    temp58-length = 21.
+    temp58-kind = `other`.
+    INSERT temp58 INTO TABLE temp57.
+    CLEAR temp58.
+    temp58-offset = 21.
+    temp58-length = 14.
+    temp58-kind = `other`.
+    INSERT temp58 INTO TABLE temp57.
+    CLEAR temp58.
+    temp58-offset = 35.
+    temp58-length = 9.
+    temp58-kind = `open`.
+    temp58-name = `a`.
+    INSERT temp58 INTO TABLE temp57.
+    CLEAR temp58.
+    temp58-offset = 44.
+    temp58-length = 4.
+    temp58-kind = `empty`.
+    temp58-name = `b`.
+    INSERT temp58 INTO TABLE temp57.
+    CLEAR temp58.
+    temp58-offset = 52.
+    temp58-length = 15.
+    temp58-kind = `other`.
+    INSERT temp58 INTO TABLE temp57.
+    CLEAR temp58.
+    temp58-offset = 67.
+    temp58-length = 4.
+    temp58-kind = `close`.
+    temp58-name = `a`.
+    INSERT temp58 INTO TABLE temp57.
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabapdoc_cl_adoc_docx_pkg=>ty_t_tag( ( offset = 0  length = 21 kind = `other` )
-                                                          ( offset = 21 length = 14 kind = `other` )
-                                                          ( offset = 35 length = 9  kind = `open`  name = `a` )
-                                                          ( offset = 44 length = 4  kind = `empty` name = `b` )
-                                                          ( offset = 52 length = 15 kind = `other` )
-                                                          ( offset = 67 length = 4  kind = `close` name = `a` ) )
+        exp = temp57
         act = zabapdoc_cl_adoc_docx_pkg=>xml_tags( lv_xml ) ).
 
   ENDMETHOD.
 
   METHOD tags_quoted.
 
-    DATA(lv_xml) = |<w:p a=">" b='/>'\n c="x"><w:r\t/></w:p >|.
+    DATA lv_xml TYPE string.
+    DATA temp59 TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_tag.
+    DATA temp60 LIKE LINE OF temp59.
+    lv_xml = |<w:p a=">" b='/>'\n c="x"><w:r\t/></w:p >|.
 
+    CLEAR temp59.
+    temp60-offset = 0.
+    temp60-length = 25.
+    temp60-kind = `open`.
+    temp60-name = `w:p`.
+    INSERT temp60 INTO TABLE temp59.
+    temp60-offset = 25.
+    temp60-length = 7.
+    temp60-kind = `empty`.
+    temp60-name = `w:r`.
+    INSERT temp60 INTO TABLE temp59.
+    temp60-offset = 32.
+    temp60-length = 7.
+    temp60-kind = `close`.
+    temp60-name = `w:p`.
+    INSERT temp60 INTO TABLE temp59.
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE zabapdoc_cl_adoc_docx_pkg=>ty_t_tag( ( offset = 0  length = 25 kind = `open`  name = `w:p` )
-                                                          ( offset = 25 length = 7  kind = `empty` name = `w:r` )
-                                                          ( offset = 32 length = 7  kind = `close` name = `w:p` ) )
+        exp = temp59
         act = zabapdoc_cl_adoc_docx_pkg=>xml_tags( lv_xml ) ).
 
   ENDMETHOD.
 
   METHOD tags_not_closed.
+        DATA lx TYPE REF TO zabapdoc_cx_adoc_docx_error.
 
     TRY.
         zabapdoc_cl_adoc_docx_pkg=>xml_tags( `<a><b x="1"` ).
         cl_abap_unit_assert=>fail( `no exception for a tag that is not closed` ).
-      CATCH zabapdoc_cx_adoc_docx_error INTO DATA(lx).
+      CATCH zabapdoc_cx_adoc_docx_error INTO lx.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*not closed*` ).
     ENDTRY.
@@ -1008,44 +1397,127 @@ CLASS ltcl_pkg IMPLEMENTATION.
   METHOD nodes.
 
     " 1 <a>, 2 <b/>, 3 <c>, 4 </c>, 5 </a>
-    DATA(lt_node) = zabapdoc_cl_adoc_docx_pkg=>xml_nodes( `<a><b/><c>x</c></a>` ).
+    DATA lt_node TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_node.
+    FIELD-SYMBOLS <temp61> LIKE LINE OF lt_node.
+    DATA temp62 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp63> LIKE LINE OF lt_node.
+    DATA temp64 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp65> LIKE LINE OF lt_node.
+    DATA temp66 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp67> LIKE LINE OF lt_node.
+    DATA temp68 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp69> LIKE LINE OF lt_node.
+    DATA temp70 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp71> LIKE LINE OF lt_node.
+    DATA temp72 LIKE sy-tabix.
+    lt_node = zabapdoc_cl_adoc_docx_pkg=>xml_nodes( `<a><b/><c>x</c></a>` ).
 
     cl_abap_unit_assert=>assert_equals( exp = 5
                                         act = lines( lt_node ) ).
+    temp62 = sy-tabix.
+    READ TABLE lt_node INDEX 1 ASSIGNING <temp61>.
+    sy-tabix = temp62.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = 5
-                                        act = lt_node[ 1 ]-match ).
+                                        act = <temp61>-match ).
+    temp64 = sy-tabix.
+    READ TABLE lt_node INDEX 5 ASSIGNING <temp63>.
+    sy-tabix = temp64.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = 1
-                                        act = lt_node[ 5 ]-match ).
+                                        act = <temp63>-match ).
+    temp66 = sy-tabix.
+    READ TABLE lt_node INDEX 3 ASSIGNING <temp65>.
+    sy-tabix = temp66.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = 4
-                                        act = lt_node[ 3 ]-match ).
+                                        act = <temp65>-match ).
+    temp68 = sy-tabix.
+    READ TABLE lt_node INDEX 2 ASSIGNING <temp67>.
+    sy-tabix = temp68.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = 1
-                                        act = lt_node[ 2 ]-parent ).
+                                        act = <temp67>-parent ).
+    temp70 = sy-tabix.
+    READ TABLE lt_node INDEX 4 ASSIGNING <temp69>.
+    sy-tabix = temp70.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = 1
-                                        act = lt_node[ 4 ]-parent ).
+                                        act = <temp69>-parent ).
+    temp72 = sy-tabix.
+    READ TABLE lt_node INDEX 1 ASSIGNING <temp71>.
+    sy-tabix = temp72.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = 0
-                                        act = lt_node[ 1 ]-parent ).
+                                        act = <temp71>-parent ).
 
   ENDMETHOD.
 
   METHOD nodes_of_a_piece.
 
     " a piece of a document: the close tags of what is open before it have no match
-    DATA(lt_node) = zabapdoc_cl_adoc_docx_pkg=>xml_nodes( `x</t></r><r><t>y</t></r></p>` ).
+    DATA lt_node TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_node.
+    FIELD-SYMBOLS <temp73> LIKE LINE OF lt_node.
+    DATA temp74 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp75> LIKE LINE OF lt_node.
+    DATA temp76 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp77> LIKE LINE OF lt_node.
+    DATA temp78 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp79> LIKE LINE OF lt_node.
+    DATA temp80 LIKE sy-tabix.
+    lt_node = zabapdoc_cl_adoc_docx_pkg=>xml_nodes( `x</t></r><r><t>y</t></r></p>` ).
 
+    temp74 = sy-tabix.
+    READ TABLE lt_node INDEX 1 ASSIGNING <temp73>.
+    sy-tabix = temp74.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = 0
-                                        act = lt_node[ 1 ]-match ).
+                                        act = <temp73>-match ).
+    temp76 = sy-tabix.
+    READ TABLE lt_node INDEX 3 ASSIGNING <temp75>.
+    sy-tabix = temp76.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = 6
-                                        act = lt_node[ 3 ]-match ).
+                                        act = <temp75>-match ).
+    temp78 = sy-tabix.
+    READ TABLE lt_node INDEX 4 ASSIGNING <temp77>.
+    sy-tabix = temp78.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = 3
-                                        act = lt_node[ 4 ]-parent ).
+                                        act = <temp77>-parent ).
+    temp80 = sy-tabix.
+    READ TABLE lt_node INDEX 7 ASSIGNING <temp79>.
+    sy-tabix = temp80.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = 0
-                                        act = lt_node[ 7 ]-match ).
+                                        act = <temp79>-match ).
 
   ENDMETHOD.
 
   METHOD prefix.
 
-    DATA(lv_ns) = `urn:example:main`.
+    DATA lv_ns TYPE string.
+    lv_ns = `urn:example:main`.
 
     cl_abap_unit_assert=>assert_equals(
         exp = `x:`
@@ -1066,7 +1538,8 @@ CLASS ltcl_pkg IMPLEMENTATION.
 
   METHOD attr.
 
-    DATA(lv_tag) = |<w:t xml:space = "preserve" w:val='a &amp; "b"'\nId="x&lt;y"/>|.
+    DATA lv_tag TYPE string.
+    lv_tag = |<w:t xml:space = "preserve" w:val='a &amp; "b"'\nId="x&lt;y"/>|.
 
     cl_abap_unit_assert=>assert_equals( exp = `preserve`
                                         act = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = lv_tag
@@ -1090,21 +1563,28 @@ CLASS ltcl_media DEFINITION FINAL FOR TESTING DURATION SHORT RISK LEVEL HARMLESS
 ENDCLASS.
 CLASS ltcl_media IMPLEMENTATION.
   METHOD media.
-    DATA(pkg) = zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx=>create( )->render( ) ).
-    DATA(raw) = CONV xstring( '89504E47' ).
+    DATA pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
+    DATA temp81 TYPE xstring.
+    DATA raw LIKE temp81.
+    DATA id TYPE string.
+    DATA xml TYPE string.
+    DATA removed TYPE string_table.
+    pkg = zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx=>create( )->render( ) ).
+    temp81 = '89504E47'.
+    raw = temp81.
     pkg->add( name         = `word/media/lost.png`
               content      = raw
               content_type = `image/png` ).
     pkg->add( name         = `word/media/live.png`
               content      = raw
               content_type = `image/png` ).
-    DATA(id) = pkg->add_rel( part   = `word/document.xml`
+    id = pkg->add_rel( part   = `word/document.xml`
                              type   = zabapdoc_cl_adoc_docx_tpl=>cs_rel-image
                              target = `media/live.png` ).
-    DATA(xml) = pkg->get_text( `word/document.xml` ).
+    xml = pkg->get_text( `word/document.xml` ).
     pkg->set_text( name = `word/document.xml`
                    text = xml && |<!-- { id } -->| ).
-    DATA(removed) = pkg->prune_media( ).
+    removed = pkg->prune_media( ).
     cl_abap_unit_assert=>assert_equals( act = lines( removed )
                                         exp = 1 ).
     cl_abap_unit_assert=>assert_true( pkg->has( `word/media/live.png` ) ).
