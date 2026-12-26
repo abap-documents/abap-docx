@@ -224,6 +224,17 @@ CLASS zabapdoc_cl_adoc_docx_tpl DEFINITION
       CHANGING
         !parts TYPE ty_t_part_xml.
 
+    "! The XML without the halves of bookmarks a repeat has left alone: a bookmark
+    "! that starts in a repeat and ends behind it has one end for the starts of
+    "! all copies, and one that starts before it has an end in every copy. The
+    "! first of them stays
+    CLASS-METHODS pair_bookmarks
+      IMPORTING
+        !xml          TYPE string
+        !prefix       TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
     "! The tag with the value of an attribute replaced; unchanged when it has none
     CLASS-METHODS set_attr
       IMPORTING
@@ -249,6 +260,37 @@ CLASS zabapdoc_cl_adoc_docx_tpl DEFINITION
         !contexts     TYPE ty_t_context
       RETURNING
         VALUE(result) TYPE string.
+
+    "! The parts of the XML the blocks stand in, in order and without overlap: the
+    "! paragraph or the row of both markers, or everything from the paragraph of the
+    "! one to that of the other. No block reaches out of them, so each is expanded
+    "! on its own, without reading the rest of the document again
+    CLASS-METHODS block_ranges
+      IMPORTING
+        !xml          TYPE string
+        !prefix       TYPE string
+      RETURNING
+        VALUE(result) TYPE ty_t_range.
+
+    "! The end of a block: the next end of its name that closes no block of that
+    "! name between; initial when there is none
+    CLASS-METHODS end_marker
+      IMPORTING
+        !markers      TYPE ty_t_marker
+        !start        TYPE i
+      RETURNING
+        VALUE(result) TYPE ty_s_marker.
+
+    "! The blocks of a piece of XML expanded in place, from the front; done has
+    "! what they became, which is filled already
+    METHODS expand
+      IMPORTING
+        !xml      TYPE string
+        !prefix   TYPE string
+        !contexts TYPE ty_t_context
+      EXPORTING
+        !result   TYPE string
+        !done     TYPE ty_t_range.
 
     "! The content between the markers, once for every row of the table
     METHODS repeat_rows
@@ -568,6 +610,8 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
     LOOP AT parts ASSIGNING FIELD-SYMBOL(<part>).
       CLEAR lt_pending.
       lv_prefix = prefix( <part>-xml ).
+      <part>-xml = pair_bookmarks( xml    = <part>-xml
+                                   prefix = lv_prefix ).
       DATA(lv_result) = ``.
       lv_from = 0.
       LOOP AT zabapdoc_cl_adoc_docx_pkg=>xml_tags( <part>-xml ) INTO ls_tag
@@ -654,6 +698,80 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
 
   ENDMETHOD.
 
+  METHOD pair_bookmarks.
+
+    TYPES:
+      BEGIN OF ty_s_mark,
+        id     TYPE string,
+        start  TYPE abap_bool,
+        offset TYPE i,
+        length TYPE i,
+      END OF ty_s_mark.
+    TYPES:
+      BEGIN OF ty_s_use,
+        id     TYPE string,
+        " the ends still to come, and the bookmarks open
+        ends   TYPE i,
+        open   TYPE i,
+        closed TYPE abap_bool,
+      END OF ty_s_use.
+
+    DATA lt_mark TYPE STANDARD TABLE OF ty_s_mark WITH EMPTY KEY.
+    DATA lt_use  TYPE STANDARD TABLE OF ty_s_use WITH EMPTY KEY.
+    DATA lv_from TYPE i.
+    DATA lv_drop TYPE abap_bool.
+
+    FIELD-SYMBOLS <use> TYPE ty_s_use.
+
+    LOOP AT zabapdoc_cl_adoc_docx_pkg=>xml_tags( xml ) INTO DATA(ls_tag)
+         WHERE kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-empty
+           AND ( name = |{ prefix }bookmarkStart| OR name = |{ prefix }bookmarkEnd| ).
+      DATA(ls_mark) = VALUE ty_s_mark( id     = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = substring( val = xml
+                                                                                                       off = ls_tag-offset
+                                                                                                       len = ls_tag-length )
+                                                                                     name = |{ prefix }id| )
+                                       start  = xsdbool( ls_tag-name = |{ prefix }bookmarkStart| )
+                                       offset = ls_tag-offset
+                                       length = ls_tag-length ).
+      INSERT ls_mark INTO TABLE lt_mark.
+      IF NOT line_exists( lt_use[ id = ls_mark-id ] ).
+        INSERT VALUE #( id = ls_mark-id ) INTO TABLE lt_use.
+      ENDIF.
+      IF ls_mark-start = abap_false.
+        ASSIGN lt_use[ id = ls_mark-id ] TO <use>.
+        <use>-ends = <use>-ends + 1.
+      ENDIF.
+    ENDLOOP.
+
+    LOOP AT lt_mark INTO ls_mark.
+      ASSIGN lt_use[ id = ls_mark-id ] TO <use>.
+      IF ls_mark-start = abap_true.
+        " no end is left for it
+        lv_drop = xsdbool( <use>-open > 0 AND <use>-ends <= <use>-open ).
+        IF lv_drop = abap_false.
+          <use>-open = <use>-open + 1.
+        ENDIF.
+      ELSE.
+        " its bookmark is closed already
+        lv_drop = xsdbool( <use>-open = 0 AND <use>-closed = abap_true ).
+        <use>-ends = <use>-ends - 1.
+        IF <use>-open > 0.
+          <use>-open = <use>-open - 1.
+          <use>-closed = abap_true.
+        ENDIF.
+      ENDIF.
+      IF lv_drop = abap_true.
+        result = result && substring( val = xml
+                                      off = lv_from
+                                      len = ls_mark-offset - lv_from ).
+        lv_from = ls_mark-offset + ls_mark-length.
+      ENDIF.
+    ENDLOOP.
+    result = result && substring( val = xml
+                                  off = lv_from ).
+
+  ENDMETHOD.
+
   METHOD set_attr.
 
     result = tag.
@@ -705,9 +823,140 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
 
   METHOD process.
 
+    DATA lv_at       TYPE i.
+    DATA lv_xml      TYPE string.
+    DATA lv_expanded TYPE string.
+    DATA lt_expanded TYPE ty_t_range.
+    DATA lt_done     TYPE ty_t_range.
+
+    " the blocks; what they became is filled already and is left out when the
+    " values are put in
+    LOOP AT block_ranges( xml    = xml
+                          prefix = prefix ) INTO DATA(ls_range).
+      expand( EXPORTING xml      = substring( val = xml
+                                              off = ls_range-from
+                                              len = ls_range-to - ls_range-from )
+                        prefix   = prefix
+                        contexts = contexts
+              IMPORTING result   = lv_expanded
+                        done     = lt_expanded ).
+      lv_xml = lv_xml && substring( val = xml
+                                    off = lv_at
+                                    len = ls_range-from - lv_at ).
+      DATA(lv_shift) = strlen( lv_xml ).
+      LOOP AT lt_expanded INTO DATA(ls_done).
+        INSERT VALUE #( from = ls_done-from + lv_shift
+                        to   = ls_done-to + lv_shift ) INTO TABLE lt_done.
+      ENDLOOP.
+      lv_xml = lv_xml && lv_expanded.
+      lv_at = ls_range-to.
+    ENDLOOP.
+    lv_xml = lv_xml && substring( val = xml
+                                  off = lv_at ).
+
+    " the values, between the blocks
+    lv_at = 0.
+    LOOP AT lt_done INTO ls_done.
+      result = result && values( xml      = substring( val = lv_xml
+                                                       off = lv_at
+                                                       len = ls_done-from - lv_at )
+                                 prefix   = prefix
+                                 contexts = contexts )
+                      && substring( val = lv_xml
+                                    off = ls_done-from
+                                    len = ls_done-to - ls_done-from ).
+      lv_at = ls_done-to.
+    ENDLOOP.
+    result = result && values( xml      = substring( val = lv_xml
+                                                     off = lv_at )
+                               prefix   = prefix
+                               contexts = contexts ).
+
+  ENDMETHOD.
+
+  METHOD block_ranges.
+
+    DATA ls_range TYPE ty_s_range.
+    DATA lt_range TYPE ty_t_range.
+    DATA lv_first TYPE i.
+    DATA lv_last  TYPE i.
+
+    DATA(lt_node) = nodes( xml ).
+    DATA(lt_marker) = markers( xml    = xml
+                               prefix = prefix
+                               nodes  = lt_node ).
+    LOOP AT lt_marker INTO DATA(ls_start) WHERE kind <> `/`.
+      DATA(ls_end) = end_marker( markers = lt_marker
+                                 start   = sy-tabix ).
+      IF ls_end IS INITIAL.
+        CONTINUE.
+      ENDIF.
+      " the shapes of expand( ), in its order
+      IF ls_start-p = ls_end-p AND ls_start-p <> 0.
+        lv_first = ls_start-p.
+        lv_last = ls_start-p.
+      ELSEIF ls_start-p = ls_end-p AND ls_start-run <> 0 AND ls_end-run <> 0.
+        lv_first = ls_start-run.
+        lv_last = ls_end-run.
+      ELSEIF ls_start-tr <> 0 AND ls_start-tr = ls_end-tr.
+        lv_first = ls_start-tr.
+        lv_last = ls_start-tr.
+      ELSEIF ls_start-p <> 0 AND ls_end-p <> 0.
+        lv_first = ls_start-p.
+        lv_last = ls_end-p.
+      ELSE.
+        CONTINUE.
+      ENDIF.
+      " markers with different parents enclose no block
+      IF lt_node[ lv_first ]-parent <> lt_node[ lv_last ]-parent
+          OR lt_node[ lv_first ]-match = 0 OR lt_node[ lv_last ]-match = 0.
+        CONTINUE.
+      ENDIF.
+      DATA(ls_close) = lt_node[ lt_node[ lv_last ]-match ].
+      INSERT VALUE #( from = lt_node[ lv_first ]-offset
+                      to   = ls_close-offset + ls_close-length ) INTO TABLE lt_range.
+    ENDLOOP.
+
+    " those that overlap are one: a block in a row that is a block itself
+    SORT lt_range BY from.
+    LOOP AT lt_range INTO DATA(ls_next).
+      IF ls_next-from < ls_range-to.
+        ls_range-to = nmax( val1 = ls_range-to
+                            val2 = ls_next-to ).
+        CONTINUE.
+      ENDIF.
+      IF ls_range-to > 0.
+        INSERT ls_range INTO TABLE result.
+      ENDIF.
+      ls_range = ls_next.
+    ENDLOOP.
+    IF ls_range-to > 0.
+      INSERT ls_range INTO TABLE result.
+    ENDIF.
+
+  ENDMETHOD.
+
+  METHOD end_marker.
+
+    DATA lv_depth TYPE i.
+
+    DATA(lv_name) = markers[ start ]-name.
+    LOOP AT markers INTO DATA(ls_marker) FROM start + 1 WHERE name = lv_name.
+      IF ls_marker-kind <> `/`.
+        lv_depth = lv_depth + 1.
+      ELSEIF lv_depth > 0.
+        lv_depth = lv_depth - 1.
+      ELSE.
+        result = ls_marker.
+        RETURN.
+      ENDIF.
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD expand.
+
     DATA lv_from     TYPE i.
-    DATA lv_depth    TYPE i.
-    DATA ls_end      TYPE ty_s_marker.
     DATA lv_region   TYPE i.
     DATA lv_to       TYPE i.
     DATA lv_inner    TYPE string.
@@ -717,8 +966,8 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
 
     FIELD-SYMBOLS <data> TYPE any.
 
-    " the blocks are expanded in place, from the front; what a block became
-    " is filled already and is left out when the values are put in
+    CLEAR result.
+    CLEAR done.
     DATA(lv_xml) = xml.
     DO.
       DATA(lt_node) = nodes( lv_xml ).
@@ -740,19 +989,8 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
       " whatever is wrong with it, the search goes on behind it
       lv_from = ls_start-offset + strlen( ls_start-text ).
 
-      " its end: the next end of its name that closes no block of that name
-      CLEAR ls_end.
-      lv_depth = 0.
-      LOOP AT lt_marker INTO DATA(ls_marker) FROM lv_start_index + 1 WHERE name = ls_start-name.
-        IF ls_marker-kind <> `/`.
-          lv_depth = lv_depth + 1.
-        ELSEIF lv_depth > 0.
-          lv_depth = lv_depth - 1.
-        ELSE.
-          ls_end = ls_marker.
-          EXIT.
-        ENDIF.
-      ENDLOOP.
+      DATA(ls_end) = end_marker( markers = lt_marker
+                                 start   = lv_start_index ).
       IF ls_end IS INITIAL.
         CONTINUE.
       ENDIF.
@@ -862,23 +1100,8 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
       lv_from = lv_region + strlen( lv_expanded ).
     ENDDO.
 
-    " the values, between the blocks
-    DATA(lv_at) = 0.
-    LOOP AT lt_done INTO ls_done.
-      result = result && values( xml      = substring( val = lv_xml
-                                                       off = lv_at
-                                                       len = ls_done-from - lv_at )
-                                 prefix   = prefix
-                                 contexts = contexts )
-                      && substring( val = lv_xml
-                                    off = ls_done-from
-                                    len = ls_done-to - ls_done-from ).
-      lv_at = ls_done-to.
-    ENDLOOP.
-    result = result && values( xml      = substring( val = lv_xml
-                                                     off = lv_at )
-                               prefix   = prefix
-                               contexts = contexts ).
+    result = lv_xml.
+    done = lt_done.
 
   ENDMETHOD.
 
@@ -1082,8 +1305,19 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
 
   METHOD tidy.
 
-    DATA lv_last TYPE string.
-    DATA lv_has  TYPE abap_bool.
+    TYPES:
+      BEGIN OF ty_s_change,
+        from TYPE i,
+        to   TYPE i,
+        text TYPE string,
+      END OF ty_s_change.
+
+    DATA lt_change TYPE STANDARD TABLE OF ty_s_change WITH EMPTY KEY.
+    DATA lv_result TYPE string.
+    DATA lv_last   TYPE string.
+    DATA lv_has    TYPE abap_bool.
+    DATA lv_from   TYPE i.
+    DATA lv_behind TYPE i.
 
     result = xml.
     DATA(lv_p) = |{ prefix }p|.
@@ -1097,12 +1331,18 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
                                            ( |{ prefix }customXml| ) ( |{ prefix }altChunk| ) ).
     DATA(lt_holder) = VALUE string_table( ( |{ prefix }hdr| ) ( |{ prefix }ftr| ) ( |{ prefix }footnote| )
                                           ( |{ prefix }endnote| ) ( |{ prefix }txbxContent| ) ).
+    " again until nothing changes: the holder of a table that went may be empty then
     DO.
       DATA(lt_node) = nodes( result ).
-      DATA(lv_changed) = abap_false.
+      CLEAR lt_change.
+      lv_behind = 0.
       LOOP AT lt_node INTO DATA(ls_node) WHERE kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open AND match > 0.
         DATA(lv_index) = sy-tabix.
         DATA(ls_end) = lt_node[ ls_node-match ].
+        IF ls_node-offset < lv_behind.
+          " it goes with the table around it
+          CONTINUE.
+        ENDIF.
         IF ls_node-name <> lv_tbl AND ls_node-name <> |{ prefix }tc|
             AND NOT line_exists( lt_holder[ table_line = ls_node-name ] ).
           CONTINUE.
@@ -1144,27 +1384,32 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
           ENDLOOP.
           IF lv_row = abap_false.
             " a table without a row
-            result = substring( val = result
-                                len = ls_node-offset )
-                  && substring( val = result
-                                off = ls_end-offset + ls_end-length ).
-            lv_changed = abap_true.
-            EXIT.
+            lv_behind = ls_end-offset + ls_end-length.
+            INSERT VALUE #( from = ls_node-offset
+                            to   = lv_behind ) INTO TABLE lt_change.
           ENDIF.
         ELSEIF ( ls_node-name = |{ prefix }tc| AND lv_last <> lv_p AND lv_last <> lv_sdt )
             OR ( ls_node-name <> |{ prefix }tc| AND lv_has = abap_false ).
-          result = substring( val = result
-                              len = ls_end-offset )
-                && lv_empty_p
-                && substring( val = result
-                              off = ls_end-offset ).
-          lv_changed = abap_true.
-          EXIT.
+          INSERT VALUE #( from = ls_end-offset
+                          to   = ls_end-offset
+                          text = lv_empty_p ) INTO TABLE lt_change.
         ENDIF.
       ENDLOOP.
-      IF lv_changed = abap_false.
+      IF lt_change IS INITIAL.
         RETURN.
       ENDIF.
+      " a cell is changed at its end, behind the changes in it
+      SORT lt_change BY from.
+      lv_result = ``.
+      lv_from = 0.
+      LOOP AT lt_change INTO DATA(ls_change).
+        lv_result = lv_result && substring( val = result
+                                            off = lv_from
+                                            len = ls_change-from - lv_from ) && ls_change-text.
+        lv_from = ls_change-to.
+      ENDLOOP.
+      result = lv_result && substring( val = result
+                                       off = lv_from ).
     ENDDO.
 
   ENDMETHOD.

@@ -321,6 +321,8 @@ Choices TODO.md left open, and what was taken.
   follows with the old id gets the new one. A bookmark name used before (compared without
   regard to case) gets `_2`, `_3` ... behind it, cut to the 40 characters Word takes. The
   first one keeps its id and name, so a template that is not repeated stays as it is.
+  A bookmark that starts in a repeat and ends behind it - or the other way round - has one half
+  in every copy: the first copy keeps it, the others lose it (`pair_bookmarks( )`).
   `w14:paraId` and the ids of VML shapes are not renumbered - the schemas and the checks
   of 2.2 do not ask for it, and nothing showed that a reader does.
 - **Conditions (3.7)**: `{?NAME}` keeps its content when the value of `NAME` is not
@@ -348,7 +350,9 @@ Choices TODO.md left open, and what was taken.
   row goes (one in a content control counts), and a cell whose content does not end with a
   paragraph (the end of a bookmark behind it is no content) - or a header, footer, note or
   text box without one - gets an empty paragraph (`tidy`). The blocks of a part are expanded
-  in place from the front; what a block became is filled already and is left out when the
+  in place from the front, each within the paragraph, the row or the paragraphs of its markers
+  (`block_ranges( )`; blocks that share a row are one range), so that a part with many blocks is
+  not read again for each; what a block became is filled already and is left out when the
   values of the part are put in, so a value is never read as a placeholder. A text that loses
   a marker in a row gets `xml:space="preserve"`, so a blank beside the marker stays.
 - **Missing names (3.4)**: `fill_with_log( )` of the facade returns the object of

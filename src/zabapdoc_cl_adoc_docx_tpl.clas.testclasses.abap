@@ -757,6 +757,7 @@ CLASS ltcl_repeat DEFINITION FINAL
     METHODS row_of_one_cell FOR TESTING.
     METHODS rows_in_a_content_control FOR TESTING.
     METHODS bookmark_end_in_a_cell FOR TESTING.
+    METHODS block_in_a_repeated_row FOR TESTING.
     METHODS table_row_file FOR TESTING.
     METHODS word_templates FOR TESTING.
 
@@ -952,6 +953,29 @@ CLASS ltcl_repeat IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals(
         exp = `<w:tbl><w:tr><w:tc>` && p( `End` ) && `</w:tc></w:tr></w:tbl>`
         act = filled( `<w:tbl><w:tr><w:tc>` && lv_inner && p( `End` ) && `</w:tc></w:tr></w:tbl>` ) ).
+
+  ENDMETHOD.
+
+  METHOD block_in_a_repeated_row.
+
+    " a block of one paragraph before the marker of its row, then one behind the
+    " table: the row takes the first with it, the last is expanded on its own; the
+    " content of the blocks is reported before the text around them
+    DATA(lo_filled) = zabapdoc_cl_adoc_docx_tpl=>fill(
+        template = ltcl_data=>template( p( `{A}` )
+                                     && `<w:tbl><w:tr><w:tc>` && p( `{?NAME}{MATNR}{B}{/NAME}{#T_ITEMS}` ) && `</w:tc><w:tc>`
+                                     && p( `{POSNR}{/T_ITEMS}` ) && `</w:tc></w:tr></w:tbl>`
+                                     && p( `{?NAME}{C}{/NAME}` ) )
+        data     = ltcl_data=>order( ) ).
+    DATA(lv_body) = ltcl_data=>body( lo_filled->document( ) ).
+
+    cl_abap_unit_assert=>assert_equals( exp = 2
+                                        act = count( val = lv_body
+                                                     sub = `<w:tr>` ) ).
+    cl_abap_unit_assert=>assert_char_cp( act = lv_body
+                                         exp = `*{A}*{B}*000010*{B}*000020*</w:tbl>*{C}*` ).
+    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `{MATNR}` ) ( `{B}` ) ( `{C}` ) ( `{A}` ) )
+                                        act = lo_filled->missing( ) ).
 
   ENDMETHOD.
 
@@ -1289,6 +1313,7 @@ CLASS ltcl_ids DEFINITION FINAL
     METHODS once_unchanged FOR TESTING.
     METHODS name_taken FOR TESTING.
     METHODS attribute_on_a_line_of_its_own FOR TESTING.
+    METHODS bookmark_across_a_repeat FOR TESTING.
 
 ENDCLASS.
 
@@ -1341,6 +1366,26 @@ CLASS ltcl_ids IMPLEMENTATION.
         exp = |<w:p><w:bookmarkStart\nw:id="3"\nw:name="item"/><w:bookmarkEnd\nw:id="3"/></w:p>|
            && |<w:p><w:bookmarkStart\nw:id="4"\nw:name="item_2"/><w:bookmarkEnd\nw:id="4"/></w:p>|
         act = lv_xml ).
+
+  ENDMETHOD.
+
+  METHOD bookmark_across_a_repeat.
+
+    " it starts in the block and ends behind it: one end cannot close two bookmarks,
+    " so the first copy keeps the start and the others have none
+    cl_abap_unit_assert=>assert_equals(
+        exp = `<w:p><w:bookmarkStart w:id="3" w:name="a"/></w:p><w:p></w:p><w:p><w:bookmarkEnd w:id="3"/></w:p>`
+        act = ltcl_repeat=>filled( ltcl_repeat=>p( `{#T_ITEMS}` )
+                                && `<w:p><w:bookmarkStart w:id="3" w:name="a"/></w:p>`
+                                && ltcl_repeat=>p( `{/T_ITEMS}` )
+                                && `<w:p><w:bookmarkEnd w:id="3"/></w:p>` ) ).
+    " it starts before the block and ends in it: the first end closes it
+    cl_abap_unit_assert=>assert_equals(
+        exp = `<w:p><w:bookmarkStart w:id="3" w:name="a"/></w:p><w:p><w:bookmarkEnd w:id="3"/></w:p><w:p></w:p>`
+        act = ltcl_repeat=>filled( `<w:p><w:bookmarkStart w:id="3" w:name="a"/></w:p>`
+                                && ltcl_repeat=>p( `{#T_ITEMS}` )
+                                && `<w:p><w:bookmarkEnd w:id="3"/></w:p>`
+                                && ltcl_repeat=>p( `{/T_ITEMS}` ) ) ).
 
   ENDMETHOD.
 
