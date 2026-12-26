@@ -14,6 +14,8 @@ Reading: text a revision moved away is not read a second time, and tabs and brea
 
 `remove( )` of the package keeps a relationship whose id differs in upper and lower case only. `tools/controls.py` keeps blanks at the start and the end of a value and reads `--values` as UTF-8.
 
+Filling a template with many blocks no longer takes quadratic time: each block is expanded within the paragraph, the row or the paragraphs it stands in, and tables without rows are removed together. With 400 blocks of paragraphs a run of the tests takes 1.7 seconds instead of 41, with 400 tables that hold two blocks each 2.6 instead of 218. The documents are the same. A bookmark that starts in a repeat and ends behind it is closed again: its end went to the second copy, and the first stayed open.
+
 ## 0.6.0
 
 Append reusable sections with nested item tables and optionally prune unreferenced media.
