@@ -12,4 +12,6 @@ class Controls(unittest.TestCase):
         self.assertIn(match,out.decode())
         self.assertTrue(log[0]['changed'])
         self.assertEqual(transform(xml,{},'doc')[0],xml)
+    blank=transform(xml.replace(b'<w:dropDownList>',b'<w:text/><w:ignored>').replace(b'</w:dropDownList>',b'</w:ignored>'),{'K':'Dear '},'doc')[0]
+    self.assertIn('<w:t xml:space="preserve">Dear </w:t>',blank.decode())
     with self.assertRaises(ValueError):transform(xml,{'K':'unknown'},'doc')

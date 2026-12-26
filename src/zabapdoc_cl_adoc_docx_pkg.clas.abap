@@ -313,10 +313,10 @@ CLASS zabapdoc_cl_adoc_docx_pkg DEFINITION
     "! empty for _rels/.rels, and for a name that is no relationships part (is_rels false)
     CLASS-METHODS rels_source
       IMPORTING
-        !name         TYPE string
+        !name    TYPE string
       EXPORTING
-        !source       TYPE string
-        !is_rels      TYPE abap_bool.
+        !source  TYPE string
+        !is_rels TYPE abap_bool.
 
     "! The XML with an element put in as the last child of its root
     CLASS-METHODS insert_child
@@ -335,7 +335,8 @@ CLASS zabapdoc_cl_adoc_docx_pkg DEFINITION
         VALUE(result) TYPE abap_bool.
 
     "! The XML without the elements of a local name whose attribute has a value
-    "! (compared without regard to case); removed tells how many went
+    "! (a name of a part is compared without regard to case, an id with it);
+    "! removed tells how many went
     CLASS-METHODS remove_elements
       IMPORTING
         !xml     TYPE string
@@ -456,7 +457,7 @@ CLASS zabapdoc_cl_adoc_docx_pkg IMPLEMENTATION.
 
     DATA(lv_xml) = get_text( lv_rels ).
     LOOP AT xml_tags( lv_xml ) INTO DATA(ls_tag)
-         WHERE ( kind = cs_kind-empty OR kind = cs_kind-open ).
+         WHERE kind = cs_kind-empty OR kind = cs_kind-open.
       DATA(lv_tag) = substring( val = lv_xml
                                 off = ls_tag-offset
                                 len = ls_tag-length ).
@@ -515,9 +516,9 @@ CLASS zabapdoc_cl_adoc_docx_pkg IMPLEMENTATION.
 
     DATA(lv_part) = to_lower( |/{ name }| ).
     DATA(lv_extension) = ``.
-    DATA(lv_dot) = find( val  = name
-                         sub  = `.`
-                         occ  = -1 ).
+    DATA(lv_dot) = find( val = name
+                         sub = `.`
+                         occ = -1 ).
     IF lv_dot >= 0 AND find( val = name
                              sub = `/`
                              off = lv_dot ) < 0.
@@ -526,7 +527,7 @@ CLASS zabapdoc_cl_adoc_docx_pkg IMPLEMENTATION.
     ENDIF.
 
     LOOP AT xml_tags( types ) INTO DATA(ls_tag)
-         WHERE ( kind = cs_kind-empty OR kind = cs_kind-open ).
+         WHERE kind = cs_kind-empty OR kind = cs_kind-open.
       DATA(lv_tag) = substring( val = types
                                 off = ls_tag-offset
                                 len = ls_tag-length ).
@@ -764,7 +765,7 @@ CLASS zabapdoc_cl_adoc_docx_pkg IMPLEMENTATION.
     CLEAR source.
     is_rels = abap_false.
     DATA(lv_lower) = to_lower( name ).
-    IF NOT lv_lower CP `*.rels`.
+    IF lv_lower NP `*.rels`.
       RETURN.
     ENDIF.
     DATA(lv_folder) = folder( name ).
@@ -846,8 +847,9 @@ CLASS zabapdoc_cl_adoc_docx_pkg IMPLEMENTATION.
 
     result = ``.
     removed = 0.
+    DATA(lv_any_case) = xsdbool( attr = `PartName` ).
     LOOP AT values INTO DATA(lv_value).
-      INSERT to_lower( lv_value ) INTO TABLE lt_value.
+      INSERT COND string( WHEN lv_any_case = abap_true THEN to_lower( lv_value ) ELSE lv_value ) INTO TABLE lt_value.
     ENDLOOP.
 
     DATA(lt_tag) = xml_tags( xml ).
@@ -856,13 +858,16 @@ CLASS zabapdoc_cl_adoc_docx_pkg IMPLEMENTATION.
       lv_index = lv_index + 1.
       DATA(ls_tag) = lt_tag[ lv_index ].
       IF ( ls_tag-kind <> cs_kind-open AND ls_tag-kind <> cs_kind-empty ) OR is_named( tag   = ls_tag
-                                                                                         local = local ) = abap_false.
+                                                                                       local = local ) = abap_false.
         CONTINUE.
       ENDIF.
-      DATA(lv_attr) = to_lower( xml_attr( tag  = substring( val = xml
-                                                            off = ls_tag-offset
-                                                            len = ls_tag-length )
-                                          name = attr ) ).
+      DATA(lv_attr) = xml_attr( tag  = substring( val = xml
+                                                  off = ls_tag-offset
+                                                  len = ls_tag-length )
+                                name = attr ).
+      IF lv_any_case = abap_true.
+        lv_attr = to_lower( lv_attr ).
+      ENDIF.
       IF NOT line_exists( lt_value[ table_line = lv_attr ] ).
         CONTINUE.
       ENDIF.
@@ -916,16 +921,12 @@ CLASS zabapdoc_cl_adoc_docx_pkg IMPLEMENTATION.
     ENDIF.
 
     SPLIT lv_path AT `/` INTO TABLE DATA(lt_segment).
-    LOOP AT lt_segment INTO DATA(lv_segment).
-      CASE lv_segment.
-        WHEN `.` OR ``.
-        WHEN `..`.
-          IF lines( lt_path ) > 0.
-            DELETE lt_path INDEX lines( lt_path ).
-          ENDIF.
-        WHEN OTHERS.
-          INSERT lv_segment INTO TABLE lt_path.
-      ENDCASE.
+    LOOP AT lt_segment INTO DATA(lv_segment) WHERE table_line <> `.` AND table_line <> ``.
+      IF lv_segment <> `..`.
+        INSERT lv_segment INTO TABLE lt_path.
+      ELSEIF lt_path IS NOT INITIAL.
+        DELETE lt_path INDEX lines( lt_path ).
+      ENDIF.
     ENDLOOP.
     result = concat_lines_of( table = lt_path
                               sep   = `/` ).
@@ -952,20 +953,19 @@ CLASS zabapdoc_cl_adoc_docx_pkg IMPLEMENTATION.
                                    THEN substring( val = xml
                                                    off = lv_offset + 1
                                                    len = 1 ) ).
-      IF lv_next = `?` OR lv_next = `!`.
-        ls_tag-kind = cs_kind-other.
-      ELSE.
-        DATA(lv_start) = lv_offset + 1.
-        IF lv_next = `/`.
+      CASE lv_next.
+        WHEN `?` OR `!`.
+          ls_tag-kind = cs_kind-other.
+        WHEN `/`.
           ls_tag-kind = cs_kind-close.
-          lv_start = lv_start + 1.
-        ELSEIF substring( val = xml
-                          off = lv_end - 2
-                          len = 1 ) = `/`.
-          ls_tag-kind = cs_kind-empty.
-        ELSE.
-          ls_tag-kind = cs_kind-open.
-        ENDIF.
+        WHEN OTHERS.
+          ls_tag-kind = COND #( WHEN substring( val = xml
+                                                off = lv_end - 2
+                                                len = 1 ) = `/` THEN cs_kind-empty
+                                ELSE cs_kind-open ).
+      ENDCASE.
+      IF ls_tag-kind <> cs_kind-other.
+        DATA(lv_start) = lv_offset + COND i( WHEN ls_tag-kind = cs_kind-close THEN 2 ELSE 1 ).
         DATA(lv_stop) = find_any_of( val = xml
                                      sub = | \t\r\n/>|
                                      off = lv_start ).
@@ -1101,7 +1101,7 @@ CLASS zabapdoc_cl_adoc_docx_pkg IMPLEMENTATION.
                                              off = lv_at
                                              len = lv_equal - lv_at ) ).
         IF xml_attr( tag  = lv_tag
-                                                 name = lv_name ) = namespace.
+                     name = lv_name ) = namespace.
           result = COND #( WHEN lv_name = `xmlns` THEN ``
                            ELSE substring( val = lv_name
                                            off = 6 ) && `:` ).

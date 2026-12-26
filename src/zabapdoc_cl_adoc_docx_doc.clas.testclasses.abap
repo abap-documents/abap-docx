@@ -152,11 +152,11 @@ CLASS ltcl_text IMPLEMENTATION.
   METHOD alignment.
 
     DATA(lv_body) = body( zabapdoc_cl_adoc_docx=>create( )->paragraph( text      = `a`
-                                                                         alignment = `center` )->paragraph(
-                                                                         text      = `b`
-                                                                         alignment = zabapdoc_cl_adoc_docx_doc=>cs_alignment-right )->paragraph(
-                                                                         text      = `c`
-                                                                         alignment = `JUSTIFY` ) ).
+                                                                       alignment = `center` )->paragraph(
+                                                                       text      = `b`
+                                                                       alignment = zabapdoc_cl_adoc_docx_doc=>cs_alignment-right )->paragraph(
+                                                                       text      = `c`
+                                                                       alignment = `JUSTIFY` ) ).
 
     cl_abap_unit_assert=>assert_char_cp(
         act = lv_body
@@ -168,7 +168,7 @@ CLASS ltcl_text IMPLEMENTATION.
 
     TRY.
         zabapdoc_cl_adoc_docx=>create( )->paragraph( text      = `a`
-                                                      alignment = `middle` ).
+                                                     alignment = `middle` ).
         cl_abap_unit_assert=>fail( `no exception for an alignment that is none` ).
       CATCH zabapdoc_cx_adoc_docx_error INTO DATA(lx).
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
@@ -183,17 +183,17 @@ CLASS ltcl_text IMPLEMENTATION.
         exp = `<w:p><w:pPr><w:pStyle w:val="Title"/><w:jc w:val="center"/></w:pPr>`
            && `<w:r><w:t xml:space="preserve">Delivery note</w:t></w:r></w:p>`
         act = body( zabapdoc_cl_adoc_docx=>create( )->paragraph( text      = `Delivery note`
-                                                                   style     = zabapdoc_cl_adoc_docx_doc=>cs_style-title
-                                                                   alignment = `center` ) ) ).
+                                                                 style     = zabapdoc_cl_adoc_docx_doc=>cs_style-title
+                                                                 alignment = `center` ) ) ).
 
   ENDMETHOD.
 
   METHOD headings.
 
     DATA(lv_body) = body( zabapdoc_cl_adoc_docx=>create( )->heading( `One` )->heading( text  = `Two`
-                                                                                          level = 2 )->heading(
-                                                                                          text  = `Nine`
-                                                                                          level = 9 ) ).
+                                                                                       level = 2 )->heading(
+                                                                                       text  = `Nine`
+                                                                                       level = 9 ) ).
 
     cl_abap_unit_assert=>assert_char_cp(
         act = lv_body
@@ -242,6 +242,11 @@ CLASS ltcl_text IMPLEMENTATION.
            && `<w:r><w:t xml:space="preserve">c</w:t></w:r><w:r><w:br/></w:r>`
            && `<w:r><w:t xml:space="preserve">d</w:t></w:r></w:p>`
         act = body( zabapdoc_cl_adoc_docx=>create( )->paragraph( |a<br>b<br/>c\r\nd| ) ) ).
+    " a carriage return alone is a line break too, as it is in a value of a template
+    cl_abap_unit_assert=>assert_equals(
+        exp = `<w:p><w:r><w:t xml:space="preserve">a</w:t></w:r><w:r><w:br/></w:r>`
+           && `<w:r><w:t xml:space="preserve">b</w:t></w:r></w:p>`
+        act = body( zabapdoc_cl_adoc_docx=>create( )->paragraph( |a\rb| ) ) ).
 
   ENDMETHOD.
 
@@ -257,10 +262,10 @@ CLASS ltcl_text IMPLEMENTATION.
   METHOD read_back.
 
     DATA(lv_docx) = zabapdoc_cl_adoc_docx=>create( )->paragraph( text  = `Delivery note`
-                                                                  style = zabapdoc_cl_adoc_docx_doc=>cs_style-title
-                                                   )->heading( `ACME GmbH`
-                                                   )->paragraph( `Order <b>4711</b>`
-                                                   )->render( ).
+                                                                 style = zabapdoc_cl_adoc_docx_doc=>cs_style-title
+                                                  )->heading( `ACME GmbH`
+                                                  )->paragraph( `Order <b>4711</b>`
+                                                  )->render( ).
 
     cl_abap_unit_assert=>assert_equals(
         exp = VALUE zabapdoc_cl_adoc_docx_reader=>ty_t_paragraph( ( text = `Delivery note` style = `Title` )
@@ -313,6 +318,8 @@ CLASS ltcl_table DEFINITION FINAL
     METHODS alignment_unknown FOR TESTING.
     METHODS formats FOR TESTING.
     METHODS no_markup_in_values FOR TESTING.
+    METHODS line_breaks FOR TESTING.
+    METHODS width_initial FOR TESTING.
     METHODS scalars FOR TESTING.
     METHODS empty FOR TESTING.
     METHODS titles_without_rows FOR TESTING.
@@ -413,7 +420,7 @@ CLASS ltcl_table IMPLEMENTATION.
 
     TRY.
         zabapdoc_cl_adoc_docx=>create( )->table( data       = items( )
-                                                  alignments = VALUE #( ( `justify` ) ) ).
+                                                 alignments = VALUE #( ( `justify` ) ) ).
         cl_abap_unit_assert=>fail( `no exception for an alignment that is none` ).
       CATCH zabapdoc_cx_adoc_docx_error INTO DATA(lx).
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
@@ -437,6 +444,31 @@ CLASS ltcl_table IMPLEMENTATION.
                   ( zabapdoc_cl_adoc_docx_context=>conv_get_text_by_user( lv_date ) )
                   ( zabapdoc_cl_adoc_docx_context=>conv_get_text_by_user( ls_item-price ) ) )
         act = lt_table[ 1 ][ 1 ] ).
+
+  ENDMETHOD.
+
+  METHOD line_breaks.
+
+    " in a title as in a value; also one at the end, and the blank before it stays
+    DATA(lv_body) = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->table(
+                                         data   = VALUE string_table( ( |a \n| ) )
+                                         titles = VALUE #( ( |Net\nweight| ) ) ) ).
+
+    cl_abap_unit_assert=>assert_char_cp(
+        act = lv_body
+        exp = `*<w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">Net</w:t></w:r><w:r><w:br/></w:r>`
+           && `<w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">weight</w:t></w:r></w:p>*`
+           && `<w:p><w:r><w:t xml:space="preserve">a </w:t></w:r><w:r><w:br/></w:r></w:p>*` ).
+
+  ENDMETHOD.
+
+  METHOD width_initial.
+
+    " only the second column has a width: the first is not one of 0 mm
+    cl_abap_unit_assert=>assert_char_cp(
+        act = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->table( data   = items( )
+                                                                        widths = VALUE #( ( `0` ) ( `40.5` ) ) ) )
+        exp = `*<w:tblGrid><w:gridCol w:w="1814"/><w:gridCol w:w="2296"/><w:gridCol w:w="1814"/>*` ).
 
   ENDMETHOD.
 
@@ -479,7 +511,7 @@ CLASS ltcl_table IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals(
         exp = 1
         act = count( val = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->table( data   = lt_item
-                                                                                      titles = VALUE #( ( `Item` ) ) ) )
+                                                                                     titles = VALUE #( ( `Item` ) ) ) )
                      sub = `<w:tr>` ) ).
 
   ENDMETHOD.
@@ -493,14 +525,14 @@ CLASS ltcl_table IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals(
         exp = 2
         act = count( val = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->table( data   = lt_deep
-                                                                                      titles = lt_title ) )
+                                                                                     titles = lt_title ) )
                      sub = `<w:tc>` ) ).
     INSERT VALUE #( matnr = `A-100`
                     menge = 3 ) INTO TABLE lt_deep.
     cl_abap_unit_assert=>assert_equals(
         exp = 4
         act = count( val = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->table( data   = lt_deep
-                                                                                      titles = lt_title ) )
+                                                                                     titles = lt_title ) )
                      sub = `<w:tc>` ) ).
 
   ENDMETHOD.
@@ -643,6 +675,7 @@ CLASS ltcl_image DEFINITION FINAL
     METHODS size_by_pixels FOR TESTING.
     METHODS size_by_proportion FOR TESTING.
     METHODS jpeg_size FOR TESTING.
+    METHODS jpeg_fill_bytes FOR TESTING.
     METHODS no_image FOR TESTING.
     METHODS size_out_of_range FOR TESTING.
 
@@ -684,8 +717,8 @@ CLASS ltcl_image IMPLEMENTATION.
   METHOD png_in_its_paragraph.
 
     DATA(lv_body) = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->image( content = png( )
-                                                                               width   = 30
-                                                                               height  = 15 ) ).
+                                                                              width   = 30
+                                                                              height  = 15 ) ).
 
     cl_abap_unit_assert=>assert_char_cp(
         act = lv_body
@@ -722,8 +755,8 @@ CLASS ltcl_image IMPLEMENTATION.
 
     cl_abap_unit_assert=>assert_char_cp(
         act = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->image( content = png( )
-                                                                          width   = `12.5`
-                                                                          height  = 4 ) )
+                                                                        width   = `12.5`
+                                                                        height  = 4 ) )
         exp = `*<wp:extent cx="450000" cy="144000"/>*<a:ext cx="450000" cy="144000"/>*` ).
 
   ENDMETHOD.
@@ -741,11 +774,11 @@ CLASS ltcl_image IMPLEMENTATION.
 
     cl_abap_unit_assert=>assert_char_cp(
         act = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->image( content = png( )
-                                                                          width   = 60 ) )
+                                                                        width   = 60 ) )
         exp = `*<wp:extent cx="2160000" cy="1080000"/>*` ).
     cl_abap_unit_assert=>assert_char_cp(
         act = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->image( content = png( )
-                                                                          height  = 10 ) )
+                                                                        height  = 10 ) )
         exp = `*<wp:extent cx="720000" cy="360000"/>*` ).
 
   ENDMETHOD.
@@ -755,6 +788,15 @@ CLASS ltcl_image IMPLEMENTATION.
     " 8 x 8 pixels, read from the start of frame
     cl_abap_unit_assert=>assert_char_cp(
         act = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->image( jpeg( ) ) )
+        exp = `*<wp:extent cx="76200" cy="76200"/>*` ).
+
+  ENDMETHOD.
+
+  METHOD jpeg_fill_bytes.
+
+    " a marker may stand behind any number of bytes FF (ITU-T T.81, B.1.1.2)
+    cl_abap_unit_assert=>assert_char_cp(
+        act = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->image( CONV xstring( `FFD8FFFFFFC0001108000800080301220002110103110100` ) ) )
         exp = `*<wp:extent cx="76200" cy="76200"/>*` ).
 
   ENDMETHOD.
@@ -794,6 +836,7 @@ CLASS ltcl_header_footer DEFINITION FINAL
 
     METHODS header FOR TESTING.
     METHODS footer_fields FOR TESTING.
+    METHODS fields_in_markup FOR TESTING.
     METHODS parts FOR TESTING.
     METHODS none FOR TESTING.
     METHODS replaced FOR TESTING.
@@ -831,6 +874,22 @@ CLASS ltcl_header_footer IMPLEMENTATION.
            && `<w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple>`
            && `<w:r><w:t xml:space="preserve"> of </w:t></w:r>`
            && `<w:fldSimple w:instr=" NUMPAGES "><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>` ).
+
+  ENDMETHOD.
+
+  METHOD fields_in_markup.
+
+    " bold from its start to its end, the fields and what stands behind them too
+    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx=>create( )->footer(
+                                                         `<b>Page {PAGE} of {PAGES}</b> pages` )->render( ) ).
+
+    cl_abap_unit_assert=>assert_char_cp(
+        act = lo_pkg->get_text( `word/footer1.xml` )
+        exp = `*<w:p><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">Page </w:t></w:r>`
+           && `<w:fldSimple w:instr=" PAGE "><w:r><w:rPr><w:b/></w:rPr><w:t>1</w:t></w:r></w:fldSimple>`
+           && `<w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve"> of </w:t></w:r>`
+           && `<w:fldSimple w:instr=" NUMPAGES "><w:r><w:rPr><w:b/></w:rPr><w:t>1</w:t></w:r></w:fldSimple>`
+           && `<w:r><w:t xml:space="preserve"> pages</w:t></w:r></w:p></w:ftr>` ).
 
   ENDMETHOD.
 
@@ -879,7 +938,7 @@ CLASS ltcl_header_footer IMPLEMENTATION.
     " a document made here is a template: its header is filled too
     DATA(lv_template) = zabapdoc_cl_adoc_docx=>create( )->header( `Order for {NAME}, page {PAGE}` )->paragraph( `Dear {NAME},` )->render( ).
     DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx=>fill( template = lv_template
-                                                                                   data     = VALUE ty_s_data( name = `Example AG` ) ) ).
+                                                                                 data     = VALUE ty_s_data( name = `Example AG` ) ) ).
 
     cl_abap_unit_assert=>assert_char_cp( act = lo_pkg->get_text( `word/header1.xml` )
                                          exp = `*>Order for Example AG, page <*<w:fldSimple w:instr=" PAGE ">*` ).
@@ -960,7 +1019,7 @@ CLASS ltcl_output IMPLEMENTATION.
     DATA(lo_pages) = zabapdoc_cl_adoc_docx=>create( ).
     lo_pages->header( text      = `ACME GmbH - <b>Delivery note</b>`
                       alignment = `right` ).
-    lo_pages->footer( text      = `Page {PAGE} of {PAGES}`
+    lo_pages->footer( text      = `<b>Page {PAGE}</b> of {PAGES}`
                       alignment = `center` ).
     lo_pages->paragraph( `First page.` ).
     lo_pages->page_break( ).
@@ -1000,6 +1059,6 @@ CLASS ltcl_sections IMPLEMENTATION.
                             ( title = `B` paragraphs = VALUE #( ( `South` ) ) ) ) ).
     DATA(pkg) = zabapdoc_cl_adoc_docx_pkg=>load( doc->render( ) ).
     cl_abap_unit_assert=>assert_char_cp( act = pkg->get_text( `word/document.xml` )
-      exp = `*North*<w:tbl>*<w:tc><w:tbl>*Box 4*</w:tbl><w:p/></w:tc>*South*` ).
+                                         exp = `*North*<w:tbl>*<w:tc><w:tbl>*Box 4*</w:tbl><w:p/></w:tc>*South*` ).
   ENDMETHOD.
 ENDCLASS.

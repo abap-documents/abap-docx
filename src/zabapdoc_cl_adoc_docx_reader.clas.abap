@@ -5,8 +5,8 @@
 "! inside a content control (w:sdt) of the body - not those of tables
 "! (see tables( )), of text boxes, headers or notes. The text of a
 "! paragraph is the text of its runs, also of those in a hyperlink or a
-"! field; a tab is a tab character, a break a line feed. Deleted text of a
-"! revision is no text.
+"! field; a tab is a tab character, a break a line feed, a hyphen that does
+"! not break a hyphen. What a revision deleted or moved away is no text.
 "!
 "! tables( ) gives the tables of the body as rows of cells of text; the
 "! text of a cell is that of its paragraphs, a line feed between two. A
@@ -244,8 +244,8 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
     result->mv_xml = result->mo_pkg->get_text( result->mv_main ).
     result->mt_node = zabapdoc_cl_adoc_docx_pkg=>xml_nodes( result->mv_xml ).
     result->mv_w = zabapdoc_cl_adoc_docx_pkg=>xml_prefix( xml       = result->mv_xml
-                                                           namespace = zabapdoc_cl_adoc_docx_tpl=>ns_main
-                                                           fallback  = `w:` ).
+                                                          namespace = zabapdoc_cl_adoc_docx_tpl=>ns_main
+                                                          fallback  = `w:` ).
 
   ENDMETHOD.
 
@@ -361,8 +361,8 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
       CLEAR lt_open.
       DATA(lv_xml) = zabapdoc_cl_adoc_docx_tpl=>join( mo_pkg->get_text( lv_part ) ).
       DATA(lv_w) = zabapdoc_cl_adoc_docx_pkg=>xml_prefix( xml       = lv_xml
-                                                           namespace = zabapdoc_cl_adoc_docx_tpl=>ns_main
-                                                           fallback  = `w:` ).
+                                                          namespace = zabapdoc_cl_adoc_docx_tpl=>ns_main
+                                                          fallback  = `w:` ).
       LOOP AT zabapdoc_cl_adoc_docx_pkg=>xml_nodes( lv_xml ) INTO DATA(ls_node)
            WHERE kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open OR kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-empty.
         DATA(lt_found) = VALUE string_table( ).
@@ -400,10 +400,10 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
           ENDDO.
         ELSEIF ls_node-name = `docPr` OR ls_node-name CP `*:docPr`.
           DATA(lv_descr) = condense( zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = substring( val = lv_xml
-                                                                                             off = ls_node-offset
-                                                                                             len = ls_node-length )
-                                                                           name = `descr` ) ).
-          IF zabapdoc_cl_adoc_docx_tpl=>is_placeholder( lv_descr ) = abap_true AND NOT lv_descr+1(1) CA `#?!/:`.
+                                                                                            off = ls_node-offset
+                                                                                            len = ls_node-length )
+                                                                          name = `descr` ) ).
+          IF zabapdoc_cl_adoc_docx_tpl=>is_placeholder( lv_descr ) = abap_true AND lv_descr+1(1) NA `#?!/:`.
             INSERT lv_descr INTO TABLE lt_found.
             lv_image = abap_true.
           ENDIF.
@@ -442,7 +442,7 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
               lv_index = lines( lt_open ).
               WHILE lv_index > 0.
                 IF to_upper( lt_open[ lv_index ]-name ) = to_upper( lv_name ).
-                  DELETE lt_open FROM lv_index.
+                  DELETE lt_open FROM lv_index TO lines( lt_open ).
                   EXIT.
                 ENDIF.
                 lv_index = lv_index - 1.
@@ -519,10 +519,12 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
             CATCH cx_root.
               CLEAR lv_stamp.
           ENDTRY.
+          " without the fraction: assigned as it is, 59.9 seconds are rounded to
+          " the second 60, which is no point in time
           IF lv_local = `created`.
-            result-created = lv_stamp.
+            result-created = trunc( lv_stamp ).
           ELSE.
-            result-changed = lv_stamp.
+            result-changed = trunc( lv_stamp ).
           ENDIF.
       ENDCASE.
     ENDLOOP.
@@ -531,7 +533,7 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
 
   METHOD body.
 
-    LOOP AT mt_node INTO DATA(ls_node) WHERE name = |{ mv_w }body| AND kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open.
+    LOOP AT mt_node TRANSPORTING NO FIELDS WHERE name = |{ mv_w }body| AND kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open.
       result = sy-tabix.
       RETURN.
     ENDLOOP.
@@ -574,7 +576,7 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
     WHILE lv_index < lv_end.
       DATA(ls_child) = mt_node[ lv_index ].
       IF ls_child-name = |{ mv_w }{ name }|
-         AND ( ls_child-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open OR ls_child-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-empty ).
+          AND ( ls_child-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open OR ls_child-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-empty ).
         result = lv_index.
         RETURN.
       ENDIF.
@@ -592,9 +594,9 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
     ENDIF.
     DATA(ls_node) = mt_node[ node ].
     result = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = substring( val = mv_xml
-                                                                     off = ls_node-offset
-                                                                     len = ls_node-length )
-                                                   name = |{ mv_w }{ name }| ).
+                                                                    off = ls_node-offset
+                                                                    len = ls_node-length )
+                                                  name = |{ mv_w }{ name }| ).
 
   ENDMETHOD.
 
@@ -609,9 +611,13 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
       DATA(ls_node) = mt_node[ lv_index ].
       DATA(lv_next) = lv_index + 1.
       IF ls_node-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open OR ls_node-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-empty.
-        IF ls_node-name = |{ mv_w }txbxContent| OR ls_node-name = |{ mv_w }p| OR ls_node-name = |{ mv_w }pPr|.
+        IF ls_node-name = |{ mv_w }txbxContent| OR ls_node-name = |{ mv_w }p| OR ls_node-name = |{ mv_w }pPr|
+            OR ls_node-name = |{ mv_w }del| OR ls_node-name = |{ mv_w }moveFrom|.
           " a text box or a paragraph in it: no text of this paragraph. Nor are its
-          " properties: a tab stop (w:pPr/w:tabs/w:tab) has the name of a tab character
+          " properties: a tab stop (w:pPr/w:tabs/w:tab) has the name of a tab character.
+          " Nor what a revision deleted - its text is w:delText, but its tabs and breaks
+          " are those of any run - or moved away: that is w:t, and stands a second time
+          " where it was moved to
           IF ls_node-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open AND ls_node-match > 0.
             lv_next = ls_node-match + 1.
           ENDIF.
@@ -624,6 +630,8 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
           lv_next = ls_node-match + 1.
         ELSEIF ls_node-name = |{ mv_w }tab|.
           result = result && |\t|.
+        ELSEIF ls_node-name = |{ mv_w }noBreakHyphen|.
+          result = |{ result }-|.
         ELSEIF ls_node-name = |{ mv_w }br| OR ls_node-name = |{ mv_w }cr|.
           result = result && |\n|.
         ENDIF.
@@ -662,8 +670,8 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
 
     DATA(lv_xml) = mo_pkg->get_text( lv_part ).
     DATA(lv_w) = zabapdoc_cl_adoc_docx_pkg=>xml_prefix( xml       = lv_xml
-                                                         namespace = zabapdoc_cl_adoc_docx_tpl=>ns_main
-                                                         fallback  = `w:` ).
+                                                        namespace = zabapdoc_cl_adoc_docx_tpl=>ns_main
+                                                        fallback  = `w:` ).
     DATA(lt_node) = zabapdoc_cl_adoc_docx_pkg=>xml_nodes( lv_xml ).
     LOOP AT lt_node INTO DATA(ls_node) WHERE name = |{ lv_w }style| AND kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open.
       DATA(lv_style) = sy-tabix.
@@ -671,7 +679,7 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
                                 off = ls_node-offset
                                 len = ls_node-length ).
       IF zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = lv_tag
-                                               name = |{ lv_w }type| ) <> `paragraph`.
+                                              name = |{ lv_w }type| ) <> `paragraph`.
         CONTINUE.
       ENDIF.
       DATA(ls_style) = VALUE ty_s_style( id = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = lv_tag
@@ -679,9 +687,9 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
       LOOP AT lt_node INTO DATA(ls_name) FROM lv_style + 1 TO ls_node-match
            WHERE name = |{ lv_w }name| AND parent = lv_style.
         ls_style-name = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = substring( val = lv_xml
-                                                                                off = ls_name-offset
-                                                                                len = ls_name-length )
-                                                              name = |{ lv_w }val| ).
+                                                                               off = ls_name-offset
+                                                                               len = ls_name-length )
+                                                             name = |{ lv_w }val| ).
         EXIT.
       ENDLOOP.
       IF ls_style-name IS INITIAL.
@@ -690,7 +698,7 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
       INSERT ls_style INTO TABLE result.
       " the default paragraph style is the style of a paragraph without w:pStyle
       DATA(lv_default) = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = lv_tag
-                                                               name = |{ lv_w }default| ).
+                                                              name = |{ lv_w }default| ).
       IF lv_default = `1` OR lv_default = `true` OR lv_default = `on`.
         INSERT VALUE #( id   = ``
                         name = ls_style-name ) INTO TABLE result.

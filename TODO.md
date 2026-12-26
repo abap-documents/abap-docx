@@ -15,7 +15,7 @@ without further questions.
 - **Where a task leaves a choice open**, take the simplest that meets "Done when" and write the
   decision into `AGENTS.md`.
 - **Names are fixed here**, see "Names". Do not invent others.
-- **Do not widen the scope.** What README lists under "Not in scope" stays out.
+- **Do not widen the scope.** What README lists as not supported stays out.
 - **A task marked "needs a person"** cannot be finished by a workflow alone. Do what can be
   done, say exactly what is missing, and go on with the next task.
 

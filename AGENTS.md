@@ -109,7 +109,8 @@ afterwards.
 
 CI on every pull request and push to `main`: the lints for Standard ABAP and ABAP Cloud
 (`ABAP_STANDARD`, `ABAP_CLOUD`), the rename check (`test_rename`), the transpiled unit tests
-twice (`test_unit`: as `main` ships and after the downport, linted at v702) and `sync`.
+twice (`test_unit`: as `main` ships and after the downport, linted at v702), the tests of
+`tools/controls.py` (`Content controls`) and `sync`.
 `auto_downport` pushes the downport to the branch `702` on every push to `main`, `ABAP_702`
 lints it. Every action is pinned to a commit sha with the tag as a comment.
 
@@ -165,7 +166,8 @@ transpiler - not that a system activates it. Say which checks ran.
 10. **One task, one change**, in the order of TODO.md, the task ticked in the same change.
     Where a task leaves a choice open, take the simplest that meets its "Done when" and
     write the decision under "Decisions".
-11. Do not widen the scope: what README lists under "Not in scope" stays out.
+11. Do not widen the scope: what README lists under "What is kept, what is not supported" as
+    not supported stays out.
 12. No file, comment or commit names who wrote it or how; no personal names, e-mail
     addresses or account names; sample data is made up.
 
@@ -203,11 +205,11 @@ Choices TODO.md left open, and what was taken.
 - **Headers and footers (6.6)**: `header( text alignment )` and `footer( text alignment )`
   set one default header and footer for every page (`word/header1.xml`, `word/footer1.xml`,
   relationships `rIdHeader`, `rIdFooter`, referenced from the `w:sectPr`); a second call
-  replaces the text. `{PAGE}` and `{PAGES}` in the text become the simple fields `PAGE`
-  and `NUMPAGES` (Part 1, 17.16.5.44 and .42) with `1` as their last value; the rest is
-  text with markup. They are converted when the document is made, so that a template
-  made here can still carry placeholders for `fill( )` in its header. The alignment takes
-  the values of `paragraph( )`.
+  replaces the text. `{PAGE}` and `{PAGES}` in the text become the simple fields `PAGE` and
+  `NUMPAGES`, formatted by the markup around them (Part 1, 17.16.5.44 and .42) with `1` as
+  their last value; the rest is text with markup. They are converted when the document is
+  made, so that a template made here can still carry placeholders for `fill( )` in its
+  header. The alignment takes the values of `paragraph( )`.
 - **Images (6.5)**: `image( content width height )` puts an inline drawing (`wp:inline`)
   into a paragraph of its own. PNG and JPEG are told by their first bytes; their size in
   pixels is read from the header chunk of a PNG and from the start of frame of a JPEG.
@@ -223,20 +225,20 @@ Choices TODO.md left open, and what was taken.
   source holds ASCII only) and decimal `%1.` - and a `w:num` per list; a numbered list has
   a `w:startOverride` of 1, so that every numbered list starts at 1. An empty list adds
   nothing.
-- **Tables (6.3)**: `table( data titles widths alignments )`. The columns are the
-  components of the row type (`rtti_get_t_attri_by_any`); a component that is a structure,
-  a table or a reference is left out - also in a table without rows, whose header row has
-  the columns a filled one has; rows without components (a `string_table`) give one
-  column. Rows with no value at all (nothing but such components, or a table of tables)
-  raise. A value is shown as `conv_get_text_by_user` shows a date, a time or a number - the
-  rule of the formats date, time and number of 3.3 without decimals given; any other value
-  as `|{ value }|`, never read as markup, a line feed a line break. Widths are millimetres
-  (`ty_mm`, one decimal), written as twips; columns without a width share the 160 mm
-  between the margins. A number is aligned right, any other value left, unless
-  `alignments` says left, center or right for the column. Titles give a bold header row
-  marked `w:tblHeader` (repeated on every page). The table has the style `TableGrid`. No
-  rows and no titles add nothing; a body that ends with a table gets an empty paragraph
-  behind it.
+- **Tables (6.3)**: `table( data titles widths alignments )`. The columns are the components
+  of the row type (`rtti_get_t_attri_by_any`); a component that is a structure, a table or a
+  reference is left out - also in a table without rows, whose header row has the columns a
+  filled one has; rows without components (a `string_table`) give one column. Rows with no
+  value at all (nothing but such components, or a table of tables) raise. A value is shown as
+  `conv_get_text_by_user` shows a date, a time or a number - the rule of the formats date,
+  time and number of 3.3 without decimals given; any other value as `|{ value }|`, never read
+  as markup, a line feed a line break. Widths are millimetres (`ty_mm`, one decimal), written
+  as twips; columns without a width (none given, or an initial one) share the 160 mm between
+  the margins as if no column had one. A number is aligned right, any other value left,
+  unless `alignments` says left, center or right for the column. Titles give a bold header
+  row, a line feed in one a line break, marked `w:tblHeader` (repeated on every page). The
+  table has the style `TableGrid`. No rows and no titles add nothing; a body that ends with a
+  table gets an empty paragraph behind it.
 - **Text (6.2)**: `paragraph( text alignment style )`, `heading( text level )` and
   `page_break( )` return the document, so that calls can be chained. Alignment is `left`,
   `center`, `right` or `justify` (written as `both`), case-insensitive; any other raises.
@@ -258,13 +260,13 @@ Choices TODO.md left open, and what was taken.
 - **Properties (5.4)**: `properties( )` of the reader reads `dc:title`, `dc:creator`,
   `dcterms:created` and `dcterms:modified` of the core properties part the package
   relationship `core-properties` names (Part 2, 8.2), by their local names; the dates go
-  through `time_get_stampl_by_iso` into a `timestamp` (UTC) and stay initial when they
-  cannot be read. `zabapdoc_cl_adoc_docx=>set_properties( docx properties )` writes the
-  fields that are not initial: an element there gets the new text, a missing one is put in
-  before the end of the root with its namespace declared on it (`xsi:type="dcterms:W3CDTF"`
-  for the dates, written by `time_get_iso_by_stamp`); a package without the part gets
-  `docProps/core.xml` with its content type and relationship. The type is
-  `zabapdoc_cl_adoc_docx_reader=>ty_s_properties`. The workflow compares title and author
+  through `time_get_stampl_by_iso` into a `timestamp` (UTC, without a fraction of a second)
+  and stay initial when they cannot be read. `zabapdoc_cl_adoc_docx=>set_properties( docx
+  properties )` writes the fields that are not initial: an element there gets the new text, a
+  missing one is put in before the end of the root with its namespace declared on it
+  (`xsi:type="dcterms:W3CDTF"` for the dates, written by `time_get_iso_by_stamp`); a package
+  without the part gets `docProps/core.xml` with its content type and relationship. The type
+  is `zabapdoc_cl_adoc_docx_reader=>ty_s_properties`. The workflow compares title and author
   with python-docx where a test names them (`<name>.props`).
 - **Placeholders (5.3)**: `placeholders( )` reads the parts `fill( )` fills, each after
   `zabapdoc_cl_adoc_docx_tpl=>join( )`, in the order of the parts and of their text. A
@@ -280,18 +282,18 @@ Choices TODO.md left open, and what was taken.
   read into it. A cell with `w:gridSpan` n gives its text and n - 1 empty cells; a cell with
   `w:vMerge` other than `restart` is empty - the text stands once, in the cell that starts
   the merge.
-- **Reading (5.1)**: `zabapdoc_cl_adoc_docx=>read( )` returns the reader. A paragraph of
-  the body is a `w:p` that stands in `w:body`, also inside a content control (`w:sdt`) of
-  the body; paragraphs of tables, text boxes, headers and notes are not. Its text is the
-  text of its `w:t` (references resolved), a `w:tab` a tab character, a `w:br` or `w:cr` a
-  line feed; text boxes inside it, deleted text (`w:delText`) and its properties (`w:pPr`,
-  whose tab stops are `w:tab` as well) are no part of it. The
-  style is the name `styles.xml` gives the `w:pStyle` (as written there: Word writes
-  `heading 1`), for a paragraph without one the name of the default paragraph style, for
-  an id `styles.xml` does not have the id. `text( )` joins the paragraphs with a line
-  feed. The tree of the tags (`xml_nodes( )`) and the prefix of a namespace
-  (`xml_prefix( )`) moved from the template class into the package class for that, and
-  both classes use them.
+- **Reading (5.1)**: `zabapdoc_cl_adoc_docx=>read( )` returns the reader. A paragraph of the
+  body is a `w:p` that stands in `w:body`, also inside a content control (`w:sdt`) of the
+  body; paragraphs of tables, text boxes, headers and notes are not. Its text is the text of
+  its `w:t` (references resolved), a `w:tab` a tab character, a `w:br` or `w:cr` a line feed,
+  a `w:noBreakHyphen` a hyphen; text boxes inside it, what a revision deleted or moved away
+  (`w:del`, `w:moveFrom`) and its properties (`w:pPr`, whose tab stops are `w:tab` as well)
+  are no part of it. The style is the name `styles.xml` gives the `w:pStyle` (as written
+  there: Word writes `heading 1`), for a paragraph without one the name of the default
+  paragraph style, for an id `styles.xml` does not have the id. `text( )` joins the
+  paragraphs with a line feed. The tree of the tags (`xml_nodes( )`) and the prefix of a
+  namespace (`xml_prefix( )`) moved from the template class into the package class for that,
+  and both classes use them.
 - **The XML scanner (1.1)**: the classes never rebuild a document from what was parsed
   (rule 5), so they work on the text: `zabapdoc_cl_adoc_docx_pkg=>xml_tags( )` returns
   every tag with its offset, length, name and kind (open, close, empty, other), and
@@ -333,22 +335,22 @@ Choices TODO.md left open, and what was taken.
   whose rows repeat, a block in a block of one paragraph). The content of a block that
   stood in one paragraph is runs without a paragraph around them: markers there count
   as standing in one paragraph.
-- **Repeat (3.5)**: the first start marker that has an end of its name, data and a shape
-  is expanded; markers of the same name nest. The shapes are tried in the order of the
-  TODO: both markers in one paragraph (each is first cut into a run of its own, with the
-  run properties of the run it stood in; the runs between them are repeated - they must be
-  siblings), both in one table row (even in two paragraphs of one cell: the row is
-  repeated, the text of the markers goes and their paragraphs stay - so a table of one
-  column repeats its row), both in two paragraphs of one parent (what stands between them
-  is repeated, the two paragraphs go). Inside, a name is looked up in the row first, then
-  in the data around it. A start marker without an end, without a table of its name, or
-  where no shape fits stays as it is and is listed by `missing( )` with its end. After
-  filling, a table that lost its last row goes, and a cell that does not end with a
-  paragraph - or a header, footer, note or text box without one - gets an empty
-  paragraph (`tidy`). The blocks of a part are expanded in place from the front; what a
-  block became is filled already and is left out when the values of the part are put in,
-  so a value is never read as a placeholder. A text that loses a marker in a row gets
-  `xml:space="preserve"`, so a blank beside the marker stays.
+- **Repeat (3.5)**: the first start marker that has an end of its name, data and a shape is
+  expanded; markers of the same name nest. The shapes are tried in the order of the TODO:
+  both markers in one paragraph (each is first cut into a run of its own, with the run
+  properties of the run it stood in; the runs between them are repeated - they must be
+  siblings), both in one table row (even in two paragraphs of one cell: the row is repeated,
+  the text of the markers goes and their paragraphs stay - so a table of one column repeats
+  its row), both in two paragraphs of one parent (what stands between them is repeated, the
+  two paragraphs go). Inside, a name is looked up in the row first, then in the data around
+  it. A start marker without an end, without a table of its name, or where no shape fits
+  stays as it is and is listed by `missing( )` with its end. After filling, a table without a
+  row goes (one in a content control counts), and a cell whose content does not end with a
+  paragraph (the end of a bookmark behind it is no content) - or a header, footer, note or
+  text box without one - gets an empty paragraph (`tidy`). The blocks of a part are expanded
+  in place from the front; what a block became is filled already and is left out when the
+  values of the part are put in, so a value is never read as a placeholder. A text that loses
+  a marker in a row gets `xml:space="preserve"`, so a blank beside the marker stays.
 - **Missing names (3.4)**: `fill_with_log( )` of the facade returns the object of
   `zabapdoc_cl_adoc_docx_tpl=>fill( )`: `document( )` is the filled document, `missing( )`
   every placeholder that stays because the data has no value for it - no component, a
@@ -360,12 +362,12 @@ Choices TODO.md left open, and what was taken.
   `quantity:unit` - the formats the forms of abap-pdf know, with their rules, through
   `conv_get_text_by_user` of the context class: a date in a text or number field is taken
   when it is eight digits, a time when it is six; an empty text (or one of blanks) is an
-  empty date, as an initial date is; the currency or unit of the option is the
-  value of the component it names (innermost data first), else the option as written; an
-  amount or a quantity gets its code behind a blank. A value that is no date or time for
-  these formats, a `number` option that is no number of two digits at most, and a format
-  this class does not know leave the placeholder as it is. The tests compare with what
-  `conv_get_text_by_user` itself returns, so they hold for any user format.
+  empty date, as an initial date is, and such a text is an empty time; the currency or unit
+  of the option is the value of the component it names (innermost data first), else the
+  option as written; an amount or a quantity gets its code behind a blank. A value that is no
+  date or time for these formats, a `number` option that is no number of two digits at most,
+  and a format this class does not know leave the placeholder as it is. The tests compare
+  with what `conv_get_text_by_user` itself returns, so they hold for any user format.
 - **Values (3.2)**: `zabapdoc_cl_adoc_docx_tpl=>fill( template data )` returns the
   filled template as an object (`document( )` is the DOCX) - the object `fill_with_log( )`
   of 3.4 returns; the facade's `fill( )` returns the DOCX. The parts filled: the main

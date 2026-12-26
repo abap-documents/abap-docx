@@ -119,7 +119,7 @@ repeat belongs to) and `properties( )` (title, author, created, changed).
 
 | Class | Does |
 | --- | --- |
-| `zabapdoc_cl_adoc_docx` | The facade: `fill( )`, `fill_with_log( )`, `create( )`, `read( )`, `set_properties( )` |
+| `zabapdoc_cl_adoc_docx` | The facade: `fill( )`, `fill_with_log( )`, `fill_strict( )`, `create( )`, `read( )`, `set_properties( )` |
 | `zabapdoc_cl_adoc_docx_pkg` | The package: the ZIP, its parts, relationships and content types - it knows nothing about Word |
 | `zabapdoc_cl_adoc_docx_tpl` | Fills a template |
 | `zabapdoc_cl_adoc_docx_doc` | A new document |
