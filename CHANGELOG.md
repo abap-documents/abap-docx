@@ -16,6 +16,10 @@ Reading: text a revision moved away is not read a second time, and tabs and brea
 
 Filling a template with many blocks no longer takes quadratic time: each block is expanded within the paragraph, the row or the paragraphs it stands in, and tables without rows are removed together. With 400 blocks of paragraphs a run of the tests takes 1.7 seconds instead of 41, with 400 tables that hold two blocks each 2.6 instead of 218. The documents are the same. A bookmark that starts in a repeat and ends behind it is closed again: its end went to the second copy, and the first stayed open.
 
+Templates that a filled document came out of wrong: a template saved as `.dotx` or `.dotm` gave a DOCX that said it is a template, which Word does not open. A content control bound to a document property or to custom XML showed the bound value again in place of the filled one; it is no longer bound when a placeholder in it is filled. A placeholder that a bookmark or a comment cuts in two (Word leaves the bookmark `_GoBack` where the last edit was) is filled. A picture of the kind SVG, one with an artistic effect and one linked to a file show the new image, not the old one; an image for a chart or a shape is listed as missing instead of being dropped. A section break in the paragraph of a marker stays. A block that is removed no longer takes one half of a bookmark with it. A content control that lost its last paragraph gets an empty one. A tab in a value is a tab of the document, in `fill( )` and in `create( )`.
+
+New in templates: the markers of a block may stand in two rows of a table, which repeats these rows and those between them; `{TABLE_LINE}` is the row of a table whose rows are values. An image added without a size is no larger than the page between its margins. A Strict Open XML document raises an error that names it.
+
 ## 0.6.0
 
 Append reusable sections with nested item tables and optionally prune unreferenced media.

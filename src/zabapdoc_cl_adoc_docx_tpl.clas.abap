@@ -36,11 +36,13 @@
 "! the table T_ITEMS; inside, {FIELD} is a component of the row, and a name
 "! the row does not have is looked up in the data around it. Both markers
 "! in one paragraph: the text between them is repeated. Both in one table
-"! row: the row is repeated and the markers go. Otherwise the paragraphs
+"! row: the row is repeated and the markers go; in two rows of one table:
+"! these rows and those between them are repeated. Otherwise the paragraphs
 "! and tables between the two paragraphs that hold the markers are
 "! repeated, and those two paragraphs go. An empty table leaves nothing; a
 "! table that loses its last row goes as a whole, and a cell that loses
-"! its last paragraph gets an empty one.
+"! its last paragraph gets an empty one. In a table whose rows are values
+"! and no structures, {TABLE_LINE} is the row.
 "!
 "! {?NAME} ... {/NAME} keeps what is between the markers when NAME is not
 "! initial, {!NAME} ... {/NAME} when it is - a table is initial without
@@ -56,6 +58,11 @@
 "! new part with its relationship, the picture keeps its size in the
 "! template, and its alternative text is emptied. An initial value removes
 "! the picture. In a repeat, every row gets its own image.
+"!
+"! A content control that shows a value of the document properties or of
+"! custom XML (w:dataBinding) is cut off from it when a placeholder stands
+"! in it: Word would put the bound value back over the filled one. A
+"! template (DOTX, DOTM) becomes a document.
 "!
 "! The class works on the text of the XML: it changes the document where a
 "! placeholder is and keeps everything else as it came in - an element or an
@@ -100,6 +107,16 @@ CLASS zabapdoc_cl_adoc_docx_tpl DEFINITION
       RETURNING
         VALUE(result) TYPE xstring.
 
+    "! True when a package holds a document of the Strict form, which the classes
+    "! do not read: its relationships and namespaces have other names.
+    "! @parameter pkg    | the package
+    "! @parameter result | abap_true when its main document is a Strict one
+    CLASS-METHODS is_strict
+      IMPORTING
+        !pkg          TYPE REF TO zabapdoc_cl_adoc_docx_pkg
+      RETURNING
+        VALUE(result) TYPE abap_bool.
+
     "! What was not replaced: every placeholder that stays in the document
     "! because the data has no value for it, once, as it is written
     "! ({UNKNOWN}, {TEXT:date}), in the order of the parts and of the text.
@@ -139,6 +156,8 @@ CLASS zabapdoc_cl_adoc_docx_tpl DEFINITION
 
   PRIVATE SECTION.
 
+    TYPES ty_t_index TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+
     "! The data a name is looked up in, the innermost last
     TYPES ty_t_context TYPE STANDARD TABLE OF REF TO data WITH EMPTY KEY.
 
@@ -156,6 +175,50 @@ CLASS zabapdoc_cl_adoc_docx_tpl DEFINITION
         !contexts     TYPE ty_t_context
       RETURNING
         VALUE(result) TYPE string.
+
+    "! The XML of a drawing with every picture in it showing the image of a
+    "! relationship; empty when it has no picture. What the picture says about
+    "! its old image - another form of it, a file it is linked to - goes
+    CLASS-METHODS show_image
+      IMPORTING
+        !drawing      TYPE string
+        !id           TYPE string
+        !placeholder  TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
+    "! The XML without some elements, given by the index of their nodes, in order
+    CLASS-METHODS without
+      IMPORTING
+        !xml          TYPE string
+        !nodes        TYPE ty_t_node
+        !elements     TYPE ty_t_index
+      RETURNING
+        VALUE(result) TYPE string.
+
+    "! The tag without an attribute
+    CLASS-METHODS cut_attr
+      IMPORTING
+        !tag          TYPE string
+        !name         TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
+    "! The XML with the content controls that hold a placeholder cut off from
+    "! the value they are bound to, and no longer showing a prompt
+    CLASS-METHODS unbind
+      IMPORTING
+        !xml          TYPE string
+        !prefix       TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
+    "! True when a placeholder stands in the text
+    CLASS-METHODS has_placeholder
+      IMPORTING
+        !text         TYPE string
+      RETURNING
+        VALUE(result) TYPE abap_bool.
 
     "! An image put into the package as a new part of the part being filled:
     "! the id of its relationship; empty when the bytes are no PNG and no JPEG
@@ -292,6 +355,41 @@ CLASS zabapdoc_cl_adoc_docx_tpl DEFINITION
         !result   TYPE string
         !done     TYPE ty_t_range.
 
+    "! What must stay of a piece of XML that goes: the section break of a
+    "! paragraph, and the halves of bookmarks whose other half stands elsewhere
+    "! @parameter xml      | the XML
+    "! @parameter from     | where the piece starts
+    "! @parameter content  | where the content between the markers starts in it
+    "! @parameter to       | the end of the piece
+    "! @parameter kept     | what it became
+    "! @parameter nodes    | the nodes of the XML
+    "! @parameter ps       | the paragraphs of the markers when they go; initial when they stay
+    "! @parameter before   | what must stay before what the piece became
+    "! @parameter behind   | what must stay behind it
+    CLASS-METHODS left_over
+      IMPORTING
+        !xml     TYPE string
+        !from    TYPE i
+        !content TYPE i
+        !to      TYPE i
+        !kept    TYPE string
+        !prefix  TYPE string
+        !nodes   TYPE ty_t_node OPTIONAL
+        !ps      TYPE ty_t_index OPTIONAL
+      EXPORTING
+        !before  TYPE string
+        !behind  TYPE string.
+
+    "! A paragraph that holds nothing but the section break of another; empty when it has none
+    CLASS-METHODS section_break
+      IMPORTING
+        !xml          TYPE string
+        !prefix       TYPE string
+        !nodes        TYPE ty_t_node
+        !p            TYPE i
+      RETURNING
+        VALUE(result) TYPE string.
+
     "! The content between the markers, once for every row of the table
     METHODS repeat_rows
       IMPORTING
@@ -410,7 +508,7 @@ CLASS zabapdoc_cl_adoc_docx_tpl DEFINITION
       RETURNING
         VALUE(result) TYPE REF TO data.
 
-    "! A text as the text of a w:t: escaped, a line break as a w:br
+    "! A text as the text of a w:t: escaped, a line break as a w:br, a tab as a w:tab
     CLASS-METHODS as_text
       IMPORTING
         !val          TYPE string
@@ -458,6 +556,26 @@ CLASS zabapdoc_cl_adoc_docx_tpl DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
+    "! True for a mark of a place in the text: the start or the end of a bookmark
+    "! or of the text of a comment. It stands between two runs and is no text
+    CLASS-METHODS is_mark
+      IMPORTING
+        !node         TYPE ty_s_node
+        !prefix       TYPE string
+      RETURNING
+        VALUE(result) TYPE abap_bool.
+
+    "! The marks of places between two nodes
+    CLASS-METHODS marks
+      IMPORTING
+        !xml          TYPE string
+        !prefix       TYPE string
+        !nodes        TYPE ty_t_node
+        !first        TYPE i
+        !last         TYPE i
+      RETURNING
+        VALUE(result) TYPE string.
+
     "! The run as a run of text, when it is one
     CLASS-METHODS text_run
       IMPORTING
@@ -493,7 +611,9 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
     IF lv_main IS INITIAL OR lo_pkg->has( lv_main ) = abap_false.
       RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
         EXPORTING
-          val = `DOCX_TEMPLATE - the package has no main document`.
+          val = COND #( WHEN is_strict( lo_pkg ) = abap_true
+                        THEN `DOCX_TEMPLATE - a Strict Open XML document: save it as a Word document (*.docx)`
+                        ELSE `DOCX_TEMPLATE - the package has no main document` ).
     ENDIF.
 
     " the main document and the parts of its text: headers, footers, notes
@@ -523,7 +643,26 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
                           text = ls_filled-xml ).
       ENDIF.
     ENDLOOP.
+    " a template filled is a document: Word opens no DOCX that says it is a template
+    DATA(lv_types) = lo_pkg->get_text( zabapdoc_cl_adoc_docx_pkg=>content_types ).
+    DATA(lv_as_document) = replace( val  = lv_types
+                                    sub  = `.wordprocessingml.template.main+xml`
+                                    with = `.wordprocessingml.document.main+xml` ).
+    lv_as_document = replace( val  = lv_as_document
+                              sub  = `.ms-word.template.macroEnabledTemplate.main+xml`
+                              with = `.ms-word.document.macroEnabled.main+xml` ).
+    IF lv_as_document <> lv_types.
+      lo_pkg->set_text( name = zabapdoc_cl_adoc_docx_pkg=>content_types
+                        text = lv_as_document ).
+    ENDIF.
     result->mv_document = lo_pkg->render( ).
+
+  ENDMETHOD.
+
+  METHOD is_strict.
+
+    DATA(lt_rel) = pkg->rels( ).
+    result = xsdbool( line_exists( lt_rel[ type = `http://purl.oclc.org/ooxml/officeDocument/relationships/officeDocument` ] ) ).
 
   ENDMETHOD.
 
@@ -550,9 +689,16 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
   METHOD part.
 
     DATA(lv_prefix) = prefix( xml ).
-    result = process( xml      = join( xml )
+    DATA(lv_joined) = join( xml ).
+    DATA(lv_unbound) = unbind( xml    = lv_joined
+                               prefix = lv_prefix ).
+    result = process( xml      = lv_unbound
                       prefix   = lv_prefix
                       contexts = contexts ).
+    IF result = lv_unbound.
+      " nothing was filled: the content controls stay as they are
+      result = lv_joined.
+    ENDIF.
     IF result <> xml.
       result = tidy( xml    = result
                      prefix = lv_prefix ).
@@ -907,6 +1053,10 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
       ELSE.
         CONTINUE.
       ENDIF.
+      IF lt_node[ lv_first ]-parent <> lt_node[ lv_last ]-parent AND ls_start-tr <> 0 AND ls_end-tr <> 0.
+        lv_first = ls_start-tr.
+        lv_last = ls_end-tr.
+      ENDIF.
       " markers with different parents enclose no block
       IF lt_node[ lv_first ]-parent <> lt_node[ lv_last ]-parent
           OR lt_node[ lv_first ]-match = 0 OR lt_node[ lv_last ]-match = 0.
@@ -963,6 +1113,10 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
     DATA lv_expanded TYPE string.
     DATA lt_done     TYPE ty_t_range.
     DATA lt_kept     TYPE ty_t_range.
+    DATA lv_content  TYPE i.
+    DATA lt_p        TYPE ty_t_index.
+    DATA lv_before   TYPE string.
+    DATA lv_behind   TYPE string.
 
     FIELD-SYMBOLS <data> TYPE any.
 
@@ -1011,6 +1165,11 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
       IF ls_start-p <> 0 AND ls_end-p <> 0.
         lv_siblings = xsdbool( lt_node[ ls_start-p ]-parent = lt_node[ ls_end-p ]-parent ).
       ENDIF.
+      DATA(lv_rows) = abap_false.
+      IF ls_start-tr <> 0 AND ls_end-tr <> 0.
+        lv_rows = xsdbool( lt_node[ ls_start-tr ]-parent = lt_node[ ls_end-tr ]-parent ).
+      ENDIF.
+      CLEAR lt_p.
       " the content of a block that stood in one paragraph is runs without a
       " paragraph around them: two markers there stand in one paragraph as well
       IF ls_start-p = ls_end-p AND ( ls_start-p <> 0 OR ( ls_start-run <> 0 AND ls_end-run <> 0 ) ).
@@ -1034,14 +1193,16 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
         DATA(ls_last) = lt_node[ ls_end-run ].
         lv_region = ls_first-offset.
         lv_to = lt_node[ ls_last-match ]-offset + lt_node[ ls_last-match ]-length.
+        lv_content = ls_first_end-offset + ls_first_end-length.
         lv_inner = substring( val = lv_xml
-                              off = ls_first_end-offset + ls_first_end-length
-                              len = ls_last-offset - ls_first_end-offset - ls_first_end-length ).
+                              off = lv_content
+                              len = ls_last-offset - lv_content ).
 
-      ELSEIF ls_start-tr <> 0 AND ls_start-tr = ls_end-tr.
-        " in one table row: the row without the markers
-        DATA(ls_row) = lt_node[ ls_start-tr ].
-        lv_region = ls_row-offset.
+      ELSEIF lv_rows = abap_true AND ( ls_start-tr = ls_end-tr OR lv_siblings = abap_false ).
+        " in one table row, or in two of one table: the rows without the markers
+        DATA(ls_row) = lt_node[ ls_end-tr ].
+        lv_region = lt_node[ ls_start-tr ]-offset.
+        lv_content = lv_region.
         lv_to = lt_node[ ls_row-match ]-offset + lt_node[ ls_row-match ]-length.
         lv_inner = cut_markers( xml     = substring( val = lv_xml
                                                      off = lv_region
@@ -1056,9 +1217,11 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
         DATA(ls_close_p) = lt_node[ ls_end-p ].
         lv_region = ls_open_p-offset.
         lv_to = lt_node[ ls_close_p-match ]-offset + lt_node[ ls_close_p-match ]-length.
+        lv_content = ls_open_p_end-offset + ls_open_p_end-length.
         lv_inner = substring( val = lv_xml
-                              off = ls_open_p_end-offset + ls_open_p_end-length
-                              len = ls_close_p-offset - ls_open_p_end-offset - ls_open_p_end-length ).
+                              off = lv_content
+                              len = ls_close_p-offset - lv_content ).
+        lt_p = VALUE #( ( ls_start-p ) ( ls_end-p ) ).
 
       ELSE.
         " the markers stand where no block can be cut out
@@ -1077,6 +1240,17 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
       ELSE.
         lv_expanded = ``.
       ENDIF.
+      left_over( EXPORTING xml     = lv_xml
+                           from    = lv_region
+                           content = lv_content
+                           to      = lv_to
+                           kept    = lv_expanded
+                           prefix  = prefix
+                           nodes   = lt_node
+                           ps      = lt_p
+                 IMPORTING before  = lv_before
+                           behind  = lv_behind ).
+      lv_expanded = lv_before && lv_expanded && lv_behind.
       lv_xml = substring( val = lv_xml
                           len = lv_region )
             && lv_expanded
@@ -1102,6 +1276,112 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
 
     result = lv_xml.
     done = lt_done.
+
+  ENDMETHOD.
+
+  METHOD left_over.
+
+    TYPES:
+      BEGIN OF ty_s_half,
+        name   TYPE string,
+        id     TYPE string,
+        text   TYPE string,
+        offset TYPE i,
+      END OF ty_s_half.
+
+    DATA lt_half TYPE STANDARD TABLE OF ty_s_half WITH EMPTY KEY.
+    DATA lt_kept TYPE STANDARD TABLE OF ty_s_half WITH EMPTY KEY.
+
+    CLEAR before.
+    CLEAR behind.
+
+    " the bookmarks of the piece, and those of what it became
+    DATA(lv_piece) = substring( val = xml
+                                off = from
+                                len = to - from ).
+    IF find( val = lv_piece
+             sub = |<{ prefix }bookmark| ) >= 0.
+      LOOP AT VALUE string_table( ( lv_piece ) ( kept ) ) INTO DATA(lv_text).
+        DATA(lv_kept) = xsdbool( sy-tabix = 2 ).
+        LOOP AT zabapdoc_cl_adoc_docx_pkg=>xml_tags( lv_text ) INTO DATA(ls_tag)
+             WHERE kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-empty
+               AND ( name = |{ prefix }bookmarkStart| OR name = |{ prefix }bookmarkEnd| ).
+          DATA(ls_half) = VALUE ty_s_half( name   = ls_tag-name
+                                           offset = ls_tag-offset + from
+                                           text   = substring( val = lv_text
+                                                               off = ls_tag-offset
+                                                               len = ls_tag-length ) ).
+          ls_half-id = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = ls_half-text
+                                                            name = |{ prefix }id| ).
+          IF lv_kept = abap_true.
+            INSERT ls_half INTO TABLE lt_kept.
+          ELSE.
+            INSERT ls_half INTO TABLE lt_half.
+          ENDIF.
+        ENDLOOP.
+      ENDLOOP.
+      LOOP AT lt_half INTO ls_half.
+        IF line_exists( lt_kept[ name = ls_half-name
+                                 id   = ls_half-id ] ).
+          CONTINUE.
+        ENDIF.
+        " both halves go: the bookmark stood in what goes - unless it goes from
+        " the one marker to the other, around what stays
+        DATA(lv_gone) = abap_false.
+        LOOP AT lt_half INTO DATA(ls_other) WHERE id = ls_half-id AND name <> ls_half-name.
+          IF NOT line_exists( lt_kept[ name = ls_other-name
+                                       id   = ls_other-id ] ).
+            lv_gone = xsdbool( kept IS INITIAL OR nmin( val1 = ls_half-offset
+                                                        val2 = ls_other-offset ) >= content
+                                               OR nmax( val1 = ls_half-offset
+                                                        val2 = ls_other-offset ) < content ).
+          ENDIF.
+        ENDLOOP.
+        IF lv_gone = abap_true.
+          CONTINUE.
+        ENDIF.
+        IF ls_half-offset < content.
+          before = before && ls_half-text.
+        ELSE.
+          behind = behind && ls_half-text.
+        ENDIF.
+      ENDLOOP.
+    ENDIF.
+
+    " the paragraphs of the markers go, a section that ends in one of them does not
+    LOOP AT ps INTO DATA(lv_p).
+      DATA(lv_break) = section_break( xml    = xml
+                                      prefix = prefix
+                                      nodes  = nodes
+                                      p      = lv_p ).
+      IF sy-tabix = 1.
+        before = before && lv_break.
+      ELSE.
+        behind = behind && lv_break.
+      ENDIF.
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD section_break.
+
+    LOOP AT nodes INTO DATA(ls_node) FROM p + 1 TO nodes[ p ]-match
+         WHERE name = |{ prefix }sectPr| AND kind <> zabapdoc_cl_adoc_docx_pkg=>cs_kind-close.
+      DATA(ls_properties) = nodes[ ls_node-parent ].
+      IF ls_properties-name <> |{ prefix }pPr| OR ls_properties-parent <> p.
+        CONTINUE.
+      ENDIF.
+      DATA(ls_end) = ls_node.
+      IF ls_node-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open.
+        ls_end = nodes[ ls_node-match ].
+      ENDIF.
+      result = |<{ prefix }p><{ prefix }pPr>|
+            && substring( val = xml
+                          off = ls_node-offset
+                          len = ls_end-offset + ls_end-length - ls_node-offset )
+            && |</{ prefix }pPr></{ prefix }p>|.
+      RETURN.
+    ENDLOOP.
 
   ENDMETHOD.
 
@@ -1318,6 +1598,8 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
     DATA lv_has    TYPE abap_bool.
     DATA lv_from   TYPE i.
     DATA lv_behind TYPE i.
+    DATA lv_before TYPE string.
+    DATA lv_halves TYPE string.
 
     result = xml.
     DATA(lv_p) = |{ prefix }p|.
@@ -1331,6 +1613,10 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
                                            ( |{ prefix }customXml| ) ( |{ prefix }altChunk| ) ).
     DATA(lt_holder) = VALUE string_table( ( |{ prefix }hdr| ) ( |{ prefix }ftr| ) ( |{ prefix }footnote| )
                                           ( |{ prefix }endnote| ) ( |{ prefix }txbxContent| ) ).
+    " a content control beside the paragraphs, not one of runs, rows or cells
+    DATA(lt_block) = lt_holder.
+    INSERT |{ prefix }body| INTO TABLE lt_block.
+    INSERT |{ prefix }tc| INTO TABLE lt_block.
     " again until nothing changes: the holder of a table that went may be empty then
     DO.
       DATA(lt_node) = nodes( result ).
@@ -1341,6 +1627,19 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
         DATA(ls_end) = lt_node[ ls_node-match ].
         IF ls_node-offset < lv_behind.
           " it goes with the table around it
+          CONTINUE.
+        ENDIF.
+        IF ls_node-name = |{ prefix }sdtContent| AND ls_node-match = lv_index + 1 AND ls_node-parent > 0.
+          " a content control that lost its last paragraph
+          DATA(lv_around) = lt_node[ ls_node-parent ]-parent.
+          IF lv_around > 0.
+            DATA(lv_around_name) = lt_node[ lv_around ]-name.
+            IF line_exists( lt_block[ table_line = lv_around_name ] ).
+              INSERT VALUE #( from = ls_end-offset
+                              to   = ls_end-offset
+                              text = lv_empty_p ) INTO TABLE lt_change.
+            ENDIF.
+          ENDIF.
           CONTINUE.
         ENDIF.
         IF ls_node-name <> lv_tbl AND ls_node-name <> |{ prefix }tc|
@@ -1385,8 +1684,17 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
           IF lv_row = abap_false.
             " a table without a row
             lv_behind = ls_end-offset + ls_end-length.
+            left_over( EXPORTING xml     = result
+                                 from    = ls_node-offset
+                                 content = ls_node-offset
+                                 to      = lv_behind
+                                 kept    = ``
+                                 prefix  = prefix
+                       IMPORTING before  = lv_before
+                                 behind  = lv_halves ).
             INSERT VALUE #( from = ls_node-offset
-                            to   = lv_behind ) INTO TABLE lt_change.
+                            to   = lv_behind
+                            text = lv_before && lv_halves ) INTO TABLE lt_change.
           ENDIF.
         ELSEIF ( ls_node-name = |{ prefix }tc| AND lv_last <> lv_p AND lv_last <> lv_sdt )
             OR ( ls_node-name <> |{ prefix }tc| AND lv_has = abap_false ).
@@ -1479,42 +1787,24 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
 
       DATA(lv_new) = ``.
       IF <image> IS NOT INITIAL.
-        DATA(lv_id) = add_image( <image> ).
+        DATA(lv_shown) = substring( val = xml
+                                    off = ls_open-offset
+                                    len = ls_close-offset + ls_close-length - ls_open-offset ).
+        " a chart or a shape has no picture the image could go into
+        IF find( val = lv_shown
+                 sub = `:blip` ) >= 0.
+          DATA(lv_id) = add_image( <image> ).
+        ELSE.
+          CLEAR lv_id.
+        ENDIF.
         IF lv_id IS INITIAL.
           report( lv_descr ).
           CONTINUE.
         ENDIF.
         " the drawing with the alternative text emptied and the new image
-        lv_new = substring( val = xml
-                            off = ls_open-offset
-                            len = ls_close-offset + ls_close-length - ls_open-offset ).
-        lv_new = replace( val  = lv_new
-                          sub  = lv_tag
-                          with = set_attr( tag   = lv_tag
-                                           name  = `descr`
-                                           value = `` ) ).
-        DATA(lv_at) = 0.
-        DO.
-          lv_at = find( val = lv_new
-                        sub = `:embed=`
-                        off = lv_at ).
-          IF lv_at < 0.
-            EXIT.
-          ENDIF.
-          DATA(lv_quote) = substring( val = lv_new
-                                      off = lv_at + 7
-                                      len = 1 ).
-          DATA(lv_end) = find( val = lv_new
-                               sub = lv_quote
-                               off = lv_at + 8 ).
-          IF lv_end < 0.
-            EXIT.
-          ENDIF.
-          lv_new = substring( val = lv_new
-                              len = lv_at + 8 ) && lv_id && substring( val = lv_new
-                                                                       off = lv_end ).
-          lv_at = lv_at + 8 + strlen( lv_id ).
-        ENDDO.
+        lv_new = show_image( drawing     = lv_shown
+                             id          = lv_id
+                             placeholder = lv_descr ).
       ENDIF.
       IF lv_new IS INITIAL AND lv_only = abap_true.
         ls_open = lt_node[ lv_run ].
@@ -1527,6 +1817,208 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
     ENDLOOP.
     result = result && substring( val = xml
                                   off = lv_from ).
+
+  ENDMETHOD.
+
+  METHOD show_image.
+
+    DATA lt_gone TYPE ty_t_index.
+    DATA lv_from TYPE i.
+    DATA lv_new  TYPE string.
+
+    " the other forms of the old image in the extensions of the picture: the SVG
+    " Word shows in place of the PNG, the original of an artistic effect
+    DATA(lt_node) = nodes( drawing ).
+    LOOP AT lt_node INTO DATA(ls_node)
+         WHERE name CP `*:extLst` AND kind <> zabapdoc_cl_adoc_docx_pkg=>cs_kind-close AND parent > 0.
+      IF lt_node[ ls_node-parent ]-name CP `*:blip`.
+        INSERT sy-tabix INTO TABLE lt_gone.
+      ENDIF.
+    ENDLOOP.
+    DATA(lv_xml) = without( xml      = drawing
+                            nodes    = lt_node
+                            elements = lt_gone ).
+
+    LOOP AT zabapdoc_cl_adoc_docx_pkg=>xml_tags( lv_xml ) INTO DATA(ls_tag)
+         WHERE kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-empty OR kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open.
+      DATA(lv_tag) = substring( val = lv_xml
+                                off = ls_tag-offset
+                                len = ls_tag-length ).
+      lv_new = lv_tag.
+      IF ls_tag-name CP `*:blip`.
+        DATA(lv_r) = `r:`.
+        LOOP AT VALUE string_table( ( `:embed` ) ( `:link` ) ) INTO DATA(lv_name).
+          DATA(lv_found) = find( val = lv_tag
+                                 sub = |{ lv_name }=| ).
+          IF lv_found < 0.
+            CONTINUE.
+          ENDIF.
+          " the prefix of the relationships, as the picture writes it
+          DATA(lv_at) = lv_found.
+          WHILE lv_at > 0 AND substring( val = lv_tag
+                                         off = lv_at - 1
+                                         len = 1 ) CN | \t\r\n|.
+            lv_at = lv_at - 1.
+          ENDWHILE.
+          lv_r = substring( val = lv_tag
+                            off = lv_at
+                            len = lv_found + 1 - lv_at ).
+          lv_new = cut_attr( tag  = lv_new
+                             name = lv_r && substring( val = lv_name
+                                                       off = 1 ) ).
+        ENDLOOP.
+        lv_new = |<{ ls_tag-name } { lv_r }embed="{ id }"|
+              && substring( val = lv_new
+                            off = strlen( ls_tag-name ) + 1 ).
+      ELSEIF ls_tag-name = `docPr` OR ls_tag-name CP `*:docPr` OR ls_tag-name CP `*:cNvPr`.
+        IF condense( zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = lv_tag
+                                                          name = `descr` ) ) = placeholder.
+          lv_new = set_attr( tag   = lv_tag
+                             name  = `descr`
+                             value = `` ).
+        ENDIF.
+      ENDIF.
+      IF lv_new <> lv_tag.
+        result = result && substring( val = lv_xml
+                                      off = lv_from
+                                      len = ls_tag-offset - lv_from ) && lv_new.
+        lv_from = ls_tag-offset + ls_tag-length.
+      ENDIF.
+    ENDLOOP.
+    result = result && substring( val = lv_xml
+                                  off = lv_from ).
+
+  ENDMETHOD.
+
+  METHOD without.
+
+    DATA lv_from TYPE i.
+
+    LOOP AT elements INTO DATA(lv_element).
+      DATA(ls_open) = nodes[ lv_element ].
+      IF ls_open-offset < lv_from.
+        " it goes with the element around it
+        CONTINUE.
+      ENDIF.
+      DATA(ls_end) = ls_open.
+      IF ls_open-match > 0.
+        ls_end = nodes[ ls_open-match ].
+      ENDIF.
+      result = result && substring( val = xml
+                                    off = lv_from
+                                    len = ls_open-offset - lv_from ).
+      lv_from = ls_end-offset + ls_end-length.
+    ENDLOOP.
+    result = result && substring( val = xml
+                                  off = lv_from ).
+
+  ENDMETHOD.
+
+  METHOD cut_attr.
+
+    result = tag.
+    " any white space may stand before the name
+    DATA(lv_tag) = translate( val  = tag
+                              from = |\t\r\n|
+                              to   = `   ` ).
+    LOOP AT VALUE string_table( ( `"` ) ( `'` ) ) INTO DATA(lv_quote).
+      DATA(lv_at) = find( val = lv_tag
+                          sub = | { name }={ lv_quote }| ).
+      IF lv_at < 0.
+        CONTINUE.
+      ENDIF.
+      DATA(lv_end) = find( val = tag
+                           sub = lv_quote
+                           off = lv_at + strlen( name ) + 3 ).
+      IF lv_end >= 0.
+        result = substring( val = tag
+                            len = lv_at ) && substring( val = tag
+                                                        off = lv_end + 1 ).
+      ENDIF.
+      RETURN.
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD unbind.
+
+    DATA lt_control TYPE ty_t_index.
+    DATA lt_gone    TYPE ty_t_index.
+
+    result = xml.
+    IF find( val = xml
+             sub = `ataBinding` ) < 0 AND find( val = xml
+                                                sub = `showingPlcHdr` ) < 0.
+      RETURN.
+    ENDIF.
+
+    " the content controls around a text or a picture with a placeholder
+    DATA(lt_node) = nodes( xml ).
+    LOOP AT lt_node INTO DATA(ls_node) WHERE kind <> zabapdoc_cl_adoc_docx_pkg=>cs_kind-close.
+      IF ls_node-name = |{ prefix }t| AND ls_node-match > 0.
+        DATA(lv_start) = ls_node-offset + ls_node-length.
+        DATA(lv_text) = substring( val = xml
+                                   off = lv_start
+                                   len = lt_node[ ls_node-match ]-offset - lv_start ).
+      ELSEIF ls_node-name = `docPr` OR ls_node-name CP `*:docPr`.
+        lv_text = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = substring( val = xml
+                                                                         off = ls_node-offset
+                                                                         len = ls_node-length )
+                                                       name = `descr` ).
+      ELSE.
+        CONTINUE.
+      ENDIF.
+      IF has_placeholder( lv_text ) = abap_false.
+        CONTINUE.
+      ENDIF.
+      DATA(lv_parent) = ls_node-parent.
+      WHILE lv_parent > 0.
+        IF lt_node[ lv_parent ]-name = |{ prefix }sdt| AND NOT line_exists( lt_control[ table_line = lv_parent ] ).
+          INSERT lv_parent INTO TABLE lt_control.
+        ENDIF.
+        lv_parent = lt_node[ lv_parent ]-parent.
+      ENDWHILE.
+    ENDLOOP.
+    LOOP AT lt_node INTO ls_node
+         WHERE ( name CP `*:dataBinding` OR name = |{ prefix }showingPlcHdr| )
+           AND kind <> zabapdoc_cl_adoc_docx_pkg=>cs_kind-close AND parent > 0.
+      DATA(lv_index) = sy-tabix.
+      " its place: w:sdt/w:sdtPr
+      DATA(lv_control) = lt_node[ ls_node-parent ]-parent.
+      IF line_exists( lt_control[ table_line = lv_control ] ).
+        INSERT lv_index INTO TABLE lt_gone.
+      ENDIF.
+    ENDLOOP.
+    result = without( xml      = xml
+                      nodes    = lt_node
+                      elements = lt_gone ).
+
+  ENDMETHOD.
+
+  METHOD has_placeholder.
+
+    DATA(lv_at) = 0.
+    DO.
+      DATA(lv_open) = find( val = text
+                            sub = `{`
+                            off = lv_at ).
+      IF lv_open < 0.
+        RETURN.
+      ENDIF.
+      DATA(lv_close) = find( val = text
+                             sub = `}`
+                             off = lv_open ).
+      IF lv_close < 0.
+        RETURN.
+      ENDIF.
+      IF is_placeholder( substring( val = text
+                                    off = lv_open
+                                    len = lv_close - lv_open + 1 ) ) = abap_true.
+        result = abap_true.
+        RETURN.
+      ENDIF.
+      lv_at = lv_open + 1.
+    ENDDO.
 
   ENDMETHOD.
 
@@ -1853,7 +2345,8 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
     IF name IS INITIAL.
       RETURN.
     ENDIF.
-    CASE zabapdoc_cl_adoc_docx_context=>rtti_get_type_kind( node ).
+    DATA(lv_kind) = zabapdoc_cl_adoc_docx_context=>rtti_get_type_kind( node ).
+    CASE lv_kind.
 
       WHEN `u` OR `v`.
         ASSIGN COMPONENT name OF STRUCTURE node TO <component>.
@@ -1876,6 +2369,15 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
             ASSIGN lo_object->(name) TO <component>.
           ENDIF.
         ENDLOOP.
+
+      WHEN OTHERS.
+        " a row that is a value itself: a table of texts, of numbers
+        IF name = `TABLE_LINE` AND lv_kind <> `h` AND lv_kind <> `l`.
+          CREATE DATA result LIKE node.
+          ASSIGN result->* TO <component>.
+          <component> = node.
+          RETURN.
+        ENDIF.
 
     ENDCASE.
 
@@ -1907,6 +2409,11 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
                                             off = strlen( lv_text ) - 1 ) = |\n|.
       result = |{ result }</{ prefix }t><{ prefix }br/><{ prefix }t xml:space="preserve">|.
     ENDIF.
+    " a tab is an element of its own; as a character it is a white space like others
+    result = replace( val  = result
+                      sub  = `&#x9;`
+                      with = |</{ prefix }t><{ prefix }tab/><{ prefix }t xml:space="preserve">|
+                      occ  = 0 ).
 
   ENDMETHOD.
 
@@ -1988,7 +2495,7 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
     LOOP AT lt_node INTO DATA(ls_parent) WHERE kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open.
       DATA(lv_parent) = sy-tabix.
       " the children of the element: chains of runs of text with nothing
-      " but proofing marks between them
+      " but proofing marks and marks of places between them
       CLEAR lt_chain.
       DATA(lv_index) = lv_parent + 1.
       DATA(lv_end) = COND i( WHEN ls_parent-match > 0 THEN ls_parent-match ELSE lines( lt_node ) + 1 ).
@@ -2009,7 +2516,9 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
             INSERT ls_run INTO TABLE lt_chain.
             lv_breaks = abap_false.
           ENDIF.
-        ELSEIF lv_index < lv_end AND ls_child-name = lv_proof.
+        ELSEIF lv_index < lv_end AND ( ls_child-name = lv_proof
+            OR is_mark( node   = ls_child
+                        prefix = prefix ) = abap_true ).
           lv_breaks = abap_false.
         ENDIF.
 
@@ -2060,7 +2569,8 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
             ENDIF.
 
             " the text of the placeholder into the first run; the rest of the
-            " last run stays in it; the runs between and the proofing marks go
+            " last run stays in it; the runs between and the proofing marks go,
+            " a bookmark or a comment that starts or ends there does so behind it
             DATA(ls_first) = lt_chain[ lv_first ].
             DATA(ls_last) = lt_chain[ lv_last ].
             DATA(lv_start_of_last) = 0.
@@ -2083,11 +2593,16 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
             DATA(ls_last_run) = lt_node[ ls_last-run ].
             DATA(ls_last_end) = lt_node[ ls_last_run-match ].
             " what stands behind the first run up to the end of the last one
-            DATA(lv_tail) = ``.
+            DATA(lv_tail) = marks( xml    = xml
+                                   prefix = prefix
+                                   nodes  = lt_node
+                                   first  = ls_first-run
+                                   last   = ls_last-run ).
             IF lv_rest_of_last IS NOT INITIAL.
               DATA(ls_last_t_open) = lt_node[ ls_last-t_open ].
               DATA(ls_last_t_close) = lt_node[ ls_last-t_close ].
-              lv_tail = substring( val = xml
+              lv_tail = lv_tail
+                     && substring( val = xml
                                    off = ls_last_run-offset
                                    len = ls_last_t_open-offset - ls_last_run-offset )
                      && preserve( substring( val = xml
@@ -2125,6 +2640,27 @@ CLASS zabapdoc_cl_adoc_docx_tpl IMPLEMENTATION.
           lv_index = lv_index + 1.
         ENDIF.
       ENDWHILE.
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD is_mark.
+
+    result = xsdbool( node-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-empty
+                      AND ( node-name = |{ prefix }bookmarkStart| OR node-name = |{ prefix }bookmarkEnd|
+                         OR node-name = |{ prefix }commentRangeStart| OR node-name = |{ prefix }commentRangeEnd| ) ).
+
+  ENDMETHOD.
+
+  METHOD marks.
+
+    LOOP AT nodes INTO DATA(ls_node) FROM first TO last.
+      IF is_mark( node   = ls_node
+                  prefix = prefix ) = abap_true.
+        result = result && substring( val = xml
+                                      off = ls_node-offset
+                                      len = ls_node-length ).
+      ENDIF.
     ENDLOOP.
 
   ENDMETHOD.

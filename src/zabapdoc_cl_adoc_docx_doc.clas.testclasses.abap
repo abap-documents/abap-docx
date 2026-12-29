@@ -109,6 +109,7 @@ CLASS ltcl_text DEFINITION FINAL
 
     METHODS paragraph FOR TESTING.
     METHODS escaped FOR TESTING.
+    METHODS tab FOR TESTING.
     METHODS alignment FOR TESTING.
     METHODS alignment_unknown FOR TESTING.
     METHODS style FOR TESTING.
@@ -146,6 +147,14 @@ CLASS ltcl_text IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals(
         exp = `<w:p><w:r><w:t xml:space="preserve">A &amp; B &lt; C &gt; D</w:t></w:r></w:p>`
         act = body( zabapdoc_cl_adoc_docx=>create( )->paragraph( `A & B < C > D` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD tab.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `<w:p><w:r><w:t xml:space="preserve">Total</w:t><w:tab/><w:t xml:space="preserve">7</w:t></w:r></w:p>`
+        act = body( zabapdoc_cl_adoc_docx=>create( )->paragraph( |Total\t7| ) ) ).
 
   ENDMETHOD.
 
@@ -673,6 +682,7 @@ CLASS ltcl_image DEFINITION FINAL
     METHODS parts_and_relationships FOR TESTING.
     METHODS size_in_mm FOR TESTING.
     METHODS size_by_pixels FOR TESTING.
+    METHODS size_fits_the_page FOR TESTING.
     METHODS size_by_proportion FOR TESTING.
     METHODS jpeg_size FOR TESTING.
     METHODS jpeg_fill_bytes FOR TESTING.
@@ -767,6 +777,23 @@ CLASS ltcl_image IMPLEMENTATION.
     cl_abap_unit_assert=>assert_char_cp(
         act = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->image( png( ) ) )
         exp = `*<wp:extent cx="57150" cy="28575"/>*` ).
+
+  ENDMETHOD.
+
+  METHOD size_fits_the_page.
+
+    " 4000 x 1000 and 100 x 4000 pixels: the width and the height between the margins
+    cl_abap_unit_assert=>assert_char_cp(
+        act = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->image( CONV xstring( `89504E470D0A1A0A0000000D4948445200000FA0000003E8` ) ) )
+        exp = `*<wp:extent cx="5760000" cy="1440000"/>*` ).
+    cl_abap_unit_assert=>assert_char_cp(
+        act = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->image( CONV xstring( `89504E470D0A1A0A0000000D494844520000006400000FA0` ) ) )
+        exp = `*<wp:extent cx="222300" cy="8892000"/>*` ).
+    " a size that is given stays
+    cl_abap_unit_assert=>assert_char_cp(
+        act = ltcl_text=>body( zabapdoc_cl_adoc_docx=>create( )->image( content = png( )
+                                                                        width   = 200 ) )
+        exp = `*<wp:extent cx="7200000" cy="3600000"/>*` ).
 
   ENDMETHOD.
 

@@ -239,7 +239,9 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
     IF result->mv_main IS INITIAL OR result->mo_pkg->has( result->mv_main ) = abap_false.
       RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
         EXPORTING
-          val = `DOCX_READER - the package has no main document`.
+          val = COND #( WHEN zabapdoc_cl_adoc_docx_tpl=>is_strict( result->mo_pkg ) = abap_true
+                        THEN `DOCX_READER - a Strict Open XML document: save it as a Word document (*.docx)`
+                        ELSE `DOCX_READER - the package has no main document` ).
     ENDIF.
     result->mv_xml = result->mo_pkg->get_text( result->mv_main ).
     result->mt_node = zabapdoc_cl_adoc_docx_pkg=>xml_nodes( result->mv_xml ).
