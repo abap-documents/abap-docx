@@ -36,14 +36,14 @@ CLASS zabapdoc_cl_adoc_docx_reader DEFINITION
         "! the name of its style as styles.xml gives it: Title, heading 1, Normal
         style TYPE string,
       END OF ty_s_paragraph,
-      ty_t_paragraph TYPE STANDARD TABLE OF ty_s_paragraph WITH EMPTY KEY.
+      ty_t_paragraph TYPE STANDARD TABLE OF ty_s_paragraph WITH DEFAULT KEY.
 
     "! A row of a table: its cells
     TYPES ty_t_row TYPE string_table.
     "! A table: its rows
-    TYPES ty_t_table TYPE STANDARD TABLE OF ty_t_row WITH EMPTY KEY.
+    TYPES ty_t_table TYPE STANDARD TABLE OF ty_t_row WITH DEFAULT KEY.
     "! The tables of a document
-    TYPES ty_t_tables TYPE STANDARD TABLE OF ty_t_table WITH EMPTY KEY.
+    TYPES ty_t_tables TYPE STANDARD TABLE OF ty_t_table WITH DEFAULT KEY.
 
     TYPES:
       "! A name a template uses
@@ -57,7 +57,7 @@ CLASS zabapdoc_cl_adoc_docx_reader DEFINITION
         "! for a name inside a repeat: the name of the table of the innermost repeat
         table  TYPE string,
       END OF ty_s_placeholder,
-      ty_t_placeholder TYPE STANDARD TABLE OF ty_s_placeholder WITH EMPTY KEY.
+      ty_t_placeholder TYPE STANDARD TABLE OF ty_s_placeholder WITH DEFAULT KEY.
 
     CONSTANTS:
       "! The kinds of a placeholder
@@ -163,9 +163,9 @@ CLASS zabapdoc_cl_adoc_docx_reader DEFINITION
         id   TYPE string,
         name TYPE string,
       END OF ty_s_style,
-      ty_t_style TYPE STANDARD TABLE OF ty_s_style WITH EMPTY KEY.
+      ty_t_style TYPE STANDARD TABLE OF ty_s_style WITH DEFAULT KEY.
 
-    TYPES ty_t_index TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+    TYPES ty_t_index TYPE STANDARD TABLE OF i WITH DEFAULT KEY.
 
     DATA mo_pkg TYPE REF TO zabapdoc_cl_adoc_docx_pkg.
     DATA mv_main TYPE string.
@@ -228,20 +228,27 @@ ENDCLASS.
 CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
 
   METHOD load.
+    DATA temp44 TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_rel.
+    DATA ls_rel LIKE LINE OF temp44.
+      DATA temp45 TYPE string.
 
-    result = NEW #( ).
+    CREATE OBJECT result.
     result->mo_pkg = zabapdoc_cl_adoc_docx_pkg=>load( val ).
-    LOOP AT result->mo_pkg->rels( ) INTO DATA(ls_rel)
+    temp44 = result->mo_pkg->rels( ).
+    LOOP AT temp44 INTO ls_rel
          WHERE type = zabapdoc_cl_adoc_docx_tpl=>cs_rel-office_document AND external = abap_false.
       result->mv_main = ls_rel-part.
       EXIT.
     ENDLOOP.
     IF result->mv_main IS INITIAL OR result->mo_pkg->has( result->mv_main ) = abap_false.
+      IF zabapdoc_cl_adoc_docx_tpl=>is_strict( result->mo_pkg ) = abap_true.
+        temp45 = `DOCX_READER - a Strict Open XML document: save it as a Word document (*.docx)`.
+      ELSE.
+        temp45 = `DOCX_READER - the package has no main document`.
+      ENDIF.
       RAISE EXCEPTION TYPE zabapdoc_cx_adoc_docx_error
         EXPORTING
-          val = COND #( WHEN zabapdoc_cl_adoc_docx_tpl=>is_strict( result->mo_pkg ) = abap_true
-                        THEN `DOCX_READER - a Strict Open XML document: save it as a Word document (*.docx)`
-                        ELSE `DOCX_READER - the package has no main document` ).
+          val = temp45.
     ENDIF.
     result->mv_xml = result->mo_pkg->get_text( result->mv_main ).
     result->mt_node = zabapdoc_cl_adoc_docx_pkg=>xml_nodes( result->mv_xml ).
@@ -253,12 +260,26 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
 
   METHOD paragraphs.
 
-    DATA(lt_style) = styles( ).
-    LOOP AT children( body( ) ) INTO DATA(lv_node).
-      IF mt_node[ lv_node ]-name = |{ mv_w }p|.
-        INSERT VALUE #( text  = paragraph_text( lv_node )
-                        style = paragraph_style( node   = lv_node
-                                                 styles = lt_style ) ) INTO TABLE result.
+    DATA lt_style TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_style.
+    DATA temp46 TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_index.
+    DATA lv_node LIKE LINE OF temp46.
+      FIELD-SYMBOLS <temp47> LIKE LINE OF mt_node.
+      DATA temp48 LIKE sy-tabix.
+        DATA temp49 TYPE zabapdoc_cl_adoc_docx_reader=>ty_s_paragraph.
+    lt_style = styles( ).
+    temp46 = children( body( ) ).
+    LOOP AT temp46 INTO lv_node.
+      temp48 = sy-tabix.
+      READ TABLE mt_node INDEX lv_node ASSIGNING <temp47>.
+      sy-tabix = temp48.
+      IF sy-subrc <> 0.
+        ASSERT 1 = 0.
+      ENDIF.
+      IF <temp47>-name = |{ mv_w }p|.
+        CLEAR temp49.
+        temp49-text = paragraph_text( lv_node ).
+        temp49-style = paragraph_style( node = lv_node styles = lt_style ).
+        INSERT temp49 INTO TABLE result.
       ENDIF.
     ENDLOOP.
 
@@ -266,7 +287,10 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
 
   METHOD text.
 
-    LOOP AT paragraphs( ) INTO DATA(ls_paragraph).
+    DATA temp50 TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_paragraph.
+    DATA ls_paragraph LIKE LINE OF temp50.
+    temp50 = paragraphs( ).
+    LOOP AT temp50 INTO ls_paragraph.
       IF sy-tabix > 1.
         result = result && |\n|.
       ENDIF.
@@ -281,24 +305,72 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
     DATA lt_row   TYPE ty_t_row.
     DATA lv_text  TYPE string.
 
-    LOOP AT children( body( ) ) INTO DATA(lv_table).
-      IF mt_node[ lv_table ]-name <> |{ mv_w }tbl|.
+    DATA temp51 TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_index.
+    DATA lv_table LIKE LINE OF temp51.
+      FIELD-SYMBOLS <temp52> LIKE LINE OF mt_node.
+      DATA temp53 LIKE sy-tabix.
+      DATA temp54 TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_index.
+      DATA lv_row LIKE LINE OF temp54.
+        FIELD-SYMBOLS <temp55> LIKE LINE OF mt_node.
+        DATA temp56 LIKE sy-tabix.
+        DATA temp57 TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_index.
+        DATA lv_cell LIKE LINE OF temp57.
+          FIELD-SYMBOLS <temp58> LIKE LINE OF mt_node.
+          DATA temp59 LIKE sy-tabix.
+          DATA lv_first LIKE abap_true.
+          DATA temp60 TYPE zabapdoc_cl_adoc_docx_reader=>ty_t_index.
+          DATA lv_paragraph LIKE LINE OF temp60.
+            FIELD-SYMBOLS <temp61> LIKE LINE OF mt_node.
+            DATA temp62 LIKE sy-tabix.
+          DATA lv_properties TYPE i.
+          DATA lv_merge TYPE i.
+          DATA lv_span TYPE string.
+    temp51 = children( body( ) ).
+    LOOP AT temp51 INTO lv_table.
+      temp53 = sy-tabix.
+      READ TABLE mt_node INDEX lv_table ASSIGNING <temp52>.
+      sy-tabix = temp53.
+      IF sy-subrc <> 0.
+        ASSERT 1 = 0.
+      ENDIF.
+      IF <temp52>-name <> |{ mv_w }tbl|.
         CONTINUE.
       ENDIF.
       CLEAR lt_table.
-      LOOP AT children( lv_table ) INTO DATA(lv_row).
-        IF mt_node[ lv_row ]-name <> |{ mv_w }tr|.
+      temp54 = children( lv_table ).
+      LOOP AT temp54 INTO lv_row.
+        temp56 = sy-tabix.
+        READ TABLE mt_node INDEX lv_row ASSIGNING <temp55>.
+        sy-tabix = temp56.
+        IF sy-subrc <> 0.
+          ASSERT 1 = 0.
+        ENDIF.
+        IF <temp55>-name <> |{ mv_w }tr|.
           CONTINUE.
         ENDIF.
         CLEAR lt_row.
-        LOOP AT children( lv_row ) INTO DATA(lv_cell).
-          IF mt_node[ lv_cell ]-name <> |{ mv_w }tc|.
+        temp57 = children( lv_row ).
+        LOOP AT temp57 INTO lv_cell.
+          temp59 = sy-tabix.
+          READ TABLE mt_node INDEX lv_cell ASSIGNING <temp58>.
+          sy-tabix = temp59.
+          IF sy-subrc <> 0.
+            ASSERT 1 = 0.
+          ENDIF.
+          IF <temp58>-name <> |{ mv_w }tc|.
             CONTINUE.
           ENDIF.
           CLEAR lv_text.
-          DATA(lv_first) = abap_true.
-          LOOP AT children( lv_cell ) INTO DATA(lv_paragraph).
-            IF mt_node[ lv_paragraph ]-name <> |{ mv_w }p|.
+          lv_first = abap_true.
+          temp60 = children( lv_cell ).
+          LOOP AT temp60 INTO lv_paragraph.
+            temp62 = sy-tabix.
+            READ TABLE mt_node INDEX lv_paragraph ASSIGNING <temp61>.
+            sy-tabix = temp62.
+            IF sy-subrc <> 0.
+              ASSERT 1 = 0.
+            ENDIF.
+            IF <temp61>-name <> |{ mv_w }p|.
               CONTINUE.
             ENDIF.
             IF lv_first = abap_false.
@@ -307,10 +379,10 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
             lv_first = abap_false.
             lv_text = lv_text && paragraph_text( lv_paragraph ).
           ENDLOOP.
-          DATA(lv_properties) = child( node = lv_cell
+          lv_properties = child( node = lv_cell
                                        name = `tcPr` ).
           " the continuation of a merge down the rows: no text of its own
-          DATA(lv_merge) = child( node = lv_properties
+          lv_merge = child( node = lv_properties
                                   name = `vMerge` ).
           IF lv_merge <> 0 AND attr( node = lv_merge
                                      name = `val` ) <> `restart`.
@@ -318,7 +390,7 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
           ENDIF.
           INSERT lv_text INTO TABLE lt_row.
           " a merge across columns: an empty cell for every further column
-          DATA(lv_span) = attr( node = child( node = lv_properties
+          lv_span = attr( node = child( node = lv_properties
                                               name = `gridSpan` )
                                 name = `val` ).
           IF lv_span CO `0123456789` AND strlen( lv_span ) BETWEEN 1 AND 3.
@@ -342,55 +414,97 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
         kind TYPE string,
       END OF ty_s_open.
 
-    DATA lt_open  TYPE STANDARD TABLE OF ty_s_open WITH EMPTY KEY.
+    DATA lt_open  TYPE STANDARD TABLE OF ty_s_open WITH DEFAULT KEY.
     DATA lv_table TYPE string.
     DATA lv_kind  TYPE string.
     DATA lv_name  TYPE string.
     DATA lv_fmt   TYPE string.
 
     " the main document and the parts of its text, as fill( ) takes them
-    DATA(lt_part) = VALUE string_table( ( mv_main ) ).
-    LOOP AT mo_pkg->rels( mv_main ) INTO DATA(ls_rel)
+    DATA temp63 TYPE string_table.
+    DATA lt_part LIKE temp63.
+    DATA temp65 TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_rel.
+    DATA ls_rel LIKE LINE OF temp65.
+      DATA temp66 LIKE sy-subrc.
+    DATA lv_part LIKE LINE OF lt_part.
+      DATA lv_xml TYPE string.
+      DATA lv_w TYPE string.
+      DATA temp67 TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_node.
+      DATA ls_node LIKE LINE OF temp67.
+        DATA temp68 TYPE string_table.
+        DATA lt_found LIKE temp68.
+        DATA lv_image LIKE abap_false.
+          DATA lv_from TYPE zabapdoc_cl_adoc_docx_pkg=>ty_s_node-offset.
+          DATA lv_text TYPE string.
+          DATA lv_at TYPE i.
+            DATA lv_open TYPE i.
+            DATA lv_close TYPE i.
+            DATA lv_candidate TYPE string.
+          DATA lv_descr TYPE string.
+        DATA lv_placeholder LIKE LINE OF lt_found.
+          DATA lv_inner TYPE string.
+          DATA lv_mark TYPE string.
+          DATA lv_index TYPE i.
+            FIELD-SYMBOLS <temp69> LIKE LINE OF lt_open.
+            DATA temp70 LIKE sy-tabix.
+              FIELD-SYMBOLS <temp71> LIKE LINE OF lt_open.
+              DATA temp72 LIKE sy-tabix.
+                FIELD-SYMBOLS <temp73> LIKE LINE OF lt_open.
+                DATA temp74 LIKE sy-tabix.
+              DATA temp75 TYPE string.
+          DATA temp76 TYPE ty_s_placeholder.
+          DATA ls_placeholder LIKE temp76.
+          DATA temp77 LIKE sy-subrc.
+            DATA temp78 TYPE ty_s_open.
+    CLEAR temp63.
+    INSERT mv_main INTO TABLE temp63.
+    lt_part = temp63.
+    temp65 = mo_pkg->rels( mv_main ).
+    LOOP AT temp65 INTO ls_rel
          WHERE external = abap_false
            AND ( type = zabapdoc_cl_adoc_docx_tpl=>cs_rel-header OR type = zabapdoc_cl_adoc_docx_tpl=>cs_rel-footer
               OR type = zabapdoc_cl_adoc_docx_tpl=>cs_rel-footnotes OR type = zabapdoc_cl_adoc_docx_tpl=>cs_rel-endnotes ).
-      IF mo_pkg->has( ls_rel-part ) = abap_true AND NOT line_exists( lt_part[ table_line = ls_rel-part ] ).
+      READ TABLE lt_part WITH KEY table_line = ls_rel-part TRANSPORTING NO FIELDS.
+      temp66 = sy-subrc.
+      IF mo_pkg->has( ls_rel-part ) = abap_true AND NOT temp66 = 0.
         INSERT ls_rel-part INTO TABLE lt_part.
       ENDIF.
     ENDLOOP.
 
-    LOOP AT lt_part INTO DATA(lv_part).
+    LOOP AT lt_part INTO lv_part.
       CLEAR lt_open.
-      DATA(lv_xml) = zabapdoc_cl_adoc_docx_tpl=>join( mo_pkg->get_text( lv_part ) ).
-      DATA(lv_w) = zabapdoc_cl_adoc_docx_pkg=>xml_prefix( xml       = lv_xml
+      lv_xml = zabapdoc_cl_adoc_docx_tpl=>join( mo_pkg->get_text( lv_part ) ).
+      lv_w = zabapdoc_cl_adoc_docx_pkg=>xml_prefix( xml       = lv_xml
                                                           namespace = zabapdoc_cl_adoc_docx_tpl=>ns_main
                                                           fallback  = `w:` ).
-      LOOP AT zabapdoc_cl_adoc_docx_pkg=>xml_nodes( lv_xml ) INTO DATA(ls_node)
+      temp67 = zabapdoc_cl_adoc_docx_pkg=>xml_nodes( lv_xml ).
+      LOOP AT temp67 INTO ls_node
            WHERE kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open OR kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-empty.
-        DATA(lt_found) = VALUE string_table( ).
-        DATA(lv_image) = abap_false.
+        CLEAR temp68.
+        lt_found = temp68.
+        lv_image = abap_false.
         IF ls_node-name = |{ lv_w }t| AND ls_node-match > 0.
-          DATA(lv_from) = ls_node-offset + ls_node-length.
-          DATA(lv_text) = substring( val = lv_xml
+          lv_from = ls_node-offset + ls_node-length.
+          lv_text = substring( val = lv_xml
                                      off = lv_from
                                      len = find( val = lv_xml
                                                  sub = |</{ lv_w }t>|
                                                  off = lv_from ) - lv_from ).
-          DATA(lv_at) = 0.
+          lv_at = 0.
           DO.
-            DATA(lv_open) = find( val = lv_text
+            lv_open = find( val = lv_text
                                   sub = `{`
                                   off = lv_at ).
             IF lv_open < 0.
               EXIT.
             ENDIF.
-            DATA(lv_close) = find( val = lv_text
+            lv_close = find( val = lv_text
                                    sub = `}`
                                    off = lv_open ).
             IF lv_close < 0.
               EXIT.
             ENDIF.
-            DATA(lv_candidate) = substring( val = lv_text
+            lv_candidate = substring( val = lv_text
                                             off = lv_open
                                             len = lv_close - lv_open + 1 ).
             IF zabapdoc_cl_adoc_docx_tpl=>is_placeholder( lv_candidate ) = abap_true.
@@ -401,7 +515,7 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
             ENDIF.
           ENDDO.
         ELSEIF ls_node-name = `docPr` OR ls_node-name CP `*:docPr`.
-          DATA(lv_descr) = condense( zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = substring( val = lv_xml
+          lv_descr = condense( zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = substring( val = lv_xml
                                                                                             off = ls_node-offset
                                                                                             len = ls_node-length )
                                                                           name = `descr` ) ).
@@ -411,11 +525,11 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
           ENDIF.
         ENDIF.
 
-        LOOP AT lt_found INTO DATA(lv_placeholder).
-          DATA(lv_inner) = substring( val = lv_placeholder
+        LOOP AT lt_found INTO lv_placeholder.
+          lv_inner = substring( val = lv_placeholder
                                       off = 1
                                       len = strlen( lv_placeholder ) - 2 ).
-          DATA(lv_mark) = lv_inner(1).
+          lv_mark = lv_inner(1).
           IF lv_mark CA `#?!/`.
             lv_inner = substring( val = lv_inner
                                   off = 1 ).
@@ -429,10 +543,22 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
           ENDIF.
           " the table of the innermost repeat open here
           CLEAR lv_table.
-          DATA(lv_index) = lines( lt_open ).
+          lv_index = lines( lt_open ).
           WHILE lv_index > 0.
-            IF lt_open[ lv_index ]-kind = cs_placeholder-repeat.
-              lv_table = lt_open[ lv_index ]-name.
+            temp70 = sy-tabix.
+            READ TABLE lt_open INDEX lv_index ASSIGNING <temp69>.
+            sy-tabix = temp70.
+            IF sy-subrc <> 0.
+              ASSERT 1 = 0.
+            ENDIF.
+            IF <temp69>-kind = cs_placeholder-repeat.
+              temp72 = sy-tabix.
+              READ TABLE lt_open INDEX lv_index ASSIGNING <temp71>.
+              sy-tabix = temp72.
+              IF sy-subrc <> 0.
+                ASSERT 1 = 0.
+              ENDIF.
+              lv_table = <temp71>-name.
               EXIT.
             ENDIF.
             lv_index = lv_index - 1.
@@ -443,7 +569,13 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
               " the end of the innermost open block of that name
               lv_index = lines( lt_open ).
               WHILE lv_index > 0.
-                IF to_upper( lt_open[ lv_index ]-name ) = to_upper( lv_name ).
+                temp74 = sy-tabix.
+                READ TABLE lt_open INDEX lv_index ASSIGNING <temp73>.
+                sy-tabix = temp74.
+                IF sy-subrc <> 0.
+                  ASSERT 1 = 0.
+                ENDIF.
+                IF to_upper( <temp73>-name ) = to_upper( lv_name ).
                   DELETE lt_open FROM lv_index TO lines( lt_open ).
                   EXIT.
                 ENDIF.
@@ -455,21 +587,29 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
             WHEN `?` OR `!`.
               lv_kind = cs_placeholder-condition.
             WHEN OTHERS.
-              lv_kind = COND #( WHEN lv_image = abap_true THEN cs_placeholder-image ELSE cs_placeholder-value ).
+              IF lv_image = abap_true.
+                temp75 = cs_placeholder-image.
+              ELSE.
+                temp75 = cs_placeholder-value.
+              ENDIF.
+              lv_kind = temp75.
           ENDCASE.
-          DATA(ls_placeholder) = VALUE ty_s_placeholder( name   = lv_name
-                                                         format = lv_fmt
-                                                         kind   = lv_kind
-                                                         table  = lv_table ).
-          IF NOT line_exists( result[ name   = ls_placeholder-name
-                                      format = ls_placeholder-format
-                                      kind   = ls_placeholder-kind
-                                      table  = ls_placeholder-table ] ).
+          CLEAR temp76.
+          temp76-name = lv_name.
+          temp76-format = lv_fmt.
+          temp76-kind = lv_kind.
+          temp76-table = lv_table.
+          ls_placeholder = temp76.
+          READ TABLE result WITH KEY name = ls_placeholder-name format = ls_placeholder-format kind = ls_placeholder-kind table = ls_placeholder-table TRANSPORTING NO FIELDS.
+          temp77 = sy-subrc.
+          IF NOT temp77 = 0.
             INSERT ls_placeholder INTO TABLE result.
           ENDIF.
           IF lv_mark = `#` OR lv_mark = `?` OR lv_mark = `!`.
-            INSERT VALUE #( name = lv_name
-                            kind = lv_kind ) INTO TABLE lt_open.
+            CLEAR temp78.
+            temp78-name = lv_name.
+            temp78-kind = lv_kind.
+            INSERT temp78 INTO TABLE lt_open.
           ENDIF.
         ENDLOOP.
       ENDLOOP.
@@ -479,7 +619,10 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
 
   METHOD core_part.
 
-    LOOP AT pkg->rels( ) INTO DATA(ls_rel) WHERE type = cs_core-relationship AND external = abap_false.
+    DATA temp79 TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_rel.
+    DATA ls_rel LIKE LINE OF temp79.
+    temp79 = pkg->rels( ).
+    LOOP AT temp79 INTO ls_rel WHERE type = cs_core-relationship AND external = abap_false.
       IF pkg->has( ls_rel-part ) = abap_true.
         result = ls_rel-part.
         RETURN.
@@ -492,24 +635,39 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
 
     DATA lv_stamp TYPE timestampl.
 
-    DATA(lv_part) = core_part( mo_pkg ).
+    DATA lv_part TYPE string.
+    DATA lv_xml TYPE string.
+    DATA lt_node TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_node.
+    DATA ls_node LIKE LINE OF lt_node.
+      DATA lv_local LIKE ls_node-name.
+      DATA lv_from TYPE zabapdoc_cl_adoc_docx_pkg=>ty_s_node-offset.
+      DATA lv_text TYPE string.
+      FIELD-SYMBOLS <temp16> LIKE LINE OF lt_node.
+      DATA temp17 LIKE sy-tabix.
+    lv_part = core_part( mo_pkg ).
     IF lv_part IS INITIAL.
       RETURN.
     ENDIF.
-    DATA(lv_xml) = mo_pkg->get_text( lv_part ).
-    DATA(lt_node) = zabapdoc_cl_adoc_docx_pkg=>xml_nodes( lv_xml ).
-    LOOP AT lt_node INTO DATA(ls_node) WHERE kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open AND match > 0.
+    lv_xml = mo_pkg->get_text( lv_part ).
+    lt_node = zabapdoc_cl_adoc_docx_pkg=>xml_nodes( lv_xml ).
+    LOOP AT lt_node INTO ls_node WHERE kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open AND match > 0.
       " the local name: the prefixes are those the part binds
-      DATA(lv_local) = ls_node-name.
+      lv_local = ls_node-name.
       IF lv_local CA `:`.
         lv_local = substring_after( val = lv_local
                                     sub = `:` ).
       ENDIF.
-      DATA(lv_from) = ls_node-offset + ls_node-length.
-      DATA(lv_text) = zabapdoc_cl_adoc_docx_context=>c_unescape_xml(
+      lv_from = ls_node-offset + ls_node-length.
+      temp17 = sy-tabix.
+      READ TABLE lt_node INDEX ls_node-match ASSIGNING <temp16>.
+      sy-tabix = temp17.
+      IF sy-subrc <> 0.
+        ASSERT 1 = 0.
+      ENDIF.
+      lv_text = zabapdoc_cl_adoc_docx_context=>c_unescape_xml(
                           substring( val = lv_xml
                                      off = lv_from
-                                     len = lt_node[ ls_node-match ]-offset - lv_from ) ).
+                                     len = <temp16>-offset - lv_from ) ).
       CASE lv_local.
         WHEN `title`.
           result-title = lv_text.
@@ -544,57 +702,133 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
 
   METHOD children.
 
-    IF node = 0 OR mt_node[ node ]-match = 0.
+    FIELD-SYMBOLS <temp80> LIKE LINE OF mt_node.
+    DATA temp81 LIKE sy-tabix.
+    DATA lv_end TYPE zabapdoc_cl_adoc_docx_pkg=>ty_s_node-match.
+    FIELD-SYMBOLS <temp18> LIKE LINE OF mt_node.
+    DATA temp19 LIKE sy-tabix.
+    DATA lv_index TYPE i.
+      DATA ls_child LIKE LINE OF mt_node.
+      FIELD-SYMBOLS <temp20> LIKE LINE OF mt_node.
+      DATA temp21 LIKE sy-tabix.
+          DATA lv_content TYPE i.
+      DATA temp82 TYPE i.
+    IF NOT ( node = 0 ).
+      temp81 = sy-tabix.
+      READ TABLE mt_node INDEX node ASSIGNING <temp80>.
+      sy-tabix = temp81.
+      IF sy-subrc <> 0.
+        ASSERT 1 = 0.
+      ENDIF.
+    ENDIF.
+    IF node = 0 OR <temp80>-match = 0.
       RETURN.
     ENDIF.
-    DATA(lv_end) = mt_node[ node ]-match.
-    DATA(lv_index) = node + 1.
+    temp19 = sy-tabix.
+    READ TABLE mt_node INDEX node ASSIGNING <temp18>.
+    sy-tabix = temp19.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    lv_end = <temp18>-match.
+    lv_index = node + 1.
     WHILE lv_index < lv_end.
-      DATA(ls_child) = mt_node[ lv_index ].
+      temp21 = sy-tabix.
+      READ TABLE mt_node INDEX lv_index ASSIGNING <temp20>.
+      sy-tabix = temp21.
+      IF sy-subrc <> 0.
+        ASSERT 1 = 0.
+      ENDIF.
+      ls_child = <temp20>.
       IF ls_child-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open OR ls_child-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-empty.
         IF ls_child-name = |{ mv_w }sdt|.
           " a content control: what stands in its content
-          DATA(lv_content) = child( node = lv_index
+          lv_content = child( node = lv_index
                                     name = `sdtContent` ).
           INSERT LINES OF children( lv_content ) INTO TABLE result.
         ELSE.
           INSERT lv_index INTO TABLE result.
         ENDIF.
       ENDIF.
-      lv_index = COND #( WHEN ls_child-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open AND ls_child-match > 0
-                         THEN ls_child-match + 1
-                         ELSE lv_index + 1 ).
+      IF ls_child-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open AND ls_child-match > 0.
+        temp82 = ls_child-match + 1.
+      ELSE.
+        temp82 = lv_index + 1.
+      ENDIF.
+      lv_index = temp82.
     ENDWHILE.
 
   ENDMETHOD.
 
   METHOD child.
 
-    IF node = 0 OR mt_node[ node ]-match = 0.
+    FIELD-SYMBOLS <temp83> LIKE LINE OF mt_node.
+    DATA temp84 LIKE sy-tabix.
+    DATA lv_end TYPE zabapdoc_cl_adoc_docx_pkg=>ty_s_node-match.
+    FIELD-SYMBOLS <temp22> LIKE LINE OF mt_node.
+    DATA temp23 LIKE sy-tabix.
+    DATA lv_index TYPE i.
+      DATA ls_child LIKE LINE OF mt_node.
+      FIELD-SYMBOLS <temp24> LIKE LINE OF mt_node.
+      DATA temp25 LIKE sy-tabix.
+      DATA temp85 TYPE i.
+    IF NOT ( node = 0 ).
+      temp84 = sy-tabix.
+      READ TABLE mt_node INDEX node ASSIGNING <temp83>.
+      sy-tabix = temp84.
+      IF sy-subrc <> 0.
+        ASSERT 1 = 0.
+      ENDIF.
+    ENDIF.
+    IF node = 0 OR <temp83>-match = 0.
       RETURN.
     ENDIF.
-    DATA(lv_end) = mt_node[ node ]-match.
-    DATA(lv_index) = node + 1.
+    temp23 = sy-tabix.
+    READ TABLE mt_node INDEX node ASSIGNING <temp22>.
+    sy-tabix = temp23.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    lv_end = <temp22>-match.
+    lv_index = node + 1.
     WHILE lv_index < lv_end.
-      DATA(ls_child) = mt_node[ lv_index ].
+      temp25 = sy-tabix.
+      READ TABLE mt_node INDEX lv_index ASSIGNING <temp24>.
+      sy-tabix = temp25.
+      IF sy-subrc <> 0.
+        ASSERT 1 = 0.
+      ENDIF.
+      ls_child = <temp24>.
       IF ls_child-name = |{ mv_w }{ name }|
           AND ( ls_child-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open OR ls_child-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-empty ).
         result = lv_index.
         RETURN.
       ENDIF.
-      lv_index = COND #( WHEN ls_child-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open AND ls_child-match > 0
-                         THEN ls_child-match + 1
-                         ELSE lv_index + 1 ).
+      IF ls_child-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open AND ls_child-match > 0.
+        temp85 = ls_child-match + 1.
+      ELSE.
+        temp85 = lv_index + 1.
+      ENDIF.
+      lv_index = temp85.
     ENDWHILE.
 
   ENDMETHOD.
 
   METHOD attr.
+    DATA ls_node LIKE LINE OF mt_node.
+    FIELD-SYMBOLS <temp26> LIKE LINE OF mt_node.
+    DATA temp27 LIKE sy-tabix.
 
     IF node = 0.
       RETURN.
     ENDIF.
-    DATA(ls_node) = mt_node[ node ].
+    temp27 = sy-tabix.
+    READ TABLE mt_node INDEX node ASSIGNING <temp26>.
+    sy-tabix = temp27.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    ls_node = <temp26>.
     result = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = substring( val = mv_xml
                                                                     off = ls_node-offset
                                                                     len = ls_node-length )
@@ -604,14 +838,37 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
 
   METHOD paragraph_text.
 
-    DATA(ls_p) = mt_node[ node ].
+    DATA ls_p LIKE LINE OF mt_node.
+    FIELD-SYMBOLS <temp28> LIKE LINE OF mt_node.
+    DATA temp29 LIKE sy-tabix.
+    DATA lv_index TYPE i.
+      DATA ls_node LIKE LINE OF mt_node.
+      FIELD-SYMBOLS <temp30> LIKE LINE OF mt_node.
+      DATA temp31 LIKE sy-tabix.
+      DATA lv_next TYPE i.
+          DATA lv_from TYPE zabapdoc_cl_adoc_docx_pkg=>ty_s_node-offset.
+          FIELD-SYMBOLS <temp86> LIKE LINE OF mt_node.
+          DATA temp87 LIKE sy-tabix.
+    temp29 = sy-tabix.
+    READ TABLE mt_node INDEX node ASSIGNING <temp28>.
+    sy-tabix = temp29.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    ls_p = <temp28>.
     IF ls_p-match = 0.
       RETURN.
     ENDIF.
-    DATA(lv_index) = node + 1.
+    lv_index = node + 1.
     WHILE lv_index < ls_p-match.
-      DATA(ls_node) = mt_node[ lv_index ].
-      DATA(lv_next) = lv_index + 1.
+      temp31 = sy-tabix.
+      READ TABLE mt_node INDEX lv_index ASSIGNING <temp30>.
+      sy-tabix = temp31.
+      IF sy-subrc <> 0.
+        ASSERT 1 = 0.
+      ENDIF.
+      ls_node = <temp30>.
+      lv_next = lv_index + 1.
       IF ls_node-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open OR ls_node-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-empty.
         IF ls_node-name = |{ mv_w }txbxContent| OR ls_node-name = |{ mv_w }p| OR ls_node-name = |{ mv_w }pPr|
             OR ls_node-name = |{ mv_w }del| OR ls_node-name = |{ mv_w }moveFrom|.
@@ -624,11 +881,17 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
             lv_next = ls_node-match + 1.
           ENDIF.
         ELSEIF ls_node-name = |{ mv_w }t| AND ls_node-kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open AND ls_node-match > 0.
-          DATA(lv_from) = ls_node-offset + ls_node-length.
+          lv_from = ls_node-offset + ls_node-length.
+          temp87 = sy-tabix.
+          READ TABLE mt_node INDEX ls_node-match ASSIGNING <temp86>.
+          sy-tabix = temp87.
+          IF sy-subrc <> 0.
+            ASSERT 1 = 0.
+          ENDIF.
           result = result && zabapdoc_cl_adoc_docx_context=>c_unescape_xml(
                                  substring( val = mv_xml
                                             off = lv_from
-                                            len = mt_node[ ls_node-match ]-offset - lv_from ) ).
+                                            len = <temp86>-offset - lv_from ) ).
           lv_next = ls_node-match + 1.
         ELSEIF ls_node-name = |{ mv_w }tab|.
           result = result && |\t|.
@@ -645,11 +908,13 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
 
   METHOD paragraph_style.
 
-    DATA(lv_id) = attr( node = child( node = child( node = node
+    DATA lv_id TYPE string.
+    DATA ls_style LIKE LINE OF styles.
+    lv_id = attr( node = child( node = child( node = node
                                                     name = `pPr` )
                                       name = `pStyle` )
                         name = `val` ).
-    LOOP AT styles INTO DATA(ls_style) WHERE id = lv_id.
+    LOOP AT styles INTO ls_style WHERE id = lv_id.
       result = ls_style-name.
       RETURN.
     ENDLOOP.
@@ -662,7 +927,21 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
 
     DATA lv_part TYPE string.
 
-    LOOP AT mo_pkg->rels( mv_main ) INTO DATA(ls_rel) WHERE type = rel_styles AND external = abap_false.
+    DATA temp88 TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_rel.
+    DATA ls_rel LIKE LINE OF temp88.
+    DATA lv_xml TYPE string.
+    DATA lv_w TYPE string.
+    DATA lt_node TYPE zabapdoc_cl_adoc_docx_pkg=>ty_t_node.
+    DATA ls_node LIKE LINE OF lt_node.
+      DATA lv_style LIKE sy-tabix.
+      DATA lv_tag TYPE string.
+      DATA temp89 TYPE ty_s_style.
+      DATA ls_style LIKE temp89.
+      DATA ls_name LIKE LINE OF lt_node.
+      DATA lv_default TYPE string.
+        DATA temp90 TYPE zabapdoc_cl_adoc_docx_reader=>ty_s_style.
+    temp88 = mo_pkg->rels( mv_main ).
+    LOOP AT temp88 INTO ls_rel WHERE type = rel_styles AND external = abap_false.
       lv_part = ls_rel-part.
       EXIT.
     ENDLOOP.
@@ -670,23 +949,24 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
       RETURN.
     ENDIF.
 
-    DATA(lv_xml) = mo_pkg->get_text( lv_part ).
-    DATA(lv_w) = zabapdoc_cl_adoc_docx_pkg=>xml_prefix( xml       = lv_xml
+    lv_xml = mo_pkg->get_text( lv_part ).
+    lv_w = zabapdoc_cl_adoc_docx_pkg=>xml_prefix( xml       = lv_xml
                                                         namespace = zabapdoc_cl_adoc_docx_tpl=>ns_main
                                                         fallback  = `w:` ).
-    DATA(lt_node) = zabapdoc_cl_adoc_docx_pkg=>xml_nodes( lv_xml ).
-    LOOP AT lt_node INTO DATA(ls_node) WHERE name = |{ lv_w }style| AND kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open.
-      DATA(lv_style) = sy-tabix.
-      DATA(lv_tag) = substring( val = lv_xml
+    lt_node = zabapdoc_cl_adoc_docx_pkg=>xml_nodes( lv_xml ).
+    LOOP AT lt_node INTO ls_node WHERE name = |{ lv_w }style| AND kind = zabapdoc_cl_adoc_docx_pkg=>cs_kind-open.
+      lv_style = sy-tabix.
+      lv_tag = substring( val = lv_xml
                                 off = ls_node-offset
                                 len = ls_node-length ).
       IF zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = lv_tag
                                               name = |{ lv_w }type| ) <> `paragraph`.
         CONTINUE.
       ENDIF.
-      DATA(ls_style) = VALUE ty_s_style( id = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = lv_tag
-                                                                                   name = |{ lv_w }styleId| ) ).
-      LOOP AT lt_node INTO DATA(ls_name) FROM lv_style + 1 TO ls_node-match
+      CLEAR temp89.
+      temp89-id = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag = lv_tag name = |{ lv_w }styleId| ).
+      ls_style = temp89.
+      LOOP AT lt_node INTO ls_name FROM lv_style + 1 TO ls_node-match
            WHERE name = |{ lv_w }name| AND parent = lv_style.
         ls_style-name = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = substring( val = lv_xml
                                                                                off = ls_name-offset
@@ -699,11 +979,13 @@ CLASS zabapdoc_cl_adoc_docx_reader IMPLEMENTATION.
       ENDIF.
       INSERT ls_style INTO TABLE result.
       " the default paragraph style is the style of a paragraph without w:pStyle
-      DATA(lv_default) = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = lv_tag
+      lv_default = zabapdoc_cl_adoc_docx_pkg=>xml_attr( tag  = lv_tag
                                                               name = |{ lv_w }default| ).
       IF lv_default = `1` OR lv_default = `true` OR lv_default = `on`.
-        INSERT VALUE #( id   = ``
-                        name = ls_style-name ) INTO TABLE result.
+        CLEAR temp90.
+        temp90-id = ``.
+        temp90-name = ls_style-name.
+        INSERT temp90 INTO TABLE result.
       ENDIF.
     ENDLOOP.
 
