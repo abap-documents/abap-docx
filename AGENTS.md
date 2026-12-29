@@ -214,8 +214,8 @@ Choices TODO.md left open, and what was taken.
   into a paragraph of its own. PNG and JPEG are told by their first bytes; their size in
   pixels is read from the header chunk of a PNG and from the start of frame of a JPEG.
   Width and height are millimetres (`ty_mm`), written as EMU (36000 a millimetre); without
-  either the image has its pixels at 96 dpi (9525 EMU a pixel), with one of them the other
-  keeps the proportion. The image goes to `word/media/image<n>.png` (or `.jpeg`) with the
+  either the image has its pixels at 96 dpi (9525 EMU a pixel), scaled down to the 160 x 247 mm
+  between the margins when it is larger, with one of them the other keeps the proportion. The image goes to `word/media/image<n>.png` (or `.jpeg`) with the
   relationship `rIdImage<n>` and `wp:docPr id` n; the content types come as Defaults of the
   extensions. Other bytes raise.
 - **Lists (6.4)**: `list( t_text numbered )` writes a paragraph per text with the style
@@ -308,7 +308,10 @@ Choices TODO.md left open, and what was taken.
   `missing( )`. The image goes into `media/image_filled<n>.png` (or `.jpeg`) beside the part
   being filled, with a relationship of the type `image` of that part; every `r:embed` of
   the drawing points to it, `wp:extent` and the rest of the drawing stay as they are, and
-  `descr` is emptied. An initial value removes the `w:drawing`, and its run when the run
+  `descr` is emptied, also that of `pic:cNvPr`. What the `a:blip` says about the old image goes:
+  its extensions (the SVG Word shows in place of the PNG, the original of an artistic effect)
+  and a link to a file (`r:link`). A drawing without a picture (a chart, a shape) takes no
+  image and is listed. An initial value removes the `w:drawing`, and its run when the run
   held nothing else. The image of the template and its relationship stay. VML pictures
   (`v:imagedata`) are not filled.
 - **Images in a repeat (4.2)**: no code of its own - the pictures of a block are filled
@@ -323,6 +326,8 @@ Choices TODO.md left open, and what was taken.
   first one keeps its id and name, so a template that is not repeated stays as it is.
   A bookmark that starts in a repeat and ends behind it - or the other way round - has one half
   in every copy: the first copy keeps it, the others lose it (`pair_bookmarks( )`).
+  A half that would go alone - its other half stands outside of what a block removes - stays
+  where the block was (`left_over( )`), so a removed block opens or closes no bookmark.
   `w14:paraId` and the ids of VML shapes are not renumbered - the schemas and the checks
   of 2.2 do not ask for it, and nothing showed that a reader does.
 - **Conditions (3.7)**: `{?NAME}` keeps its content when the value of `NAME` is not
@@ -344,12 +349,13 @@ Choices TODO.md left open, and what was taken.
   siblings), both in one table row (even in two paragraphs of one cell: the row is repeated,
   the text of the markers goes and their paragraphs stay - so a table of one column repeats
   its row), both in two paragraphs of one parent (what stands between them is repeated, the
-  two paragraphs go). Inside, a name is looked up in the row first, then in the data around
+  two paragraphs go; a section break in one of them stays as a paragraph of its own), both in
+  two rows of one table (the rows from the one to the other are repeated). Inside, a name is looked up in the row first, then in the data around
   it. A start marker without an end, without a table of its name, or where no shape fits
   stays as it is and is listed by `missing( )` with its end. After filling, a table without a
   row goes (one in a content control counts), and a cell whose content does not end with a
   paragraph (the end of a bookmark behind it is no content) - or a header, footer, note or
-  text box without one - gets an empty paragraph (`tidy`). The blocks of a part are expanded
+  text box, or a content control beside paragraphs, without one - gets an empty paragraph (`tidy`). The blocks of a part are expanded
   in place from the front, each within the paragraph, the row or the paragraphs of its markers
   (`block_ranges( )`; blocks that share a row are one range), so that a part with many blocks is
   not read again for each; what a block became is filled already and is left out when the
@@ -380,13 +386,19 @@ Choices TODO.md left open, and what was taken.
   are in these parts. A name is looked up as abap-pdf's forms look it up: upper case,
   split at `-` into the components of components; an object gives its public instance
   attributes, not its private ones and no constant. A structure, a table or a reference is
-  no value and leaves the placeholder. The value is `|{ value }|`, escaped with
+  no value and leaves the placeholder; `TABLE_LINE` is a row that is a value itself. The value is `|{ value }|`, escaped with
   `c_escape_xml`; a line break (`\n`, `\r\n` or `\r`) ends the `w:t`, a `w:br` follows and a
-  new `w:t` starts in the same run. A part in which nothing was put stays byte for byte.
+  new `w:t` starts in the same run; a tab is a `w:tab` in the same way. A content control
+  around a placeholder loses its `w:dataBinding` and `w:showingPlcHdr` (`unbind( )`), as Word
+  puts the bound value over the content when it opens the document; nothing is unbound in a part
+  in which nothing was put. The content type of a template (`.dotx`, `.dotm`) becomes that of a
+  document. A part in which nothing was put stays byte for byte.
 - **Joining the pieces (3.1)**: a run of text is a `w:r` that holds one `w:t` beside a
   `w:rPr` and a `w:lastRenderedPageBreak` at most; a run with a tab, a break, a drawing or
   a field breaks a chain, and so does any element between two runs but a proofing mark
-  (`w:proofErr`). Runs join only with siblings - not across a hyperlink or a bookmark.
+  (`w:proofErr`) and the start or end of a bookmark or of the text of a comment - Word leaves the
+  bookmark `_GoBack` where the last edit was. Such a mark between the pieces goes behind the
+  placeholder. Runs join only with siblings - not across a hyperlink.
   Only the text of the placeholder moves into the run of its start: what stands behind
   the placeholder in the last run stays there with its formatting. The text is moved as
   it is written, its references not resolved - a placeholder holds no character that

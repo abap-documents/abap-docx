@@ -26,7 +26,8 @@
 "!
 "! image( ) puts a PNG or a JPEG into a paragraph of its own, in the size
 "! given in millimetres; without a size the image has its size in pixels
-"! at 96 dpi, with one of the two the other keeps the proportion.
+"! at 96 dpi - made smaller when the page has no room for it -, with one of
+"! the two the other keeps the proportion.
 "!
 "! header( ) and footer( ) set the text of every page's header and footer;
 "! {PAGE} in it is the field of the page number, {PAGES} that of the number
@@ -506,6 +507,16 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
     ELSE.
       lv_cx = lv_pixels_x * 9525.
       lv_cy = lv_pixels_y * 9525.
+      " no larger than the page between its margins, 160 x 247 mm: what is
+      " beyond would be cut off
+      IF lv_cx > 160 * 36000.
+        lv_cx = 160 * 36000.
+        lv_cy = lv_cx * lv_pixels_y / lv_pixels_x.
+      ENDIF.
+      IF lv_cy > 247 * 36000.
+        lv_cy = 247 * 36000.
+        lv_cx = lv_cy * lv_pixels_x / lv_pixels_y.
+      ENDIF.
     ENDIF.
 
     INSERT VALUE #( content   = content
@@ -975,7 +986,12 @@ CLASS zabapdoc_cl_adoc_docx_doc IMPLEMENTATION.
 
   METHOD text_run.
 
-    result = |<w:r>{ properties }<w:t xml:space="preserve">{ zabapdoc_cl_adoc_docx_context=>c_escape_xml( text ) }</w:t></w:r>|.
+    " a tab is an element of its own; as a character it is a white space like others
+    DATA(lv_text) = replace( val  = zabapdoc_cl_adoc_docx_context=>c_escape_xml( text )
+                             sub  = `&#x9;`
+                             with = `</w:t><w:tab/><w:t xml:space="preserve">`
+                             occ  = 0 ).
+    result = |<w:r>{ properties }<w:t xml:space="preserve">{ lv_text }</w:t></w:r>|.
 
   ENDMETHOD.
 

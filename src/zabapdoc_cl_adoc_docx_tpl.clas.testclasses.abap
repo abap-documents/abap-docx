@@ -564,6 +564,10 @@ CLASS ltcl_values DEFINITION FINAL
     METHODS unknown_stays FOR TESTING.
     METHODS split_placeholder FOR TESTING.
     METHODS no_main_document FOR TESTING.
+    METHODS strict_document FOR TESTING.
+    METHODS template_becomes_document FOR TESTING.
+    METHODS tab_in_a_value FOR TESTING.
+    METHODS bound_content_control FOR TESTING.
     METHODS missing_listed FOR TESTING.
     METHODS nothing_missing FOR TESTING.
 
@@ -710,6 +714,94 @@ CLASS ltcl_values IMPLEMENTATION.
 
   ENDMETHOD.
 
+  METHOD strict_document.
+
+    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_data=>template( `<w:p/>` ) ).
+    lo_pkg->set_text( name = `_rels/.rels`
+                      text = replace( val  = lo_pkg->get_text( `_rels/.rels` )
+                                      sub  = `http://schemas.openxmlformats.org/officeDocument/2006/`
+                                      with = `http://purl.oclc.org/ooxml/officeDocument/` ) ).
+    DATA(lv_docx) = lo_pkg->render( ).
+    TRY.
+        zabapdoc_cl_adoc_docx_tpl=>fill( template = lv_docx
+                                         data     = ltcl_data=>values( ) ).
+        cl_abap_unit_assert=>fail( `no exception for a strict document` ).
+      CATCH zabapdoc_cx_adoc_docx_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
+                                             exp = `*Strict*` ).
+    ENDTRY.
+    TRY.
+        zabapdoc_cl_adoc_docx_reader=>load( lv_docx ).
+        cl_abap_unit_assert=>fail( `no exception for a strict document` ).
+      CATCH zabapdoc_cx_adoc_docx_error INTO lx.
+        cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
+                                             exp = `*Strict*` ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD template_becomes_document.
+
+    " DOTX and DOTM: the content type of the main document says template
+    DATA(lc_document) = `application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml`.
+    DATA(lo_pkg) = zabapdoc_cl_adoc_docx_pkg=>load( ltcl_data=>template( `<w:p><w:r><w:t>{NAME}</w:t></w:r></w:p>` ) ).
+    DATA(lv_types) = lo_pkg->get_text( zabapdoc_cl_adoc_docx_pkg=>content_types ).
+    lo_pkg->set_text( name = zabapdoc_cl_adoc_docx_pkg=>content_types
+                      text = replace( val  = lv_types
+                                      sub  = lc_document
+                                      with = `application/vnd.openxmlformats-officedocument.wordprocessingml.template.main+xml` ) ).
+    DATA(lt_part) = zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx_tpl=>fill( template = lo_pkg->render( )
+                                                                                      data     = ltcl_data=>values( ) )->document( ) )->parts( ).
+    cl_abap_unit_assert=>assert_equals( exp = lc_document
+                                        act = lt_part[ name = `word/document.xml` ]-content_type ).
+
+    lo_pkg->set_text( name = zabapdoc_cl_adoc_docx_pkg=>content_types
+                      text = replace( val  = lv_types
+                                      sub  = lc_document
+                                      with = `application/vnd.ms-word.template.macroEnabledTemplate.main+xml` ) ).
+    lt_part = zabapdoc_cl_adoc_docx_pkg=>load( zabapdoc_cl_adoc_docx_tpl=>fill( template = lo_pkg->render( )
+                                                                                data     = ltcl_data=>values( ) )->document( ) )->parts( ).
+    cl_abap_unit_assert=>assert_equals( exp = `application/vnd.ms-word.document.macroEnabled.main+xml`
+                                        act = lt_part[ name = `word/document.xml` ]-content_type ).
+
+  ENDMETHOD.
+
+  METHOD tab_in_a_value.
+
+    DATA(ls_values) = ltcl_data=>values( ).
+    ls_values-name = |a\tb|.
+    cl_abap_unit_assert=>assert_equals(
+        exp = `<w:p><w:r><w:t xml:space="preserve">a</w:t><w:tab/><w:t xml:space="preserve">b</w:t></w:r></w:p>`
+        act = ltcl_data=>body( zabapdoc_cl_adoc_docx_tpl=>fill( template = ltcl_data=>template( `<w:p><w:r><w:t>{NAME}</w:t></w:r></w:p>` )
+                                                                data     = ls_values )->document( ) ) ).
+
+  ENDMETHOD.
+
+  METHOD bound_content_control.
+
+    " Word writes the bound value over the text when it opens the document
+    DATA(lv_binding) = `<w:dataBinding w:xpath="/a" w:storeItemID="{0}"/>`.
+    DATA(lv_other) = `<w:p><w:sdt><w:sdtPr><w:dataBinding w:xpath="/a" w:storeItemID="{0}"/></w:sdtPr>`
+                  && `<w:sdtContent><w:r><w:t>Title</w:t></w:r></w:sdtContent></w:sdt></w:p>`.
+    DATA(lv_template) = |<w:p><w:sdt><w:sdtPr><w:id w:val="1"/><w:showingPlcHdr/>{ lv_binding }<w:text/></w:sdtPr>|
+                     && `<w:sdtContent><w:r><w:t>{NAME}</w:t></w:r></w:sdtContent></w:sdt></w:p>` && lv_other.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `<w:p><w:sdt><w:sdtPr><w:id w:val="1"/><w:text/></w:sdtPr>`
+           && `<w:sdtContent><w:r><w:t xml:space="preserve">ACME GmbH</w:t></w:r></w:sdtContent></w:sdt></w:p>` && lv_other
+        act = ltcl_data=>body( zabapdoc_cl_adoc_docx_tpl=>fill( template = ltcl_data=>template( lv_template )
+                                                                data     = ltcl_data=>values( ) )->document( ) ) ).
+    " nothing filled: nothing changed
+    DATA(lv_unknown) = replace( val  = lv_template
+                                sub  = `{NAME}`
+                                with = `{UNKNOWN}` ).
+    cl_abap_unit_assert=>assert_equals( exp = lv_unknown
+                                        act = ltcl_data=>body( zabapdoc_cl_adoc_docx_tpl=>fill(
+                                                                      template = ltcl_data=>template( lv_unknown )
+                                                                      data     = ltcl_data=>values( ) )->document( ) ) ).
+
+  ENDMETHOD.
+
 ENDCLASS.
 
 
@@ -744,6 +836,10 @@ CLASS ltcl_repeat DEFINITION FINAL
     METHODS table_row FOR TESTING.
     METHODS table_row_empty FOR TESTING.
     METHODS table_row_only_row FOR TESTING.
+    METHODS table_rows_repeated FOR TESTING.
+    METHODS rows_of_values FOR TESTING.
+    METHODS section_break_kept FOR TESTING.
+    METHODS content_control_emptied FOR TESTING.
     METHODS paragraphs FOR TESTING.
     METHODS paragraphs_empty FOR TESTING.
     METHODS block_with_table FOR TESTING.
@@ -825,6 +921,82 @@ CLASS ltcl_repeat IMPLEMENTATION.
 
     cl_abap_unit_assert=>assert_equals( exp = p( `End` )
                                         act = filled( `<w:tbl><w:tblPr/>` && lv_row && `</w:tbl>` && p( `End` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD table_rows_repeated.
+
+    " two rows for each item: the markers stand in two rows of the table
+    DATA(lv_rows) = `<w:tr><w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr>` && p( `{#T_ITEMS}{MATNR}` ) && `</w:tc></w:tr>`
+                 && `<w:tr><w:tc>` && p( `{POSNR}` ) && `</w:tc><w:tc>` && p( `{MENGE}{/T_ITEMS}` ) && `</w:tc></w:tr>`.
+    DATA(lv_xml) = replace( val  = filled( `<w:tbl><w:tr><w:tc>` && p( `Item` ) && `</w:tc></w:tr>` && lv_rows && `</w:tbl>` )
+                            sub  = ` xml:space="preserve"`
+                            with = ``
+                            occ  = 0 ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `<w:tbl><w:tr><w:tc>` && p( `Item` ) && `</w:tc></w:tr>`
+           && `<w:tr><w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr>` && p( `A-100` ) && `</w:tc></w:tr>`
+           && `<w:tr><w:tc>` && p( `000010` ) && `</w:tc><w:tc>` && p( `3` ) && `</w:tc></w:tr>`
+           && `<w:tr><w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr>` && p( `B-200` ) && `</w:tc></w:tr>`
+           && `<w:tr><w:tc>` && p( `000020` ) && `</w:tc><w:tc>` && p( `7` ) && `</w:tc></w:tr></w:tbl>`
+        act = lv_xml ).
+    " a condition over two rows
+    cl_abap_unit_assert=>assert_equals(
+        exp = `<w:tbl><w:tr><w:tc>` && p( `Item` ) && `</w:tc></w:tr></w:tbl>`
+        act = filled( `<w:tbl><w:tr><w:tc>` && p( `Item` ) && `</w:tc></w:tr><w:tr><w:tc>` && p( `{?T_NONE}a` )
+                   && `</w:tc></w:tr><w:tr><w:tc>` && p( `b{/T_NONE}` ) && `</w:tc></w:tr></w:tbl>` ) ).
+
+  ENDMETHOD.
+
+  METHOD rows_of_values.
+
+    TYPES: BEGIN OF ty_s_data,
+             t_note TYPE string_table,
+             t_page TYPE STANDARD TABLE OF i WITH EMPTY KEY,
+           END OF ty_s_data.
+
+    DATA(ls_data) = VALUE ty_s_data( t_note = VALUE #( ( `one` ) ( `` ) ( `two` ) )
+                                     t_page = VALUE #( ( 3 ) ( 12 ) ) ).
+    DATA(lo_filled) = zabapdoc_cl_adoc_docx_tpl=>fill(
+        template = ltcl_data=>template( p( `{#T_NOTE}[{TABLE_LINE}{!TABLE_LINE}-{/TABLE_LINE}]{/T_NOTE}{#T_PAGE}{table_line:number} {/T_PAGE}` ) )
+        data     = ls_data ).
+
+    cl_abap_unit_assert=>assert_initial( lo_filled->missing( ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `[one][-][two]3 12 `
+                                        act = zabapdoc_cl_adoc_docx_reader=>load( lo_filled->document( ) )->text( ) ).
+
+  ENDMETHOD.
+
+  METHOD section_break_kept.
+
+    " the break stands in the paragraph of a marker: its section is no part of the block
+    DATA(lv_break) = `<w:pPr><w:jc w:val="center"/><w:sectPr w:rsidR="00A1"><w:pgSz w:w="16838" w:h="11906"/></w:sectPr></w:pPr>`.
+    DATA(lv_kept) = `<w:p><w:pPr><w:sectPr w:rsidR="00A1"><w:pgSz w:w="16838" w:h="11906"/></w:sectPr></w:pPr></w:p>`.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = p( `Items` ) && lv_kept && p( `End` )
+        act = filled( p( `Items` ) && p( `{#T_NONE}` ) && p( `{MATNR}` )
+                   && `<w:p>` && lv_break && `<w:r><w:t>{/T_NONE}</w:t></w:r></w:p>` && p( `End` ) ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = p( `Items` ) && lv_kept && p( `A` ) && p( `End` )
+        act = filled( p( `Items` ) && `<w:p>` && lv_break && `<w:r><w:t>{?NAME}</w:t></w:r></w:p>`
+                   && p( `A` ) && p( `{/NAME}` ) && p( `End` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD content_control_emptied.
+
+    " a content control beside the paragraphs holds one at least
+    cl_abap_unit_assert=>assert_equals(
+        exp = `<w:sdt><w:sdtPr/><w:sdtContent><w:p/></w:sdtContent></w:sdt>`
+        act = filled( `<w:sdt><w:sdtPr/><w:sdtContent>` && p( `{#T_NONE}` ) && p( `{MATNR}` ) && p( `{/T_NONE}` )
+                   && `</w:sdtContent></w:sdt>` ) ).
+    " one of a row and one of runs do not
+    cl_abap_unit_assert=>assert_char_np(
+        act = filled( `<w:p><w:sdt><w:sdtPr/><w:sdtContent><w:r><w:t>{?T_NONE}</w:t></w:r><w:r><w:t>{/T_NONE}</w:t></w:r>`
+                   && `</w:sdtContent></w:sdt></w:p>` )
+        exp = `*<w:p/>*` ).
 
   ENDMETHOD.
 
@@ -1314,6 +1486,7 @@ CLASS ltcl_ids DEFINITION FINAL
     METHODS name_taken FOR TESTING.
     METHODS attribute_on_a_line_of_its_own FOR TESTING.
     METHODS bookmark_across_a_repeat FOR TESTING.
+    METHODS half_of_a_bookmark_kept FOR TESTING.
 
 ENDCLASS.
 
@@ -1389,6 +1562,39 @@ CLASS ltcl_ids IMPLEMENTATION.
 
   ENDMETHOD.
 
+  METHOD half_of_a_bookmark_kept.
+
+    DATA(lv_start) = `<w:bookmarkStart w:id="3" w:name="a"/>`.
+    DATA(lv_end) = `<w:bookmarkEnd w:id="3"/>`.
+
+    " it ends in what goes, or starts there
+    cl_abap_unit_assert=>assert_equals(
+        exp = |<w:p>{ lv_start }</w:p>{ lv_end }{ ltcl_repeat=>p( `End` ) }|
+        act = ltcl_repeat=>filled( |<w:p>{ lv_start }</w:p>| && ltcl_repeat=>p( `{#T_NONE}` )
+                                && |<w:p>{ lv_end }</w:p>| && ltcl_repeat=>p( `{/T_NONE}` ) && ltcl_repeat=>p( `End` ) ) ).
+    " it starts in the paragraph of the marker, around the block
+    cl_abap_unit_assert=>assert_equals(
+        exp = lv_start && ltcl_repeat=>p( `A` ) && |<w:p>{ lv_end }</w:p>|
+        act = ltcl_repeat=>filled( |<w:p>{ lv_start }<w:r><w:t>\{?NAME\}</w:t></w:r></w:p>| && ltcl_repeat=>p( `A` )
+                                && ltcl_repeat=>p( `{/NAME}` ) && |<w:p>{ lv_end }</w:p>| ) ).
+    " from the one marker to the other
+    cl_abap_unit_assert=>assert_equals(
+        exp = lv_start && ltcl_repeat=>p( `A` ) && lv_end
+        act = ltcl_repeat=>filled( |<w:p>{ lv_start }<w:r><w:t>\{?NAME\}</w:t></w:r></w:p>| && ltcl_repeat=>p( `A` )
+                                && |<w:p><w:r><w:t>\{/NAME\}</w:t></w:r>{ lv_end }</w:p>| ) ).
+    " both halves in what goes: the bookmark goes
+    cl_abap_unit_assert=>assert_equals(
+        exp = ltcl_repeat=>p( `End` )
+        act = ltcl_repeat=>filled( ltcl_repeat=>p( `{#T_NONE}` ) && |<w:p>{ lv_start }{ lv_end }</w:p>|
+                                && ltcl_repeat=>p( `{/T_NONE}` ) && ltcl_repeat=>p( `End` ) ) ).
+    " in a table that goes
+    cl_abap_unit_assert=>assert_equals(
+        exp = |<w:p>{ lv_start }</w:p>{ lv_end }{ ltcl_repeat=>p( `End` ) }|
+        act = ltcl_repeat=>filled( |<w:p>{ lv_start }</w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>\{#T_NONE\}</w:t></w:r></w:p><w:p>|
+                                && |<w:r><w:t>\{/T_NONE\}</w:t></w:r>{ lv_end }</w:p></w:tc></w:tr></w:tbl>| && ltcl_repeat=>p( `End` ) ) ).
+
+  ENDMETHOD.
+
   METHOD name_taken.
 
     " item_2 is taken: the copy of item becomes item_3
@@ -1412,6 +1618,13 @@ CLASS ltcl_images DEFINITION FINAL
 
   PRIVATE SECTION.
 
+    "! A paragraph with a drawing of the alternative text {LOGO}
+    CLASS-METHODS drawing
+      IMPORTING
+        !graphic      TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
     "! image.docx filled with the images of the tests
     CLASS-METHODS filled
       RETURNING
@@ -1424,6 +1637,9 @@ CLASS ltcl_images DEFINITION FINAL
     METHODS every_row_its_own FOR TESTING.
     METHODS type_by_first_bytes FOR TESTING.
     METHODS no_image_stays FOR TESTING.
+    METHODS other_forms_go FOR TESTING.
+    METHODS linked_picture FOR TESTING.
+    METHODS no_picture FOR TESTING.
 
 ENDCLASS.
 
@@ -1534,6 +1750,61 @@ CLASS ltcl_images IMPLEMENTATION.
     SORT lt_missing.
     cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `{IMAGE}` ) ( `{LOGO}` ) )
                                         act = lt_missing ).
+
+  ENDMETHOD.
+
+  METHOD drawing.
+
+    result = |<w:p><w:r><w:drawing><wp:inline><wp:extent cx="1" cy="1"/><wp:docPr id="1" name="a" descr="\{LOGO\}"/>|
+          && |<a:graphic>{ graphic }</a:graphic></wp:inline></w:drawing></w:r></w:p>|.
+
+  ENDMETHOD.
+
+  METHOD other_forms_go.
+
+    " an SVG with its PNG: Word shows the SVG, and that is the image of the template
+    DATA(lo_filled) = zabapdoc_cl_adoc_docx_tpl=>fill(
+        template = ltcl_data=>template( drawing( `<pic:cNvPr id="0" name="l.svg" descr="{LOGO}"/><a:blip r:embed="rId5"><a:grayscl/><a:extLst>`
+                                              && `<a:ext uri="{96DAC541-7B7A-43D3-8B79-37D633B846F1}"><asvg:svgBlip r:embed="rId6"/></a:ext>`
+                                              && `</a:extLst></a:blip><a:srcRect/>` ) )
+        data     = ltcl_data=>images( ) ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = replace( val  = drawing( `<pic:cNvPr id="0" name="l.svg" descr=""/><a:blip r:embed="rId1"><a:grayscl/></a:blip><a:srcRect/>` )
+                       sub  = `{LOGO}`
+                       with = `` )
+        act = ltcl_data=>body( lo_filled->document( ) ) ).
+
+  ENDMETHOD.
+
+  METHOD linked_picture.
+
+    " a picture that is a link to a file, alone or with a copy of it: the image goes in, the link goes
+    LOOP AT VALUE string_table( ( `<a:blip r:link="rId5"/>` )
+                                ( `<a:blip cstate="print" r:embed="rId4" r:link="rId5"></a:blip>` ) ) INTO DATA(lv_blip).
+      DATA(lv_xml) = ltcl_data=>body( zabapdoc_cl_adoc_docx_tpl=>fill( template = ltcl_data=>template( drawing( lv_blip ) )
+                                                                       data     = ltcl_data=>images( ) )->document( ) ).
+      cl_abap_unit_assert=>assert_char_cp( act = lv_xml
+                                           exp = `*<a:blip r:embed="rId1"*` ).
+      cl_abap_unit_assert=>assert_char_np( act = lv_xml
+                                           exp = `*r:link*` ).
+      cl_abap_unit_assert=>assert_equals( exp = 1
+                                          act = count( val = lv_xml
+                                                       sub = `r:embed` ) ).
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD no_picture.
+
+    " a chart of that alternative text: the image has no place to go to
+    DATA(lo_filled) = zabapdoc_cl_adoc_docx_tpl=>fill( template = ltcl_data=>template( drawing( `<c:chart r:id="rId7"/>` ) )
+                                                       data     = ltcl_data=>images( ) ).
+
+    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `{LOGO}` ) )
+                                        act = lo_filled->missing( ) ).
+    cl_abap_unit_assert=>assert_equals( exp = drawing( `<c:chart r:id="rId7"/>` )
+                                        act = ltcl_data=>body( lo_filled->document( ) ) ).
 
   ENDMETHOD.
 
@@ -1757,6 +2028,7 @@ CLASS ltcl_join DEFINITION FINAL
     METHODS two_placeholders FOR TESTING.
     METHODS every_paragraph FOR TESTING.
     METHODS not_across_a_tab FOR TESTING.
+    METHODS across_a_bookmark FOR TESTING.
     METHODS not_across_parents FOR TESTING.
     METHODS not_a_placeholder FOR TESTING.
     METHODS other_prefix FOR TESTING.
@@ -1861,10 +2133,30 @@ CLASS ltcl_join IMPLEMENTATION.
   METHOD not_across_a_tab.
 
     DATA(lv_xml) = body( `<w:p><w:r><w:t>{NA</w:t></w:r><w:r><w:tab/><w:t>ME}</w:t></w:r></w:p>`
-                      && `<w:p><w:r><w:t>{NA</w:t></w:r><w:bookmarkStart w:id="0" w:name="b"/><w:r><w:t>ME}</w:t></w:r></w:p>` ).
+                      && `<w:p><w:r><w:t>{NA</w:t></w:r><w:r><w:footnoteReference w:id="2"/></w:r><w:r><w:t>ME}</w:t></w:r></w:p>` ).
 
     cl_abap_unit_assert=>assert_equals( exp = lv_xml
                                         act = zabapdoc_cl_adoc_docx_tpl=>join( lv_xml ) ).
+
+  ENDMETHOD.
+
+  METHOD across_a_bookmark.
+
+    " Word leaves the bookmark _GoBack where the last edit was; a comment stands so as well
+    cl_abap_unit_assert=>assert_equals(
+        exp = body( `<w:p><w:r><w:t xml:space="preserve">Dear {NAME}</w:t></w:r><w:bookmarkStart w:id="0" w:name="_GoBack"/>`
+                 && `<w:bookmarkEnd w:id="0"/><w:commentRangeStart w:id="4"/>`
+                 && `<w:r><w:t xml:space="preserve">, hello</w:t></w:r><w:commentRangeEnd w:id="4"/></w:p>` )
+        act = zabapdoc_cl_adoc_docx_tpl=>join(
+                  body( `<w:p><w:r><w:t>Dear {NA</w:t></w:r><w:bookmarkStart w:id="0" w:name="_GoBack"/>`
+                     && `<w:bookmarkEnd w:id="0"/><w:r><w:t>M</w:t></w:r><w:commentRangeStart w:id="4"/>`
+                     && `<w:r><w:t>E}, hello</w:t></w:r><w:commentRangeEnd w:id="4"/></w:p>` ) ) ).
+    " one that starts before the placeholder and ends behind it stays where it is
+    cl_abap_unit_assert=>assert_equals(
+        exp = body( `<w:p><w:bookmarkStart w:id="1" w:name="a"/><w:r><w:t xml:space="preserve">{NAME}</w:t></w:r><w:bookmarkEnd w:id="1"/></w:p>` )
+        act = zabapdoc_cl_adoc_docx_tpl=>join(
+                  body( `<w:p><w:bookmarkStart w:id="1" w:name="a"/><w:r><w:t>{NA</w:t></w:r>`
+                     && `<w:r><w:t>ME}</w:t></w:r><w:bookmarkEnd w:id="1"/></w:p>` ) ) ).
 
   ENDMETHOD.
 
@@ -2032,6 +2324,34 @@ CLASS ltcl_output IMPLEMENTATION.
                                     ( `| Customer ACME GmbH |` )
                                     ( `| Total |` )
                                     ( `No other items.` ) ) ) INTO TABLE result.
+    " what stands beside the text: a section that ends in a marker, a bookmark
+    " that ends in a row that goes, a bound content control, a tab in a value
+    DATA(ls_order) = ltcl_data=>order( ).
+    ls_order-name = |ACME\tGmbH|.
+    DATA(lv_beside) = `<w:p><w:bookmarkStart w:id="0" w:name="all"/><w:r><w:t>{NA</w:t></w:r><w:bookmarkStart w:id="1" w:name="_GoBack"/>`
+                   && `<w:bookmarkEnd w:id="1"/><w:r><w:t>ME}</w:t></w:r></w:p>`
+                   && `<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/></w:tblPr><w:tblGrid><w:gridCol w:w="4000"/></w:tblGrid>`
+                   && `<w:tr><w:tc>` && ltcl_repeat=>p( `{#T_ITEMS}{POSNR}` ) && `</w:tc></w:tr>`
+                   && `<w:tr><w:tc>` && ltcl_repeat=>p( `{MATNR}{/T_ITEMS}` ) && `</w:tc></w:tr>`
+                   && `<w:tr><w:tc><w:p><w:r><w:t>{#T_NONE}</w:t></w:r></w:p><w:p><w:r><w:t>{/T_NONE}</w:t></w:r>`
+                   && `<w:bookmarkEnd w:id="0"/></w:p></w:tc></w:tr></w:tbl>`
+                   && ltcl_repeat=>p( `{?NAME}` ) && ltcl_repeat=>p( `Landscape` )
+                   && `<w:p><w:pPr><w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/></w:sectPr></w:pPr>`
+                   && `<w:r><w:t>{/NAME}</w:t></w:r></w:p>`
+                   && `<w:p><w:sdt><w:sdtPr><w:id w:val="7"/><w:showingPlcHdr/><w:dataBinding w:xpath="/a" w:storeItemID="{0}"/><w:text/></w:sdtPr>`
+                   && `<w:sdtContent><w:r><w:t>{NUMBER}</w:t></w:r></w:sdtContent></w:sdt></w:p>`.
+    " python-docx reads no text of a content control: the last paragraph is empty for it
+    INSERT VALUE #( name = `tpl-beside`
+                    docx = zabapdoc_cl_adoc_docx_tpl=>fill( template = ltcl_data=>template( lv_beside )
+                                                            data     = ls_order )->document( )
+                    text = VALUE #( ( `ACME\tGmbH` )
+                                    ( `| 000010 |` )
+                                    ( `| A-100 |` )
+                                    ( `| 000020 |` )
+                                    ( `| B-200 |` )
+                                    ( `Landscape` )
+                                    ( `` )
+                                    ( `` ) ) ) INTO TABLE result.
     INSERT VALUE #( name = `tpl-picture-bookmark`
                     docx = zabapdoc_cl_adoc_docx_tpl=>fill( template = ltcl_files=>docx( `picture-bookmark` )
                                                             data     = ltcl_data=>order( ) )->document( )

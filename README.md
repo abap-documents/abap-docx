@@ -55,18 +55,19 @@ is a structure, or an object whose public attributes are the values.
 
 | In the template | Does |
 | --- | --- |
-| `{NAME}` | The value of the component `NAME` of the data, escaped; a line break in it is a line break of the document. `{CUSTOMER-NAME}` is a component of a component |
+| `{NAME}` | The value of the component `NAME` of the data, escaped; a line break in it is a line break of the document, a tab a tab. `{CUSTOMER-NAME}` is a component of a component |
 | `{NAME:date}`, `{NAME:time}`, `{NAME:number}`, `{NAME:number:2}` | The value in the user's date, time or number format - the formats of the forms of abap-pdf |
 | `{NAME:amount:WAERS}`, `{NAME:quantity:MEINS}` | The amount with the decimals and the code of the currency in `WAERS`, the quantity with the unit in `MEINS`; `{NETWR:amount:EUR}` names the currency itself |
-| `{#T_ITEMS}` ... `{/T_ITEMS}` | Repeats what is between them for every row of the table `T_ITEMS`; inside, `{FIELD}` is a component of the row, and a name the row does not have is taken from the data around it. Repeats nest |
+| `{#T_ITEMS}` ... `{/T_ITEMS}` | Repeats what is between them for every row of the table `T_ITEMS`; inside, `{FIELD}` is a component of the row, and a name the row does not have is taken from the data around it. In a table whose rows are values (a `string_table`), `{TABLE_LINE}` is the row. Repeats nest |
 | `{?NAME}` ... `{/NAME}` | Kept when `NAME` is not initial (a table: has rows), removed otherwise |
 | `{!NAME}` ... `{/NAME}` | Kept when `NAME` is initial |
 | A picture with the alternative text `{NAME}` | Replaced by the image in `NAME` (an `xstring`, PNG or JPEG), in the size of the picture; an initial value removes the picture |
 
 **Where the markers stand decides what is repeated or kept.** Both in one paragraph: the text
 between them. Both in one table row - in two cells, or in two paragraphs of one cell: the row.
+In two rows of one table: these rows and those between them.
 Otherwise the paragraphs and tables between the two paragraphs that hold the markers, and those
-two paragraphs go. An empty table leaves nothing.
+two paragraphs go with everything in them - only a section break stays. An empty table leaves nothing.
 
 **Placeholders in pieces.** Word stores a placeholder typed in one go often in several pieces,
 because the spelling checker marked a part of it. `fill( )` puts the pieces together first; the
@@ -74,6 +75,9 @@ placeholder keeps the formatting of its first character.
 
 The main document, its headers, footers, footnotes, endnotes and text boxes are filled. Ids that
 must be unique in a document - of pictures, of bookmarks - are renumbered in repeated parts.
+A template of Word (`.dotx`, `.dotm`) becomes a document. A content control bound to a document
+property or to custom XML is no longer bound when a placeholder in it is filled: Word would show
+the bound value again.
 
 ## Create a document
 
@@ -88,7 +92,7 @@ itself, with the font Arial. Each method returns the document, so that calls can
 | `page_break( )` | A page break |
 | `table( data titles widths alignments )` | Any internal table of flat rows: a column per component, a header row from the titles, widths in millimetres, the values in the user's format by their type |
 | `list( t_text numbered )` | A bulleted or a numbered list |
-| `image( content width height )` | A PNG or a JPEG, its size in millimetres or by its pixels |
+| `image( content width height )` | A PNG or a JPEG, its size in millimetres or by its pixels, no larger than the page between its margins |
 | `header( text alignment )`, `footer( text alignment )` | The header and the footer of every page, aligned as a paragraph; `{PAGE}` and `{PAGES}` are the page number and the number of pages |
 
 A text may carry `<b>`, `<i>`, `<u>` and `<br>` - the markup the forms of abap-pdf write. A
@@ -108,7 +112,8 @@ repeat belongs to) and `properties( )` (title, author, created, changed).
 - **What the classes do not know is kept**: a part, an element or an attribute of a template
   goes into the result as it came in. A document is changed where a placeholder is, never
   rebuilt from what was parsed.
-- **Not supported**: the old binary format (`.doc`); macros, tracked changes, comments, fields
+- **Not supported**: the old binary format (`.doc`) and the form "Strict Open XML Document" (an
+  error names it); macros, tracked changes, comments, fields
   and forms of Word are kept in a template, not created and not evaluated; pictures in the old
   VML form are not filled; layout - page breaks and line breaks - is Word's when the file is
   opened.
